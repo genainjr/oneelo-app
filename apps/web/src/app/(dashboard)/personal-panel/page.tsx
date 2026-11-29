@@ -382,7 +382,9 @@ export default function PersonalPanelPage() {
           ? [{ href: '/dashboard', label: t('leader.quickLinks.churchDashboard'), emoji: QUICK_ACCESS_ICONS.churchDashboard }]
           : []),
         { href: '/ministerios', label: t('leader.quickLinks.ministries'), emoji: QUICK_ACCESS_ICONS.ministries },
-        { href: '/escalas', label: t('leader.quickLinks.schedules'), emoji: QUICK_ACCESS_ICONS.scheduleFolder },
+        ...(hasScheduleLeadership
+          ? [{ href: '/escalas', label: t('leader.quickLinks.schedules'), emoji: QUICK_ACCESS_ICONS.scheduleFolder }]
+          : []),
         ...(hasEscalas ? [{ href: '/minhas-escalas', label: t('leader.quickLinks.viewSchedules'), emoji: QUICK_ACCESS_ICONS.mySchedules }] : []),
         ...(canSeeContributions ? [{ href: '/minhas-contribuicoes', label: t('leader.quickLinks.contributions'), emoji: QUICK_ACCESS_ICONS.contributions }] : []),
         { href: '/agenda', label: t('leader.quickLinks.agenda'), emoji: QUICK_ACCESS_ICONS.agenda },

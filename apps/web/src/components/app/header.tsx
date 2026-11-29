@@ -57,11 +57,14 @@ export function Header({ onMenuClick, fallbackTenantName = null }: HeaderProps) 
   const { user } = useAuthUser();
   const displayedTenantName = user?.tenant?.nome ?? (!user ? fallbackTenantName : null);
 
+  const isFinanceRoot = pathname === '/financeiro' || pathname === '/financeiro/';
   const title =
-    Object.entries(PAGE_TITLES)
-      .sort((a, b) => b[0].length - a[0].length)
-      .find(([path]) => pathname === path || pathname.startsWith(path + '/'))?.[1] ??
-    fallbackPageTitle(pathname);
+    isFinanceRoot && user?.financePermission === 'FINANCE_VIEWER'
+      ? 'Visão Geral Financeira'
+      : Object.entries(PAGE_TITLES)
+          .sort((a, b) => b[0].length - a[0].length)
+          .find(([path]) => pathname === path || pathname.startsWith(path + '/'))?.[1] ??
+        fallbackPageTitle(pathname);
 
   return (
     <header className="sticky top-0 z-10 flex items-center gap-4 h-14 px-4 md:px-6 bg-white border-b border-gray-200">
