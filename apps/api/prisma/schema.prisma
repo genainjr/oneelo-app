@@ -28,6 +28,35 @@ enum StatusAssinatura {
   @@map("subscription_status")
 }
 
+enum TenantOrigin {
+  SUPER_ADMIN
+  SELF_SERVICE
+
+  @@map("tenant_origin")
+}
+
+enum BillingCycle {
+  MENSAL @map("MONTHLY")
+  ANUAL  @map("ANNUAL")
+
+  @@map("billing_cycle")
+}
+
+enum LeadOrigin {
+  LANDING
+  UPGRADE_DASHBOARD
+
+  @@map("lead_origin")
+}
+
+enum LeadStatus {
+  NOVO       @map("NEW")
+  CONTATADO  @map("CONTACTED")
+  CONVERTIDO @map("CONVERTED")
+
+  @@map("lead_status")
+}
+
 enum Role {
   ADMIN
   STAFF
@@ -301,6 +330,9 @@ model Tenant {
   pwaUpdatedAt     DateTime?        @map("pwa_updated_at")
   themePalette     String?          @map("theme_palette")
   primaryColor     String?          @map("primary_color")
+  origemCadastro   TenantOrigin     @default(SUPER_ADMIN) @map("signup_origin")
+  termsAcceptedAt  DateTime?        @map("terms_accepted_at")
+  termsVersion     String?          @map("terms_version")
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
@@ -816,14 +848,23 @@ model PushSubscription {
 }
 
 model Lead {
-  id        String   @id @default(uuid())
-  nome      String   @map("name")
-  email     String
-  telefone  String?  @map("phone")
-  mensagem  String?  @map("message")
-  createdAt DateTime @default(now()) @map("created_at")
+  id             String        @id @default(uuid())
+  nome           String        @map("name")
+  email          String
+  telefone       String?       @map("phone")
+  mensagem       String?       @map("message")
+  planoInteresse Plano?        @map("interested_plan")
+  ciclo          BillingCycle? @map("billing_cycle")
+  origem         LeadOrigin    @default(LANDING) @map("origin")
+  tenantId       String?       @map("tenant_id")
+  nomeIgreja     String?       @map("church_name")
+  status         LeadStatus    @default(NOVO) @map("status")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
 
   @@index([email])
+  @@index([status, createdAt])
+  @@index([origem])
   @@map("tb_lead")
 }
 
@@ -1133,4 +1174,15 @@ model TenantNews {
   @@index([tenantId, ativo])
   @@index([tenantId, ativo, dataPublicacao])
   @@map("tb_tenant_news")
+}
+
+model PlatformConfig {
+  id                       String   @id @default("default")
+  commercialWhatsapp       String?  @map("commercial_whatsapp")
+  commercialEmail          String?  @map("commercial_email")
+  whatsappGreetingTemplate String?  @map("whatsapp_greeting_template")
+  updatedByUserId          String?  @map("updated_by_user_id")
+  updatedAt                DateTime @updatedAt @map("updated_at")
+
+  @@map("tb_platform_config")
 }

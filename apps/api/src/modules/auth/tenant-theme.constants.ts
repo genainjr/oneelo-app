@@ -1,11 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 
-export const DEFAULT_TENANT_THEME_PALETTE = 'amber-gold' as const;
-export const DEFAULT_TENANT_PRIMARY_COLOR = '#fbbf24' as const;
+export const DEFAULT_TENANT_THEME_PALETTE = 'royal-blue' as const;
+export const DEFAULT_TENANT_PRIMARY_COLOR = '#1d4ed8' as const;
 
 export const TENANT_THEME_PALETTES = {
-  'amber-gold': '#fbbf24',
   'royal-blue': '#1d4ed8',
+  'amber-gold': '#fbbf24',
   'emerald-green': '#059669',
   'burgundy-wine': '#9f1239',
   'royal-purple': '#7c3aed',
@@ -16,8 +16,8 @@ export const TENANT_THEME_PALETTES = {
 export type CuratedTenantThemePalette = keyof typeof TENANT_THEME_PALETTES;
 
 export const ALLOWED_TENANT_THEME_PALETTES = [
-  'amber-gold',
   'royal-blue',
+  'amber-gold',
   'emerald-green',
   'burgundy-wine',
   'royal-purple',

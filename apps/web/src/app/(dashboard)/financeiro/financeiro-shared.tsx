@@ -365,9 +365,13 @@ function buildSummaryUrl(filters?: FinanceiroQueryFilters) {
   return query ? `/api/financeiro/summary?${query}` : "/api/financeiro/summary";
 }
 
-export function useFinanceiroData(filters?: FinanceiroQueryFilters) {
+export function useFinanceiroData(
+  filters?: FinanceiroQueryFilters,
+  options?: { enabled?: boolean },
+) {
+  const enabled = options?.enabled ?? true;
   const [summary, setSummary] = useState<FinancePermissionSummary | null>(null);
-  const [loadingPermission, setLoadingPermission] = useState(true);
+  const [loadingPermission, setLoadingPermission] = useState(enabled);
   const [loadingData, setLoadingData] = useState(false);
   const [permissionError, setPermissionError] = useState("");
   const [dataError, setDataError] = useState("");
@@ -445,13 +449,17 @@ export function useFinanceiroData(filters?: FinanceiroQueryFilters) {
   }, [stableFilters]);
 
   useEffect(() => {
+    if (!enabled) {
+      setLoadingPermission(false);
+      return;
+    }
     void loadPermission();
-  }, [loadPermission]);
+  }, [enabled, loadPermission]);
 
   useEffect(() => {
-    if (!summary?.role) return;
+    if (!enabled || !summary?.role) return;
     void loadData();
-  }, [loadData, summary?.role]);
+  }, [enabled, loadData, summary?.role]);
 
   const activeAccounts = useMemo(() => accounts.filter((account) => account.active), [accounts]);
   const activeCategories = useMemo(() => categories.filter((category) => category.active), [categories]);

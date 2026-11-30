@@ -1,5 +1,6 @@
 import {
   Injectable,
+  Optional,
   UnauthorizedException,
   ForbiddenException,
   ConflictException,
@@ -9,6 +10,11 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import {
+  getPlanCapabilities,
+  throwPlanFeatureRestricted,
+} from '../../common/utils/tenant-plan';
 import { MembrosService } from '../membros/membros.service';
 import { LoginDto } from './dto/login.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -25,6 +31,7 @@ import { TenantMediaService } from '../../common/storage/tenant-media.service';
 import {
   AcaoAuditoria,
   FinanceRole,
+  Plano,
   Prisma,
   Role,
   StatusMembro,
@@ -54,7 +61,27 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly membrosService: MembrosService,
     private readonly tenantMediaService: TenantMediaService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
+
+  private async enforceAdminStaffUserLimit(
+    tenantId: string,
+    excludeUserId?: string,
+  ) {
+    if (this.planEnforcement) {
+      await this.planEnforcement.assertCanAddAdminStaffUser(tenantId, {
+        excludeUserId,
+      });
+      return;
+    }
+    if (typeof this.prisma.tenant?.findUnique === 'function') {
+      await new PlanEnforcementService(this.prisma).assertCanAddAdminStaffUser(
+        tenantId,
+        { excludeUserId },
+      );
+    }
+  }
 
   private normalizePhoneForWrite(value: string) {
     const normalized = normalizeLoginPhone(value);
@@ -140,7 +167,7 @@ export class AuthService {
     }
   }
 
-  private async createSessionForUser(
+  async createSessionForUser(
     user: {
       id: string;
       nome: string;
@@ -152,6 +179,8 @@ export class AuthService {
       tenant: {
         nome: string;
         slug?: string | null;
+        plano?: Plano | null;
+        limiteMembros?: number | null;
         logoUrl?: string | null;
         logoKey?: string | null;
         pwaShortName?: string | null;
@@ -195,6 +224,11 @@ export class AuthService {
       },
     });
 
+    const resolvedPlano = user.tenant?.plano ?? Plano.GRATUITO;
+    const planCapabilities = user.tenant
+      ? getPlanCapabilities(resolvedPlano, user.tenant.limiteMembros)
+      : undefined;
+
     let pixEnabled = Boolean(user.tenant?.pixConfig?.enabled);
     if (
       user.tenant?.slug &&
@@ -207,6 +241,9 @@ export class AuthService {
         select: { enabled: true },
       });
       pixEnabled = Boolean(pixConfig?.enabled);
+    }
+    if (planCapabilities && !planCapabilities.contribuicoesPix) {
+      pixEnabled = false;
     }
 
     return {
@@ -226,6 +263,9 @@ export class AuthService {
           ? {
               nome: user.tenant.nome,
               slug: user.tenant.slug,
+              plano: resolvedPlano,
+              limiteMembros: user.tenant.limiteMembros ?? undefined,
+              planCapabilities,
               logoUrl: user.tenant.logoUrl ?? null,
               logoKey: user.tenant.logoKey ?? null,
               pwaShortName: user.tenant.pwaShortName ?? null,
@@ -509,15 +549,23 @@ export class AuthService {
 
     const { senhaHash, financePermissions, tenant, ...safeUser } = user;
     const financePermission = financePermissions[0]?.role ?? null;
+    const planCapabilities = tenant
+      ? getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+      : undefined;
     const safeTenant = tenant
       ? (() => {
           const { pixConfig, ...tenantFields } = tenant;
           return {
             ...tenantFields,
-            pixEnabled: Boolean(pixConfig?.enabled),
+            planCapabilities,
+            pixEnabled:
+              Boolean(pixConfig?.enabled) &&
+              Boolean(planCapabilities?.contribuicoesPix),
           };
         })()
       : tenant;
+
+    const canUseFinance = planCapabilities ? planCapabilities.financeiro : true;
 
     return {
       ...safeUser,
@@ -525,7 +573,9 @@ export class AuthService {
       financePermission,
       financeHasManager: financeManagerCount > 0,
       financeCanBootstrap:
-        financeManagerCount === 0 && user.role === Role.ADMIN,
+        canUseFinance &&
+        financeManagerCount === 0 &&
+        user.role === Role.ADMIN,
       financeCanManage: financePermission === FinanceRole.FINANCE_MANAGER,
       hasPassword: Boolean(senhaHash),
     };
@@ -1127,6 +1177,13 @@ export class AuthService {
       throw new ConflictException('Já existe um usuário com este e-mail.');
     }
 
+    if (
+      (dto.role === Role.ADMIN || dto.role === Role.STAFF) &&
+      dto.ativo !== false
+    ) {
+      await this.enforceAdminStaffUserLimit(tenantId);
+    }
+
     let telefoneLogin: string | null = null;
     if (dto.telefoneLogin !== undefined) {
       telefoneLogin = this.normalizePhoneForWrite(dto.telefoneLogin);
@@ -1683,6 +1740,28 @@ export class AuthService {
         updateData.activationCreatedAt = null;
       }
     }
+
+    const targetRole = dto.role ?? user.role;
+    const targetStatus =
+      dto.ativo !== undefined
+        ? dto.ativo
+          ? UserStatus.ACTIVE
+          : UserStatus.DISABLED
+        : user.status;
+    const targetActive = dto.ativo !== undefined ? dto.ativo : user.ativo;
+    const isAdminOrStaff = (r: Role) => r === Role.ADMIN || r === Role.STAFF;
+    const wasCountingAsManager =
+      isAdminOrStaff(user.role) &&
+      (user.status === UserStatus.PENDING ||
+        (user.ativo && user.status !== UserStatus.DISABLED));
+    const willCountAsManager =
+      isAdminOrStaff(targetRole) &&
+      (targetStatus === UserStatus.PENDING ||
+        (targetActive && targetStatus !== UserStatus.DISABLED));
+
+    if (!wasCountingAsManager && willCountAsManager) {
+      await this.enforceAdminStaffUserLimit(tenantId, id);
+    }
     if (dto.senha) updateData.senhaHash = await bcrypt.hash(dto.senha, 10);
 
     // Tratar vínculo com membro
@@ -1956,13 +2035,33 @@ export class AuthService {
 
     const previous = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { id: true, themePalette: true, primaryColor: true },
+      select: {
+        id: true,
+        plano: true,
+        limiteMembros: true,
+        themePalette: true,
+        primaryColor: true,
+      },
     });
     if (!previous) {
       throw new NotFoundException('Tenant nao encontrado.');
     }
 
     const normalized = resolveNormalizedTenantTheme(dto);
+    const capabilities = getPlanCapabilities(
+      previous.plano ?? Plano.GRATUITO,
+      previous.limiteMembros,
+    );
+
+    if (normalized.themePalette === 'custom') {
+      if (!capabilities.customHexTheme) {
+        throwPlanFeatureRestricted('customHexTheme');
+      }
+    } else if (normalized.themePalette !== null) {
+      if (!capabilities.curatedThemePalettes) {
+        throwPlanFeatureRestricted('curatedThemePalettes');
+      }
+    }
 
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },

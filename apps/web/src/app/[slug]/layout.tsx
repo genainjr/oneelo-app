@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getPublicSiteData } from '@/lib/api-website';
+import { getPublicTenantInfoServer } from '@/components/public-site/join/tenant-public';
 import { isReservedSlug, normalizeSlug } from '@/lib/reserved-slugs';
 import { buildTenantBrandThemeStyle } from '@/lib/brand-theme';
 import { isSafePublicHttpUrl } from '@/components/public-site/site-utils';
@@ -122,14 +123,16 @@ export default async function PublicTenantLayout({
   }
 
   const site = await getPublicSiteData(cleanSlug);
-  if (!site) {
+  const tenantBranding =
+    site?.tenant ?? (await getPublicTenantInfoServer(cleanSlug));
+  if (!tenantBranding) {
     notFound();
   }
 
   return (
     <div
       data-brand-theme="church"
-      style={buildTenantBrandThemeStyle(site.tenant)}
+      style={buildTenantBrandThemeStyle(tenantBranding)}
       className="min-h-screen bg-[#faf9f6] text-stone-900 selection:bg-[var(--site-accent)] selection:text-[var(--site-accent-foreground)]"
     >
       {children}

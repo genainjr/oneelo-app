@@ -11,7 +11,7 @@ import {
 } from './brand-theme';
 
 describe('brand-theme contrast and scale calculator', () => {
-  it('usa amber-gold (#fbbf24) como fallback quando tenant é nulo ou indefinido', () => {
+  it('usa royal-blue (#1d4ed8) como fallback quando tenant é nulo ou indefinido', () => {
     assert.deepEqual(resolveTenantSelection(null), {
       palette: DEFAULT_THEME_PALETTE,
       primaryColor: DEFAULT_PRIMARY_COLOR,
@@ -20,17 +20,19 @@ describe('brand-theme contrast and scale calculator', () => {
       palette: DEFAULT_THEME_PALETTE,
       primaryColor: DEFAULT_PRIMARY_COLOR,
     });
+    assert.equal(DEFAULT_THEME_PALETTE, 'royal-blue');
+    assert.equal(DEFAULT_PRIMARY_COLOR, '#1d4ed8');
   });
 
   it('força a cor oficial quando uma paleta curada válida é informada', () => {
     assert.deepEqual(
       resolveTenantSelection({
-        themePalette: 'royal-blue',
+        themePalette: 'amber-gold',
         primaryColor: '#ff00ff',
       }),
       {
-        palette: 'royal-blue',
-        primaryColor: '#1d4ed8',
+        palette: 'amber-gold',
+        primaryColor: '#fbbf24',
       },
     );
   });

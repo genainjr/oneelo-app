@@ -77,9 +77,30 @@ describe('MembrosService - limites por plano', () => {
       );
 
       await expect(service.create(tenantId, dummyMemberDto as any)).rejects.toThrow(
-        new ForbiddenException('Limite de membros (50) atingido para o plano GRATUITO. Faça um upgrade.'),
+        new ForbiddenException(
+          'Limite de membros ativos (50) atingido para o plano Gratuito. Faça upgrade para o plano Essencial.',
+        ),
       );
+      expect(prisma.client.membro.count).toHaveBeenCalledWith({
+        where: { tenantId, status: StatusMembro.ATIVO },
+      });
       expect(prisma.client.membro.create).not.toHaveBeenCalled();
+    });
+
+    it('deve permitir cadastrar VISITANTE ilimitado mesmo quando totalAtivos atingir 50', async () => {
+      const { service, prisma } = createService(
+        { id: tenantId, plano: Plano.GRATUITO, limiteMembros: 50 },
+        50,
+      );
+
+      const result = await service.create(tenantId, {
+        ...dummyMemberDto,
+        status: StatusMembro.VISITANTE,
+      } as any);
+
+      expect(result).toHaveProperty('id', 'new-id');
+      expect(prisma.client.membro.count).not.toHaveBeenCalled();
+      expect(prisma.client.membro.create).toHaveBeenCalled();
     });
   });
 
@@ -102,7 +123,9 @@ describe('MembrosService - limites por plano', () => {
       );
 
       await expect(service.create(tenantId, dummyMemberDto as any)).rejects.toThrow(
-        new ForbiddenException('Limite de membros (200) atingido para o plano BASICO. Faça um upgrade.'),
+        new ForbiddenException(
+          'Limite de membros ativos (200) atingido para o plano Essencial. Faça upgrade para o plano Profissional.',
+        ),
       );
       expect(prisma.client.membro.create).not.toHaveBeenCalled();
     });

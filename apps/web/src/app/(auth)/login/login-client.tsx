@@ -270,14 +270,18 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     <div className="w-full max-w-md px-4 sm:px-0">
       {isChurchBranded && resolvedSlug && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <SiteNavigationLink
-            href={siteHomeHref}
-            isExternal={isCustomDomainTarget}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-zinc-300 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
-            <span>Voltar para o site</span>
-          </SiteNavigationLink>
+          {church?.hasPublicSite !== false ? (
+            <SiteNavigationLink
+              href={siteHomeHref}
+              isExternal={isCustomDomainTarget}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-zinc-300 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
+              <span>Voltar para o site</span>
+            </SiteNavigationLink>
+          ) : (
+            <span />
+          )}
 
           {siteJoinHref && (
             <SiteNavigationLink

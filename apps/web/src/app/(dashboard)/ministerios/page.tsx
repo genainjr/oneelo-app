@@ -5,6 +5,7 @@ import { useMinisterios } from '@/hooks/use-ministerios';
 import { useTranslations } from 'next-intl';
 
 import { PageHeader } from '@/components/app/page-header';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SkeletonList } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
 import { EntityCard } from '@/components/app/entity-card';
@@ -17,6 +18,7 @@ import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { Pencil, Trash2, MapPin } from 'lucide-react';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { api } from '@/lib/api';
+import { isPlanRestrictionError } from '@/lib/plans-catalog';
 import {
   Ministerio,
   Membro,
@@ -24,6 +26,7 @@ import {
   MinistryRole,
   SegmentoCulto,
   MinisterioFuncaoConfig,
+  Plano,
 } from '@/types';
 
 type FeedbackMessage = {
@@ -53,6 +56,11 @@ export default function MinisteriosPage() {
   const [feedback, setFeedback] = useState<FeedbackMessage>(null);
   const [pendingArchiveMinisterio, setPendingArchiveMinisterio] = useState<Ministerio | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const [ministryLimitGate, setMinistryLimitGate] = useState<{
+    currentCount?: number;
+    maxCount?: number;
+    requiredPlan?: Plano;
+  } | null>(null);
 
   const canManage = currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF';
   const canManageSelectedMinisterio =
@@ -218,6 +226,15 @@ export default function MinisteriosPage() {
       setIsModalOpen(false);
       setSelectedMinisterio(null);
     } catch (err: any) {
+      if (isPlanRestrictionError(err) && currentUser?.role === 'ADMIN') {
+        setIsModalOpen(false);
+        setMinistryLimitGate({
+          currentCount: err.data.current,
+          maxCount: err.data.max,
+          requiredPlan: err.data.requiredPlan,
+        });
+        return;
+      }
       setFeedback({ type: 'error', message: err.message || t('errorSave') });
     }
   }
@@ -1001,6 +1018,18 @@ export default function MinisteriosPage() {
         loading={confirmLoading}
         onConfirm={confirmArchiveMinisterio}
         onCancel={() => setPendingArchiveMinisterio(null)}
+      />
+
+      <PlanUpgradeGate
+        variant="modal"
+        open={Boolean(ministryLimitGate)}
+        onClose={() => setMinistryLimitGate(null)}
+        limit="maxActiveMinistries"
+        currentCount={ministryLimitGate?.currentCount}
+        maxCount={ministryLimitGate?.maxCount}
+        requiredPlan={ministryLimitGate?.requiredPlan}
+        currentPlan={currentUser?.tenant?.plano}
+        tenantName={currentUser?.tenant?.nome}
       />
     </div>
   );

@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react';
 
-export const DEFAULT_THEME_PALETTE = 'amber-gold' as const;
-export const DEFAULT_PRIMARY_COLOR = '#fbbf24' as const;
+export const DEFAULT_THEME_PALETTE = 'royal-blue' as const;
+export const DEFAULT_PRIMARY_COLOR = '#1d4ed8' as const;
 export const THEME_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 export type CuratedPaletteSlug =
-  | 'amber-gold'
   | 'royal-blue'
+  | 'amber-gold'
   | 'emerald-green'
   | 'burgundy-wine'
   | 'royal-purple'
@@ -54,16 +54,16 @@ export interface ResolvedTenantTheme {
 
 export const THEME_PALETTES: readonly ThemePaletteDefinition[] = [
   {
-    id: 'amber-gold',
-    name: 'Âmbar / Dourado',
-    description: 'Calor, nobreza e acolhimento (padrão)',
-    primaryColor: '#fbbf24',
+    id: 'royal-blue',
+    name: 'Azul Real / One Elo',
+    description: 'Azul oficial One Elo — sereno e institucional (padrão)',
+    primaryColor: '#1d4ed8',
   },
   {
-    id: 'royal-blue',
-    name: 'Azul Real / Marinho',
-    description: 'Tradicional, sereno e institucional',
-    primaryColor: '#1d4ed8',
+    id: 'amber-gold',
+    name: 'Âmbar / Dourado',
+    description: 'Calor, nobreza e acolhimento',
+    primaryColor: '#fbbf24',
   },
   {
     id: 'emerald-green',
@@ -283,55 +283,55 @@ function adjustLightnessForMinContrast(
   return '#f4f4f5';
 }
 
-const AMBER_DEFAULT_THEME: ResolvedTenantTheme = {
+const ROYAL_BLUE_DEFAULT_THEME: ResolvedTenantTheme = {
   palette: DEFAULT_THEME_PALETTE,
-  primaryColor: '#fbbf24',
-  hoverColor: '#f59e0b',
-  foregroundColor: '#09090b',
-  inkColor: '#b45309',
-  inkHoverColor: '#92400e',
-  softBgColor: '#fef3c7',
-  softHoverColor: '#fde68a',
-  softBorderColor: '#fcd34d',
-  ringColor: '#d97706',
-  siteAccentColor: '#fbbf24',
-  siteAccentHoverColor: '#fcd34d',
-  siteAccentForegroundColor: '#09090b',
-  siteAccentTextColor: '#fcd34d',
-  siteAccentRingColor: '#fbbf24',
-  siteAccentTint: 'rgba(251, 191, 36, 0.14)',
-  siteAccentGlow: 'rgba(251, 191, 36, 0.12)',
-  siteAccentBorder: 'rgba(251, 191, 36, 0.4)',
-  siteAccentBorderStrong: 'rgba(251, 191, 36, 0.65)',
-  brandShadow: 'rgba(245, 158, 11, 0.2)',
-  sidebarBadgeBg: 'rgba(251, 191, 36, 0.16)',
+  primaryColor: '#1d4ed8',
+  hoverColor: '#1943b9',
+  foregroundColor: '#ffffff',
+  inkColor: '#1d4ed8',
+  inkHoverColor: '#1943b9',
+  softBgColor: '#e7ebf9',
+  softHoverColor: '#ced8f3',
+  softBorderColor: '#a6b7e8',
+  ringColor: '#1d4ed8',
+  siteAccentColor: '#1d4ed8',
+  siteAccentHoverColor: '#3966e4',
+  siteAccentForegroundColor: '#ffffff',
+  siteAccentTextColor: '#547be8',
+  siteAccentRingColor: '#305fe3',
+  siteAccentTint: 'rgba(29, 78, 216, 0.14)',
+  siteAccentGlow: 'rgba(29, 78, 216, 0.12)',
+  siteAccentBorder: 'rgba(29, 78, 216, 0.42)',
+  siteAccentBorderStrong: 'rgba(29, 78, 216, 0.68)',
+  brandShadow: 'rgba(29, 78, 216, 0.22)',
+  sidebarBadgeBg: 'rgba(29, 78, 216, 0.18)',
   cssVariables: {
-    '--theme-brand': '#fbbf24',
-    '--theme-brand-hover': '#f59e0b',
-    '--theme-brand-foreground': '#09090b',
-    '--theme-brand-shadow': 'rgba(245, 158, 11, 0.2)',
-    '--theme-accent-ink': '#b45309',
-    '--theme-accent-ink-hover': '#92400e',
-    '--theme-accent-soft': '#fef3c7',
-    '--theme-accent-soft-hover': '#fde68a',
-    '--theme-accent-soft-border': '#fcd34d',
-    '--theme-accent-ring': '#d97706',
-    '--theme-stat-brand-bg': '#fef3c7',
-    '--theme-stat-brand-text': '#b45309',
-    '--theme-sidebar-active-bg': '#fbbf24',
-    '--theme-sidebar-active-text': '#09090b',
-    '--theme-sidebar-ring': '#fbbf24',
-    '--theme-sidebar-badge-bg': 'rgba(251, 191, 36, 0.16)',
-    '--theme-sidebar-badge-text': '#fcd34d',
-    '--site-accent': '#fbbf24',
-    '--site-accent-hover': '#fcd34d',
-    '--site-accent-foreground': '#09090b',
-    '--site-accent-text': '#fcd34d',
-    '--site-accent-ring': '#fbbf24',
-    '--site-accent-tint': 'rgba(251, 191, 36, 0.14)',
-    '--site-accent-glow': 'rgba(251, 191, 36, 0.12)',
-    '--site-accent-border': 'rgba(251, 191, 36, 0.4)',
-    '--site-accent-border-strong': 'rgba(251, 191, 36, 0.65)',
+    '--theme-brand': '#1d4ed8',
+    '--theme-brand-hover': '#1943b9',
+    '--theme-brand-foreground': '#ffffff',
+    '--theme-brand-shadow': 'rgba(29, 78, 216, 0.22)',
+    '--theme-accent-ink': '#1d4ed8',
+    '--theme-accent-ink-hover': '#1943b9',
+    '--theme-accent-soft': '#e7ebf9',
+    '--theme-accent-soft-hover': '#ced8f3',
+    '--theme-accent-soft-border': '#a6b7e8',
+    '--theme-accent-ring': '#1d4ed8',
+    '--theme-stat-brand-bg': '#e7ebf9',
+    '--theme-stat-brand-text': '#1d4ed8',
+    '--theme-sidebar-active-bg': '#1d4ed8',
+    '--theme-sidebar-active-text': '#ffffff',
+    '--theme-sidebar-ring': '#305fe3',
+    '--theme-sidebar-badge-bg': 'rgba(29, 78, 216, 0.18)',
+    '--theme-sidebar-badge-text': '#547be8',
+    '--site-accent': '#1d4ed8',
+    '--site-accent-hover': '#3966e4',
+    '--site-accent-foreground': '#ffffff',
+    '--site-accent-text': '#547be8',
+    '--site-accent-ring': '#305fe3',
+    '--site-accent-tint': 'rgba(29, 78, 216, 0.14)',
+    '--site-accent-glow': 'rgba(29, 78, 216, 0.12)',
+    '--site-accent-border': 'rgba(29, 78, 216, 0.42)',
+    '--site-accent-border-strong': 'rgba(29, 78, 216, 0.68)',
   },
 };
 
@@ -388,7 +388,7 @@ export function resolveTenantBrandTheme(
     palette === DEFAULT_THEME_PALETTE &&
     primaryColor === DEFAULT_PRIMARY_COLOR
   ) {
-    return AMBER_DEFAULT_THEME;
+    return ROYAL_BLUE_DEFAULT_THEME;
   }
 
   const baseHsl = rgbToHsl(hexToRgb(primaryColor));
@@ -534,5 +534,5 @@ export function buildTenantBrandThemeStyle(
 }
 
 export const TENANT_THEME_CSS_VARIABLE_KEYS = Object.keys(
-  AMBER_DEFAULT_THEME.cssVariables,
+  ROYAL_BLUE_DEFAULT_THEME.cssVariables,
 );

@@ -14,6 +14,7 @@ import { PixTelaoModal } from "@/components/app/financeiro/pix-telao-modal";
 import { ReceiptPreviewModal } from "@/components/app/financeiro/receipt-preview-modal";
 import { getMembroPrintName, type MembroOption } from "@/components/app/membro-search-combobox";
 import { PageHeader } from "@/components/app/page-header";
+import { PlanRestrictedNotice, PlanUpgradeGate } from "@/components/app/plan-upgrade-gate";
 import { PrimaryActionButton } from "@/components/app/primary-action-button";
 import { Skeleton } from "@/components/app/skeleton";
 import { StatCard } from "@/components/app/stat-card";
@@ -100,7 +101,17 @@ const initialTransactionFilters: TransactionFilterState = {
 };
 
 export default function FinanceiroPage() {
-  const { user: currentUser } = useAuthUser();
+  const { user: currentUser, loadingUser } = useAuthUser();
+  const financePlanAllowed = Boolean(
+    !loadingUser &&
+      currentUser &&
+      (currentUser.tenant?.planCapabilities?.financeiro ?? true),
+  );
+  const financePlanBlocked = Boolean(
+    !loadingUser &&
+      currentUser?.tenant?.planCapabilities &&
+      !currentUser.tenant.planCapabilities.financeiro,
+  );
   const [appliedTransactionFilters, setAppliedTransactionFilters] = useState<TransactionFilterState>(initialTransactionFilters);
   const {
     summary,
@@ -115,7 +126,7 @@ export default function FinanceiroPage() {
     canManage,
     reloadData,
     setDataError,
-  } = useFinanceiroData(appliedTransactionFilters);
+  } = useFinanceiroData(appliedTransactionFilters, { enabled: financePlanAllowed });
 
   const [activeTab, setActiveTab] = useState<FinanceiroTab>("lancamentos");
   const [pixConfig, setPixConfig] = useState<TenantPixConfig | null>(null);
@@ -640,6 +651,24 @@ export default function FinanceiroPage() {
       <div className="p-6 space-y-6">
         <Skeleton className="h-16 w-full" />
         <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
+
+  if (financePlanBlocked) {
+    return (
+      <div className="p-4 sm:p-6">
+        {currentUser?.role === "ADMIN" ? (
+          <PlanUpgradeGate
+            feature="financeiro"
+            currentPlan={currentUser.tenant?.plano}
+            tenantName={currentUser.tenant?.nome}
+          />
+        ) : (
+          <PlanRestrictedNotice
+            fallbackHref={currentUser?.role === "BASIC" ? "/personal-panel" : "/dashboard"}
+          />
+        )}
       </div>
     );
   }

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } fro
 import { useRouter } from 'next/navigation';
 import { CalendarDays, Clock, FileText, IdCard, Printer } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
+import { PlanRestrictedNotice, PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { EmptyState } from '@/components/app/empty-state';
 import { FilterActions, FilterShell } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
@@ -159,6 +160,17 @@ function StatusBadgeItem({ status }: { status: StatusDocumentJob }) {
 export default function CentralDocumentosPage() {
   const router = useRouter();
   const { user, loadingUser } = useAuthUser();
+  const documentCenterBlocked = Boolean(
+    !loadingUser &&
+      user?.tenant?.planCapabilities &&
+      !user.tenant.planCapabilities.documentCenter,
+  );
+  const documentCenterAllowed = Boolean(
+    !loadingUser &&
+      user &&
+      user.role !== 'BASIC' &&
+      !documentCenterBlocked,
+  );
 
   const [jobs, setJobs] = useState<DocumentJob[]>([]);
   const [loading, setLoading] = useState(true);
@@ -252,11 +264,13 @@ export default function CentralDocumentosPage() {
   );
 
   useEffect(() => {
+    if (!documentCenterAllowed) return;
     fetchJobs();
-  }, [fetchJobs]);
+  }, [documentCenterAllowed, fetchJobs]);
 
   // Polling automático enquanto houver itens PENDING ou PROCESSING
   useEffect(() => {
+    if (!documentCenterAllowed) return;
     const hasActiveJobs = jobs.some(
       (job) => job.status === 'PENDING' || job.status === 'PROCESSING',
     );
@@ -275,7 +289,7 @@ export default function CentralDocumentosPage() {
         clearInterval(pollIntervalRef.current);
       }
     };
-  }, [jobs, fetchJobs]);
+  }, [documentCenterAllowed, jobs, fetchJobs]);
 
   async function handleDownload(job: DocumentJob) {
     try {
@@ -311,12 +325,43 @@ export default function CentralDocumentosPage() {
 
   // Auto-atualização ao recuperar foco na aba
   useEffect(() => {
+    if (!documentCenterAllowed) return;
     const handleFocus = () => {
       fetchJobs(true);
     };
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
-  }, [fetchJobs]);
+  }, [documentCenterAllowed, fetchJobs]);
+
+  if (loadingUser) {
+    return (
+      <div className="space-y-6 p-4 sm:p-6">
+        <PageHeader
+          title="Central de Documentos"
+          description="Acompanhe, baixe e reemita exportações de escalas, agenda e carteirinhas de membros."
+        />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+      </div>
+    );
+  }
+
+  if (documentCenterBlocked) {
+    return (
+      <div className="p-4 sm:p-6">
+        {user?.role === 'ADMIN' ? (
+          <PlanUpgradeGate
+            feature="documentCenter"
+            currentPlan={user.tenant?.plano}
+            tenantName={user.tenant?.nome}
+          />
+        ) : (
+          <PlanRestrictedNotice
+            fallbackHref={user?.role === 'BASIC' ? '/personal-panel' : '/dashboard'}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 p-4 sm:p-6">

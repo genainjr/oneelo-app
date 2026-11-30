@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Role, UserStatus } from '@prisma/client';
+import { Plano, Role, UserStatus } from '@prisma/client';
 import { AuthService } from './auth.service';
 import * as bcrypt from 'bcryptjs';
 
@@ -981,14 +981,15 @@ describe('AuthService reactivateDisabledUserInTx', () => {
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-a',
+          plano: Plano.BASICO,
           themePalette: null,
           primaryColor: null,
         }),
         update: jest.fn().mockResolvedValue({
           nome: 'Igreja A',
           slug: 'igreja-a',
-          themePalette: 'royal-blue',
-          primaryColor: '#1d4ed8',
+          themePalette: 'emerald-green',
+          primaryColor: '#059669',
         }),
       },
       auditLog: { create: jest.fn().mockResolvedValue(undefined) },
@@ -997,21 +998,21 @@ describe('AuthService reactivateDisabledUserInTx', () => {
 
     const result = await service.updateTenantTheme(
       'tenant-a',
-      { themePalette: 'royal-blue', primaryColor: '#ff00ff' },
+      { themePalette: 'emerald-green', primaryColor: '#ff00ff' },
       'admin-a',
       '10.0.0.1',
     );
 
     expect(result).toEqual(
       expect.objectContaining({
-        themePalette: 'royal-blue',
-        primaryColor: '#1d4ed8',
+        themePalette: 'emerald-green',
+        primaryColor: '#059669',
       }),
     );
     expect(prisma.tenant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'tenant-a' },
-        data: { themePalette: 'royal-blue', primaryColor: '#1d4ed8' },
+        data: { themePalette: 'emerald-green', primaryColor: '#059669' },
       }),
     );
     expect(prisma.auditLog.create).toHaveBeenCalledWith(
@@ -1022,19 +1023,20 @@ describe('AuthService reactivateDisabledUserInTx', () => {
           entidade: 'Tenant',
           entidadeId: 'tenant-a',
           payloadBefore: { themePalette: null, primaryColor: null },
-          payloadAfter: { themePalette: 'royal-blue', primaryColor: '#1d4ed8' },
+          payloadAfter: { themePalette: 'emerald-green', primaryColor: '#059669' },
         }),
       }),
     );
   });
 
-  it('normaliza HEX customizado para lowercase e restaura amber-gold para null no banco', async () => {
+  it('normaliza HEX customizado para lowercase e restaura royal-blue (padrao) para null no banco', async () => {
     const prisma = {
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-a',
-          themePalette: 'royal-blue',
-          primaryColor: '#1d4ed8',
+          plano: Plano.PROFISSIONAL,
+          themePalette: 'amber-gold',
+          primaryColor: '#fbbf24',
         }),
         update: jest.fn().mockResolvedValue({
           nome: 'Igreja A',
@@ -1060,10 +1062,60 @@ describe('AuthService reactivateDisabledUserInTx', () => {
 
     await service.updateTenantTheme(
       'tenant-a',
-      { themePalette: 'amber-gold', primaryColor: '#fbbf24' },
+      { themePalette: 'royal-blue', primaryColor: '#1d4ed8' },
       'admin-a',
     );
     expect(prisma.tenant.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { themePalette: null, primaryColor: null },
+      }),
+    );
+  });
+
+  it('bloqueia paleta curada no GRATUITO, bloqueia HEX livre no BASICO e permite restaurar royal-blue no GRATUITO', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'tenant-free',
+            plano: Plano.GRATUITO,
+            themePalette: 'amber-gold',
+            primaryColor: '#fbbf24',
+          })
+          .mockResolvedValueOnce({
+            id: 'tenant-basico',
+            plano: Plano.BASICO,
+            themePalette: 'amber-gold',
+            primaryColor: '#fbbf24',
+          })
+          .mockResolvedValueOnce({
+            id: 'tenant-free',
+            plano: Plano.GRATUITO,
+            themePalette: 'amber-gold',
+            primaryColor: '#fbbf24',
+          }),
+        update: jest.fn().mockResolvedValue({
+          nome: 'Igreja Free',
+          slug: 'igreja-free',
+          themePalette: null,
+          primaryColor: null,
+        }),
+      },
+      auditLog: { create: jest.fn().mockResolvedValue(undefined) },
+    };
+    const service = createService(prisma);
+
+    await expect(
+      service.updateTenantTheme('tenant-free', { themePalette: 'emerald-green' }, 'admin-a'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await expect(
+      service.updateTenantTheme('tenant-basico', { themePalette: 'custom', primaryColor: '#0f766e' }, 'admin-a'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await service.updateTenantTheme('tenant-free', { themePalette: 'royal-blue' }, 'admin-a');
+    expect(prisma.tenant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { themePalette: null, primaryColor: null },
       }),
@@ -1075,6 +1127,7 @@ describe('AuthService reactivateDisabledUserInTx', () => {
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-a',
+          plano: Plano.PROFISSIONAL,
           themePalette: null,
           primaryColor: null,
         }),

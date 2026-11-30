@@ -131,6 +131,7 @@ export class DocumentsController {
   }
 
   @Get('history')
+  @Roles(Role.ADMIN, Role.STAFF)
   async listHistory(
     @CurrentUser() user: JwtPayload,
     @Query() query: FilterDocumentJobsDto,

@@ -2,12 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { MembrosController } from './membros.controller';
 import { MembrosService } from './membros.service';
 import { MemberImportService } from './import/member-import.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { BadRequestException } from '@nestjs/common';
 
 describe('MembrosController - Import Endpoints', () => {
   let controller: MembrosController;
   let memberImportService: jest.Mocked<MemberImportService>;
   let membrosService: jest.Mocked<MembrosService>;
+  let planEnforcement: { assertFeatureEnabled: jest.Mock };
 
   beforeEach(async () => {
     const mockMembrosService = {
@@ -23,11 +25,16 @@ describe('MembrosController - Import Endpoints', () => {
       confirmImport: jest.fn(),
     };
 
+    planEnforcement = {
+      assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
+    };
+
     const module: TestingModule = await Test.createTestingModule({
       controllers: [MembrosController],
       providers: [
         { provide: MembrosService, useValue: mockMembrosService },
         { provide: MemberImportService, useValue: mockMemberImportService },
+        { provide: PlanEnforcementService, useValue: planEnforcement },
       ],
     }).compile();
 
@@ -42,8 +49,14 @@ describe('MembrosController - Import Endpoints', () => {
         setHeader: jest.fn(),
         send: jest.fn(),
       } as any;
+      const user = { sub: 'u1', email: 'a@a.com', role: 'ADMIN', tenantId: 't1' } as any;
 
-      await controller.downloadTemplate(resMock);
+      await controller.downloadTemplate(user, resMock);
+
+      expect(planEnforcement.assertFeatureEnabled).toHaveBeenCalledWith(
+        't1',
+        'memberImportSpreadsheet',
+      );
 
       expect(resMock.setHeader).toHaveBeenCalledWith(
         'Content-Type',

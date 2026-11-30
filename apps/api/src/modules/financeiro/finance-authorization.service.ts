@@ -1,6 +1,16 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { FinanceRole, Role } from '@prisma/client';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
+import { FinanceRole, Plano, Role } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import {
+  getPlanCapabilities,
+  throwPlanFeatureRestricted,
+} from '../../common/utils/tenant-plan';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 
 export type FinancePermissionSummary = {
@@ -13,12 +23,39 @@ export type FinancePermissionSummary = {
 
 @Injectable()
 export class FinanceAuthorizationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
+  ) {}
+
+  private async assertFinancePlanEnabled(tenantId: string) {
+    if (this.planEnforcement) {
+      await this.planEnforcement.assertFeatureEnabled(tenantId, 'financeiro');
+      return;
+    }
+
+    if (typeof this.prisma.tenant?.findUnique === 'function') {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenant &&
+        !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+          .financeiro
+      ) {
+        throwPlanFeatureRestricted('financeiro');
+      }
+    }
+  }
 
   async getPermissionSummary(
     tenantId: string,
     user: JwtPayload,
   ): Promise<FinancePermissionSummary> {
+    await this.assertFinancePlanEnabled(tenantId);
+
     const [permission, managerCount] = await Promise.all([
       this.prisma.financePermission.findUnique({
         where: { tenantId_userId: { tenantId, userId: user.sub } },

@@ -1,8 +1,10 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { Check, Loader2, Palette, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, Loader2, Lock, Palette, RotateCcw, Sparkles } from 'lucide-react';
 import { api } from '@/lib/api';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
+import { isPlanRestrictionError } from '@/lib/plans-catalog';
 import {
   DEFAULT_PRIMARY_COLOR,
   DEFAULT_THEME_PALETTE,
@@ -14,7 +16,7 @@ import {
   resolveTenantSelection,
   type ThemePaletteSlug,
 } from '@/lib/brand-theme';
-import type { AuthUser } from '@/types';
+import type { AuthUser, PlanFeatureKey } from '@/types';
 
 type TenantThemePayload = NonNullable<AuthUser['tenant']>;
 
@@ -55,6 +57,10 @@ export function TenantThemeSettings({
     type: 'error' | 'success';
     text: string;
   } | null>(null);
+  const [upgradeFeature, setUpgradeFeature] = useState<PlanFeatureKey | null>(null);
+
+  const canCuratedPalettes = tenant.planCapabilities?.curatedThemePalettes ?? true;
+  const canCustomHex = tenant.planCapabilities?.customHexTheme ?? true;
 
   if (savedKey !== prevSavedKey) {
     setPrevSavedKey(savedKey);
@@ -129,6 +135,9 @@ export function TenantThemeSettings({
       await revalidatePublicSiteCache();
       setMessage({ type: 'success', text: successText });
     } catch (error: unknown) {
+      if (isPlanRestrictionError(error)) {
+        setUpgradeFeature(error.data.feature ?? 'curatedThemePalettes');
+      }
       setMessage({
         type: 'error',
         text: getErrorMessage(
@@ -170,17 +179,30 @@ export function TenantThemeSettings({
         themePalette: DEFAULT_THEME_PALETTE,
         primaryColor: DEFAULT_PRIMARY_COLOR,
       },
-      'Tema restaurado para o padrão oficial (Âmbar / Dourado).',
+      'Tema restaurado para o padrão oficial (Azul One Elo).',
       'reset',
     );
   }
 
   function handleSelectPreset(paletteId: ThemePaletteSlug, hex?: string) {
+    if (paletteId !== DEFAULT_THEME_PALETTE && !canCuratedPalettes) {
+      setUpgradeFeature('curatedThemePalettes');
+      return;
+    }
     setMessage(null);
     setSelectedPalette(paletteId);
     if (hex) {
       setCustomHexInput(hex);
     }
+  }
+
+  function handleSelectCustomMode() {
+    if (!canCustomHex) {
+      setUpgradeFeature('customHexTheme');
+      return;
+    }
+    setMessage(null);
+    setSelectedPalette('custom');
   }
 
   function handleCustomHexChange(rawValue: string) {
@@ -220,6 +242,8 @@ export function TenantThemeSettings({
             <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {THEME_PALETTES.map((palette) => {
                 const isSelected = selectedPalette === palette.id;
+                const isPaletteLocked =
+                  palette.id !== DEFAULT_THEME_PALETTE && !canCuratedPalettes;
                 return (
                   <button
                     key={palette.id}
@@ -231,7 +255,9 @@ export function TenantThemeSettings({
                     className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${
                       isSelected
                         ? 'border-accent-ring bg-accent-soft/60 ring-2 ring-accent-ring/20'
-                        : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/70'
+                        : isPaletteLocked
+                          ? 'border-gray-200 bg-gray-50/70 opacity-85 hover:border-blue-300'
+                          : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/70'
                     }`}
                   >
                     <span
@@ -260,9 +286,16 @@ export function TenantThemeSettings({
                         <span className="truncate text-sm font-semibold text-gray-900">
                           {palette.name}
                         </span>
-                        <span className="font-mono text-[11px] uppercase text-gray-400">
-                          {palette.primaryColor}
-                        </span>
+                        {isPaletteLocked ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                            <Lock className="h-2.5 w-2.5" />
+                            Essencial
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[11px] uppercase text-gray-400">
+                            {palette.primaryColor}
+                          </span>
+                        )}
                       </span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
                         {palette.description}
@@ -276,11 +309,13 @@ export function TenantThemeSettings({
               <button
                 type="button"
                 aria-pressed={isCustomMode}
-                onClick={() => setSelectedPalette('custom')}
+                onClick={handleSelectCustomMode}
                 className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${
                   isCustomMode
                     ? 'border-accent-ring bg-accent-soft/60 ring-2 ring-accent-ring/20'
-                    : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/70'
+                    : !canCustomHex
+                      ? 'border-gray-200 bg-gray-50/70 opacity-85 hover:border-blue-300'
+                      : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/70'
                 }`}
               >
                 <span
@@ -307,9 +342,16 @@ export function TenantThemeSettings({
                     <span className="truncate text-sm font-semibold text-gray-900">
                       Cor Customizada
                     </span>
-                    <span className="font-mono text-[11px] uppercase text-gray-400">
-                      HEX
-                    </span>
+                    {!canCustomHex ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                        <Lock className="h-2.5 w-2.5" />
+                        Profissional
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[11px] uppercase text-gray-400">
+                        HEX
+                      </span>
+                    )}
                   </span>
                   <span className="mt-0.5 block text-xs leading-relaxed text-gray-500">
                     Use o manual de marca exato da igreja
@@ -407,7 +449,7 @@ export function TenantThemeSettings({
               ) : (
                 <RotateCcw className="h-4 w-4" />
               )}
-              <span>Restaurar padrão (Âmbar)</span>
+              <span>Restaurar padrão (Azul)</span>
             </button>
 
             <button
@@ -530,6 +572,15 @@ export function TenantThemeSettings({
           </p>
         </div>
       </form>
+
+      <PlanUpgradeGate
+        variant="modal"
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        feature={upgradeFeature ?? 'curatedThemePalettes'}
+        currentPlan={tenant.plano}
+        tenantName={tenant.nome}
+      />
     </section>
   );
 }

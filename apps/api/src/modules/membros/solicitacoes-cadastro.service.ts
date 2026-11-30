@@ -25,6 +25,7 @@ import {
 import {
   AcaoAuditoria,
   DnsStatus,
+  Plano,
   Prisma,
   Role,
   StatusMembro,
@@ -32,7 +33,12 @@ import {
   TipoSolicitacaoCadastro,
   UserStatus,
 } from '@prisma/client';
-import { canAddMember } from '../../common/utils/tenant-plan';
+import {
+  canAddMember,
+  getEffectiveMemberLimit,
+  getPlanCapabilities,
+  throwPlanLimitReached,
+} from '../../common/utils/tenant-plan';
 
 export const SOLICITACAO_MERGE_FIELDS = [
   'nome',
@@ -115,6 +121,8 @@ export class SolicitacoesCadastroService {
         id: true,
         nome: true,
         slug: true,
+        plano: true,
+        limiteMembros: true,
         logoUrl: true,
         pwaIconUrl: true,
         themePalette: true,
@@ -135,6 +143,11 @@ export class SolicitacoesCadastroService {
       );
     }
 
+    const capabilities = getPlanCapabilities(
+      tenant.plano ?? Plano.GRATUITO,
+      tenant.limiteMembros,
+    );
+
     return {
       nome: tenant.nome,
       slug: tenant.slug,
@@ -142,7 +155,9 @@ export class SolicitacoesCadastroService {
       pwaIconUrl: tenant.pwaIconUrl || null,
       themePalette: tenant.themePalette ?? null,
       primaryColor: tenant.primaryColor ?? null,
+      hasPublicSite: capabilities.siteInstitucional,
       customDomain:
+        capabilities.customDomain &&
         tenant.websiteConfig?.dnsStatus === DnsStatus.ACTIVE
           ? tenant.websiteConfig.customDomain
           : null,
@@ -600,9 +615,13 @@ export class SolicitacoesCadastroService {
             where: { tenantId, deletedAt: null, status: StatusMembro.ATIVO },
           });
           if (!canAddMember(tenant, totalAtivos)) {
-            throw new ForbiddenException(
-              'Limite de membros ativos do plano atingido. Faça upgrade para aprovar mais membros.',
-            );
+            const effectiveLimit = getEffectiveMemberLimit(tenant)!;
+            throwPlanLimitReached({
+              limit: 'maxActiveMembers',
+              current: totalAtivos,
+              max: effectiveLimit,
+              currentPlan: tenant.plano,
+            });
           }
         }
 
@@ -937,9 +956,13 @@ export class SolicitacoesCadastroService {
         where: { tenantId, deletedAt: null, status: StatusMembro.ATIVO },
       });
       if (!canAddMember(tenant, totalAtivos)) {
-        throw new ForbiddenException(
-          'Limite de membros ativos do plano atingido. Faça upgrade para aprovar mais membros.',
-        );
+        const effectiveLimit = getEffectiveMemberLimit(tenant)!;
+        throwPlanLimitReached({
+          limit: 'maxActiveMembers',
+          current: totalAtivos,
+          max: effectiveLimit,
+          currentPlan: tenant.plano,
+        });
       }
 
       const finalEmail = (solicitacao.email || '').trim().toLowerCase();

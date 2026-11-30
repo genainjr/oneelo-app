@@ -2,11 +2,19 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import {
+  getPlanCapabilities,
+  throwPlanFeatureRestricted,
+  type PlanFeatureKey,
+} from '../../common/utils/tenant-plan';
 import {
   FormatoDocumento,
+  Plano,
   StatusDocumentJob,
   TipoDocumento,
 } from '@prisma/client';
@@ -15,7 +23,46 @@ import { FilterDocumentJobsDto } from './dto/filter-document-jobs.dto';
 
 @Injectable()
 export class DocumentJobsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
+  ) {}
+
+  private resolveRequiredFeatureForDocumentType(
+    tipoDocumento: TipoDocumento,
+  ): PlanFeatureKey {
+    if (tipoDocumento === TipoDocumento.CARTEIRINHA_INDIVIDUAL) {
+      return 'memberCardIndividual';
+    }
+    if (tipoDocumento === TipoDocumento.CARTEIRINHAS_LOTE) {
+      return 'memberCardBatchA4';
+    }
+    return 'documentCenter';
+  }
+
+  private async assertPlanFeature(tenantId: string, feature: PlanFeatureKey) {
+    if (this.planEnforcement) {
+      await this.planEnforcement.assertFeatureEnabled(tenantId, feature);
+      return;
+    }
+
+    const tenantModel = this.prisma.tenant ?? this.prisma.client?.tenant;
+    if (typeof tenantModel?.findUnique === 'function') {
+      const tenant = await tenantModel.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenant &&
+        !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)[
+          feature
+        ]
+      ) {
+        throwPlanFeatureRestricted(feature);
+      }
+    }
+  }
 
   async computeCarteirinhaVersionHash(
     tenantId: string,
@@ -166,6 +213,11 @@ export class DocumentJobsService {
       throw new BadRequestException('tenantId é obrigatório para criar um job.');
     }
 
+    await this.assertPlanFeature(
+      tenantId,
+      this.resolveRequiredFeatureForDocumentType(dto.tipoDocumento),
+    );
+
     let versionHash = dto.versionHash;
 
     if (!versionHash && dto.tipoDocumento === TipoDocumento.CARTEIRINHA_INDIVIDUAL) {
@@ -241,6 +293,11 @@ export class DocumentJobsService {
       throw new NotFoundException('Documento ou job não encontrado.');
     }
 
+    await this.assertPlanFeature(
+      tenantId,
+      this.resolveRequiredFeatureForDocumentType(job.tipoDocumento),
+    );
+
     return job;
   }
 
@@ -280,6 +337,8 @@ export class DocumentJobsService {
   }
 
   async listJobs(tenantId: string, query: FilterDocumentJobsDto) {
+    await this.assertPlanFeature(tenantId, 'documentCenter');
+
     const limit = Math.min(Math.max(parseInt(query.limit ?? '20', 10), 1), 100);
     const offset = Math.max(parseInt(query.offset ?? '0', 10), 0);
 

@@ -566,9 +566,9 @@ describe('WebsiteService', () => {
   });
 
   describe('Domínio próprio customizado', () => {
-    it('resolvePublicDomain retorna apenas { slug } quando tenant ativo e dnsStatus === ACTIVE', async () => {
+    it('resolvePublicDomain retorna apenas { slug } quando tenant ativo, PROFISSIONAL e dnsStatus === ACTIVE', async () => {
       mockPrisma.tenantWebsiteConfig.findFirst.mockResolvedValue({
-        tenant: { slug: 'igreja-esperanca' },
+        tenant: { slug: 'igreja-esperanca', plano: Plano.PROFISSIONAL },
       });
 
       const resolved = await service.resolvePublicDomain(
@@ -581,7 +581,7 @@ describe('WebsiteService', () => {
           where: {
             customDomain: 'www.igrejaesperanca.org.br',
             dnsStatus: DnsStatus.ACTIVE,
-            tenant: { ativo: true },
+            tenant: { ativo: true, plano: Plano.PROFISSIONAL },
           },
         }),
       );
@@ -599,7 +599,7 @@ describe('WebsiteService', () => {
       mockPrisma.tenantWebsiteConfig.findFirst
         .mockResolvedValueOnce(null)
         .mockResolvedValueOnce({
-          tenant: { slug: 'ccrv' },
+          tenant: { slug: 'ccrv', plano: Plano.PROFISSIONAL },
         });
 
       const resolved = await service.resolvePublicDomain('ccrv.org.br');
@@ -611,7 +611,7 @@ describe('WebsiteService', () => {
           where: {
             customDomain: 'www.ccrv.org.br',
             dnsStatus: DnsStatus.ACTIVE,
-            tenant: { ativo: true },
+            tenant: { ativo: true, plano: Plano.PROFISSIONAL },
           },
         }),
       );
@@ -759,6 +759,20 @@ describe('WebsiteService', () => {
             acao: AcaoAuditoria.DELETAR,
           }),
         }),
+      );
+    });
+
+    it('getPublicSiteData retorna NotFoundException para tenant no plano GRATUITO', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({
+        id: 'tenant-free',
+        nome: 'Igreja Gratuita',
+        slug: 'igreja-gratuita',
+        ativo: true,
+        plano: Plano.GRATUITO,
+      });
+
+      await expect(service.getPublicSiteData('igreja-gratuita')).rejects.toThrow(
+        NotFoundException,
       );
     });
   });

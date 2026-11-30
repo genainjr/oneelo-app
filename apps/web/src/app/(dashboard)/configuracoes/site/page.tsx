@@ -33,6 +33,7 @@ import {
 } from '@/lib/image-upload';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { PageHeader } from '@/components/app/page-header';
+import { PlanRestrictedNotice, PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { TabsShell } from '@/components/app/tabs-shell';
 import { Skeleton } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
@@ -147,7 +148,12 @@ const EMPTY_CONFIG_FORM: ConfigFormState = {
 };
 
 export default function ConfiguracoesSitePage() {
-  const { user } = useAuthUser();
+  const { user, loadingUser } = useAuthUser();
+  const sitePlanBlocked = Boolean(
+    !loadingUser &&
+      user?.tenant?.planCapabilities &&
+      !user.tenant.planCapabilities.siteInstitucional,
+  );
   const [activeTab, setActiveTab] = useState<SiteCmsTab>('hero');
 
   const [loading, setLoading] = useState(true);
@@ -212,7 +218,7 @@ export default function ConfiguracoesSitePage() {
   );
 
   useEffect(() => {
-    if (user?.role === 'BASIC') {
+    if (loadingUser || !user || user.role === 'BASIC' || sitePlanBlocked) {
       return;
     }
 
@@ -280,7 +286,7 @@ export default function ConfiguracoesSitePage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [loadingUser, sitePlanBlocked, user]);
 
   function setField<K extends keyof ConfigFormState>(key: K, value: ConfigFormState[K]) {
     setConfigFeedback(null);
@@ -571,6 +577,33 @@ export default function ConfiguracoesSitePage() {
     } finally {
       setNewsDeleteLoading(false);
     }
+  }
+
+  if (loadingUser) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-6">
+        <Skeleton className="h-14 w-72" />
+        <Skeleton className="h-96 w-full rounded-2xl" />
+      </div>
+    );
+  }
+
+  if (sitePlanBlocked) {
+    return (
+      <div className="mx-auto max-w-5xl">
+        {user?.role === 'ADMIN' ? (
+          <PlanUpgradeGate
+            feature="siteInstitucional"
+            currentPlan={user.tenant?.plano}
+            tenantName={user.tenant?.nome}
+          />
+        ) : (
+          <PlanRestrictedNotice
+            fallbackHref={user?.role === 'BASIC' ? '/personal-panel' : '/dashboard'}
+          />
+        )}
+      </div>
+    );
   }
 
   if (user?.role === 'BASIC') {

@@ -67,6 +67,9 @@ async function resolveSlugForCustomDomain(hostname: string): Promise<string | nu
 
 const PUBLIC_PATHS = [
   '/',
+  '/comecar',
+  '/termos',
+  '/privacidade',
   '/login',
   '/activate',
   '/locale',
@@ -119,6 +122,8 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/favicon') ||
     pathname.startsWith('/.well-known') ||
     pathname === '/manifest.webmanifest' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/robots.txt' ||
     pathname === '/sw.js' ||
     pathname === '/offline.html' ||
     /\.(?:jpg|jpeg|png|gif|svg|ico|webp|woff2?)$/.test(pathname)

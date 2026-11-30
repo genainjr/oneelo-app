@@ -22,7 +22,7 @@ import { buildTenantBrandThemeStyle } from '@/lib/brand-theme';
 interface PublicJoinClientProps {
   slug: string;
   initialTenant?: PublicTenantInfo | null;
-  homeHref?: string;
+  homeHref?: string | null;
 }
 
 const SITE_INPUT_CLASS =
@@ -33,7 +33,7 @@ export function PublicJoinClient({
   initialTenant = null,
   homeHref,
 }: PublicJoinClientProps) {
-  const siteHomeHref = homeHref ?? `/${slug}`;
+  const siteHomeHref = homeHref === null ? null : (homeHref ?? `/${slug}`);
   const memberLoginHref = `/login?igreja=${encodeURIComponent(slug)}`;
   const [loadingTenant, setLoadingTenant] = useState(!initialTenant);
   const [tenant, setTenant] = useState<PublicTenantInfo | null>(initialTenant);
@@ -243,13 +243,17 @@ export function PublicJoinClient({
 
       <div className="relative z-10 mx-auto w-full max-w-lg space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <Link
-            href={siteHomeHref}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-zinc-300 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
-            <span>Voltar para o site</span>
-          </Link>
+          {tenant.hasPublicSite !== false && siteHomeHref ? (
+            <Link
+              href={siteHomeHref}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-zinc-300 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
+              <span>Voltar para o site</span>
+            </Link>
+          ) : (
+            <span />
+          )}
 
           <Link
             href={memberLoginHref}
@@ -314,12 +318,14 @@ export function PublicJoinClient({
               >
                 Enviar Outro Cadastro
               </button>
-              <Link
-                href={siteHomeHref}
-                className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--site-accent)] px-4 text-sm font-bold text-[var(--site-accent-foreground)] transition-colors hover:bg-[var(--site-accent-hover)]"
-              >
-                Voltar para o site
-              </Link>
+              {tenant.hasPublicSite !== false && siteHomeHref && (
+                <Link
+                  href={siteHomeHref}
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-full bg-[var(--site-accent)] px-4 text-sm font-bold text-[var(--site-accent-foreground)] transition-colors hover:bg-[var(--site-accent-hover)]"
+                >
+                  Voltar para o site
+                </Link>
+              )}
             </div>
           </div>
         ) : (

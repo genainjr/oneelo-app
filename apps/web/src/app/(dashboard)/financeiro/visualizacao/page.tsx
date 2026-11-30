@@ -11,6 +11,7 @@ import { FilterActions, FilterShell } from "@/components/app/filter-shell";
 import { ReceiptPreviewModal } from "@/components/app/financeiro/receipt-preview-modal";
 import { getMembroPrintName, type MembroOption } from "@/components/app/membro-search-combobox";
 import { PageHeader } from "@/components/app/page-header";
+import { PlanRestrictedNotice, PlanUpgradeGate } from "@/components/app/plan-upgrade-gate";
 import { Skeleton } from "@/components/app/skeleton";
 import { StatCard } from "@/components/app/stat-card";
 import { useDocumentShare } from "@/hooks/use-document-share";
@@ -49,6 +50,17 @@ function currentMonthPeriod() {
 type TransactionFilterState = FinancialTransactionFilterState;
 
 export default function FinanceiroVisualizacaoPage() {
+  const { user: currentUser, loadingUser } = useAuthUser();
+  const financePlanAllowed = Boolean(
+    !loadingUser &&
+      currentUser &&
+      (currentUser.tenant?.planCapabilities?.financeiro ?? true),
+  );
+  const financePlanBlocked = Boolean(
+    !loadingUser &&
+      currentUser?.tenant?.planCapabilities &&
+      !currentUser.tenant.planCapabilities.financeiro,
+  );
   const initialPeriod = useMemo(() => currentMonthPeriod(), []);
   const initialTransactionFilters = useMemo<TransactionFilterState>(() => ({
     description: "",
@@ -71,7 +83,7 @@ export default function FinanceiroVisualizacaoPage() {
     transactions,
     financialSummary,
     reloadData,
-  } = useFinanceiroData(appliedTransactionFilters);
+  } = useFinanceiroData(appliedTransactionFilters, { enabled: financePlanAllowed });
   const [membros, setMembros] = useState<MembroOption[]>([]);
   const [membrosLoading, setMembrosLoading] = useState(false);
   const [eventos, setEventos] = useState<EventoOption[]>([]);
@@ -95,8 +107,6 @@ export default function FinanceiroVisualizacaoPage() {
     debounceMs: 350,
     onApply: setAppliedTransactionFilters,
   });
-
-  const { user: currentUser } = useAuthUser();
 
   useEffect(() => {
     setTenantLogoUrl(currentUser?.tenant?.logoUrl ?? null);
@@ -221,7 +231,7 @@ export default function FinanceiroVisualizacaoPage() {
     handleClearTransactionFilters();
   }
 
-  if (loadingPermission) {
+  if (loadingUser || (loadingPermission && !financePlanBlocked)) {
     return (
       <div className="p-6 space-y-6">
         <Skeleton className="h-16 w-full" />
@@ -230,6 +240,24 @@ export default function FinanceiroVisualizacaoPage() {
           <Skeleton className="h-32" />
           <Skeleton className="h-32" />
         </div>
+      </div>
+    );
+  }
+
+  if (financePlanBlocked) {
+    return (
+      <div className="p-4 sm:p-6">
+        {currentUser?.role === "ADMIN" ? (
+          <PlanUpgradeGate
+            feature="financeiro"
+            currentPlan={currentUser.tenant?.plano}
+            tenantName={currentUser.tenant?.nome}
+          />
+        ) : (
+          <PlanRestrictedNotice
+            fallbackHref={currentUser?.role === "BASIC" ? "/personal-panel" : "/dashboard"}
+          />
+        )}
       </div>
     );
   }

@@ -2,9 +2,11 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Body,
   Param,
+  Query,
   Res,
   Req,
   HttpCode,
@@ -19,10 +21,15 @@ import { memoryStorage } from 'multer';
 import type { Multer } from 'multer';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { SuperAdminService } from './super-admin.service';
+import { PlatformConfigService } from './platform-config.service';
+import { LeadsService } from '../leads/leads.service';
 import { AdminLoginDto } from './dto/admin-login.dto';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
+import { UpdatePlatformConfigDto } from './dto/update-platform-config.dto';
+import { ListAdminLeadsQueryDto } from '../leads/dto/list-admin-leads-query.dto';
+import { UpdateLeadStatusDto } from '../leads/dto/update-lead-status.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -35,7 +42,11 @@ import { MAX_IMAGE_SIZE } from '../../common/storage/image-upload';
 @Controller('admin')
 @Roles(Role.SUPER_ADMIN)
 export class SuperAdminController {
-  constructor(private readonly superAdminService: SuperAdminService) {}
+  constructor(
+    private readonly superAdminService: SuperAdminService,
+    private readonly platformConfigService: PlatformConfigService,
+    private readonly leadsService: LeadsService,
+  ) {}
 
   @Public()
   @Post('auth/login')
@@ -121,5 +132,34 @@ export class SuperAdminController {
     @Req() req: Request,
   ) {
     return this.superAdminService.createTenantUser(tenantId, dto, admin.sub, getClientIp(req));
+  }
+
+  @Get('platform-config')
+  async getPlatformConfig() {
+    return this.platformConfigService.getAdminConfig();
+  }
+
+  @Put('platform-config')
+  async updatePlatformConfig(
+    @Body() dto: UpdatePlatformConfigDto,
+    @CurrentUser() admin: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return this.platformConfigService.updateConfig(dto, admin.sub, getClientIp(req));
+  }
+
+  @Get('leads')
+  async listLeads(@Query() query: ListAdminLeadsQueryDto) {
+    return this.leadsService.listForAdmin(query);
+  }
+
+  @Patch('leads/:id')
+  async updateLeadStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateLeadStatusDto,
+    @CurrentUser() admin: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return this.leadsService.updateStatusForAdmin(id, dto.status, admin.sub, getClientIp(req));
   }
 }
