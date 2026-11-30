@@ -276,7 +276,25 @@ describe('MemberImportService', () => {
       expect(preview.linhas[0].statusLinha).toBe('VALIDO');
     });
 
-    it('deve alertar se a quantidade de novos membros exceder o limite do plano do tenant', async () => {
+    it('deve bloquear generatePreview no plano GRATUITO (feature restrita)', async () => {
+      const workbook = new ExcelJS.Workbook();
+      const ws = workbook.addWorksheet('Membros');
+      ws.addRow(['Nome Completo*']);
+      ws.addRow(['Novo Membro 1']);
+      const buffer = await workbook.xlsx.writeBuffer();
+
+      prismaMock.tenant.findUnique.mockResolvedValue({
+        id: 'tenant-1',
+        plano: Plano.GRATUITO,
+        limiteMembros: 50,
+      });
+
+      await expect(
+        service.generatePreview('tenant-1', Buffer.from(buffer), 'teste.xlsx'),
+      ).rejects.toThrow('Importação de membros por planilha');
+    });
+
+    it('deve alertar se a quantidade de novos membros exceder o limite do plano Essencial (BASICO)', async () => {
       const workbook = new ExcelJS.Workbook();
       const ws = workbook.addWorksheet('Membros');
       ws.addRow(['Nome Completo*']);
@@ -287,12 +305,12 @@ describe('MemberImportService', () => {
 
       prismaMock.tenant.findUnique.mockResolvedValue({
         id: 'tenant-1',
-        plano: Plano.GRATUITO,
-        limiteMembros: 50,
+        plano: Plano.BASICO,
+        limiteMembros: 200,
       });
 
-      // Tenant já tem 49 membros
-      const fakeMembers = Array(49).fill({ id: 'm', nome: 'Membro' });
+      // Tenant já tem 199 membros ativos
+      const fakeMembers = Array(199).fill({ id: 'm', nome: 'Membro', status: 'ATIVO' });
       prismaMock.client.membro.findMany.mockResolvedValue(fakeMembers);
 
       const preview = await service.generatePreview(
@@ -301,9 +319,50 @@ describe('MemberImportService', () => {
         'teste.xlsx',
       );
 
-      expect(preview.limitePlano.totalAtivos).toBe(49);
+      expect(preview.limitePlano.totalAtivos).toBe(199);
       expect(preview.limitePlano.disponiveis).toBe(1);
-      expect(preview.limitePlano.excedeuLimite).toBe(true); // 49 + 2 = 51 > 50
+      expect(preview.limitePlano.excedeuLimite).toBe(true); // 199 + 2 = 201 > 200
+    });
+
+    it('deve permitir confirmImport atingindo exatamente o limite do plano Essencial (198 + 2 === 200) sem off-by-one', async () => {
+      prismaMock.tenant.findUnique.mockResolvedValue({
+        id: 'tenant-1',
+        plano: Plano.BASICO,
+        limiteMembros: 200,
+      });
+      prismaMock.client.membro.count.mockResolvedValue(198);
+
+      const result = await service.confirmImport('tenant-1', 'user-1', {
+        estrategiaDuplicados: 'SKIP',
+        membros: [
+          { linha: 2, nome: 'Membro 199', statusLinha: 'VALIDO' },
+          { linha: 3, nome: 'Membro 200', statusLinha: 'VALIDO' },
+        ],
+      });
+
+      expect(result.inseridos).toBe(2);
+      expect(prismaMock.client.membro.count).toHaveBeenCalledWith({
+        where: { tenantId: 'tenant-1', status: 'ATIVO' },
+      });
+    });
+
+    it('deve bloquear confirmImport quando exceder o limite (199 + 2 === 201 > 200)', async () => {
+      prismaMock.tenant.findUnique.mockResolvedValue({
+        id: 'tenant-1',
+        plano: Plano.BASICO,
+        limiteMembros: 200,
+      });
+      prismaMock.client.membro.count.mockResolvedValue(199);
+
+      await expect(
+        service.confirmImport('tenant-1', 'user-1', {
+          estrategiaDuplicados: 'SKIP',
+          membros: [
+            { linha: 2, nome: 'Membro 200', statusLinha: 'VALIDO' },
+            { linha: 3, nome: 'Membro 201', statusLinha: 'VALIDO' },
+          ],
+        }),
+      ).rejects.toThrow('Limite de membros ativos');
     });
   });
 

@@ -10,6 +10,91 @@ export type FinanceRole =
 
 export type Plano = 'GRATUITO' | 'BASICO' | 'PROFISSIONAL';
 
+export type TenantOrigin = 'SUPER_ADMIN' | 'SELF_SERVICE';
+
+export type BillingCycle = 'MENSAL' | 'ANUAL';
+
+export type LeadOrigin = 'LANDING' | 'UPGRADE_DASHBOARD';
+
+export type LeadStatus = 'NOVO' | 'CONTATADO' | 'CONVERTIDO';
+
+export type PlanFeatureKey =
+  | 'customLogo'
+  | 'scheduleAgendaExportPdfPng'
+  | 'curatedThemePalettes'
+  | 'customHexTheme'
+  | 'exportXlsx'
+  | 'financeiro'
+  | 'contribuicoesPix'
+  | 'siteInstitucional'
+  | 'customDomain'
+  | 'memberImportSpreadsheet'
+  | 'memberCardIndividual'
+  | 'memberCardBatchA4'
+  | 'documentCenter';
+
+export type PlanLimitKey =
+  | 'maxActiveMembers'
+  | 'maxAdminStaffUsers'
+  | 'maxActiveMinistries';
+
+export interface PlanCapabilities {
+  maxActiveMembers: number | null;
+  maxAdminStaffUsers: number | null;
+  maxActiveMinistries: number | null;
+  customLogo: boolean;
+  scheduleAgendaExportPdfPng: boolean;
+  curatedThemePalettes: boolean;
+  customHexTheme: boolean;
+  exportXlsx: boolean;
+  financeiro: boolean;
+  contribuicoesPix: boolean;
+  siteInstitucional: boolean;
+  customDomain: boolean;
+  memberImportSpreadsheet: boolean;
+  memberCardIndividual: boolean;
+  memberCardBatchA4: boolean;
+  documentCenter: boolean;
+}
+
+export interface PlatformContact {
+  commercialWhatsapp: string | null;
+  commercialEmail: string | null;
+  whatsappGreetingTemplate: string;
+}
+
+export interface AdminPlatformConfig extends PlatformContact {
+  updatedAt: string | null;
+  updatedByUserId: string | null;
+}
+
+export interface LeadItem {
+  id: string;
+  nome: string;
+  email: string;
+  telefone?: string | null;
+  mensagem?: string | null;
+  planoInteresse?: Plano | null;
+  ciclo?: BillingCycle | null;
+  origem: LeadOrigin;
+  tenantId?: string | null;
+  nomeIgreja?: string | null;
+  status: LeadStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminLeadsResponse {
+  items: LeadItem[];
+  total: number;
+  summary: {
+    total: number;
+    novo: number;
+    contatado: number;
+    convertido: number;
+  };
+}
+
 export type AuthProvider = 'GOOGLE' | 'APPLE';
 
 export type UserStatus = 'PENDING' | 'ACTIVE' | 'DISABLED';
@@ -24,6 +109,9 @@ export interface Tenant {
   limiteMembros?: number;
   statusAssinatura: string;
   ativo: boolean;
+  origemCadastro?: TenantOrigin;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
   email?: string;
   telefone?: string;
   idioma?: string;
@@ -77,6 +165,7 @@ export interface AuthUser {
     themePalette?: string | null;
     primaryColor?: string | null;
     pixEnabled?: boolean;
+    planCapabilities?: PlanCapabilities;
   };
   membro?: {
     id: string;
@@ -468,6 +557,11 @@ export interface ApiError {
   message: string | string[];
   code?: string;
   error?: string;
+  feature?: PlanFeatureKey;
+  limit?: PlanLimitKey;
+  current?: number;
+  max?: number;
+  requiredPlan?: Plano;
   requerConfirmacao?: boolean;
   conflitos?: Array<{
     tipo: 'BLOQUEIO' | 'AVISO';

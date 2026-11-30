@@ -18,7 +18,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-indigo-950 border-b border-indigo-800 px-6 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-lg tracking-tight">OneElo</span>
+          <span className="text-white font-bold text-lg tracking-tight">One Elo</span>
           <span className="text-indigo-400 text-xs font-medium px-2 py-0.5 bg-indigo-900 rounded-full border border-indigo-700">
             Super Admin
           </span>

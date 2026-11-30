@@ -11,17 +11,22 @@ interface JoinLinkCardProps {
   slug?: string;
   tenantName?: string;
   customDomain?: string | null;
+  canUseCustomDomain?: boolean;
 }
 
-export function JoinLinkCard({ slug, tenantName, customDomain }: JoinLinkCardProps) {
+export function JoinLinkCard({
+  slug,
+  tenantName,
+  customDomain,
+  canUseCustomDomain = true,
+}: JoinLinkCardProps) {
   const [copied, setCopied] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [resolvedDomain, setResolvedDomain] = useState<string | null>(customDomain ?? null);
+  const [fetchedDomain, setFetchedDomain] = useState<string | null>(null);
 
   useEffect(() => {
-    if (customDomain !== undefined) {
-      setResolvedDomain(customDomain);
+    if (!canUseCustomDomain || customDomain !== undefined) {
       return;
     }
 
@@ -30,10 +35,8 @@ export function JoinLinkCard({ slug, tenantName, customDomain }: JoinLinkCardPro
       .get<AdminWebsiteConfigResponse>('/api/site/config')
       .then((res) => {
         if (!active) return;
-        const domain = res?.config?.customDomain;
-        if (domain) {
-          setResolvedDomain(domain);
-        }
+        const domain = res?.config?.customDomain ?? null;
+        setFetchedDomain(domain);
       })
       .catch(() => {
         // Fallback silencioso para URL padrão
@@ -42,7 +45,11 @@ export function JoinLinkCard({ slug, tenantName, customDomain }: JoinLinkCardPro
     return () => {
       active = false;
     };
-  }, [customDomain]);
+  }, [canUseCustomDomain, customDomain]);
+
+  const resolvedDomain = canUseCustomDomain
+    ? (customDomain !== undefined ? customDomain : fetchedDomain)
+    : null;
 
   const churchName = tenantName || 'sua igreja';
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://oneelo.vercel.app';

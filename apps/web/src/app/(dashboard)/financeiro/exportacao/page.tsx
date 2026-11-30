@@ -1,6 +1,8 @@
 'use client';
 
 import { ExportShell } from '@/components/app/export-shell';
+import { PlanRestrictedNotice, PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
+import { useAuthUser } from '@/contexts/auth-user-context';
 import { useExport } from '@/hooks/use-export';
 import {
   PAYMENT_METHOD_LABELS,
@@ -32,13 +34,24 @@ const ALL_FIELDS = [
 ];
 
 export default function FinanceiroExportacaoPage() {
+  const { user: currentUser, loadingUser } = useAuthUser();
+  const financePlanAllowed = Boolean(
+    !loadingUser &&
+      currentUser &&
+      (currentUser.tenant?.planCapabilities?.financeiro ?? true),
+  );
+  const financePlanBlocked = Boolean(
+    !loadingUser &&
+      currentUser?.tenant?.planCapabilities &&
+      !currentUser.tenant.planCapabilities.financeiro,
+  );
   const {
     loadingPermission,
     loadingData,
     permissionError,
     dataError,
     transactions,
-  } = useFinanceiroData({ limit: 500 });
+  } = useFinanceiroData({ limit: 500 }, { enabled: financePlanAllowed });
 
   const exportHook = useExport(
     ALL_FIELDS,
@@ -63,12 +76,30 @@ export default function FinanceiroExportacaoPage() {
     },
   );
 
+  if (financePlanBlocked) {
+    return (
+      <div className="p-4 sm:p-6">
+        {currentUser?.role === 'ADMIN' ? (
+          <PlanUpgradeGate
+            feature="financeiro"
+            currentPlan={currentUser.tenant?.plano}
+            tenantName={currentUser.tenant?.nome}
+          />
+        ) : (
+          <PlanRestrictedNotice
+            fallbackHref={currentUser?.role === 'BASIC' ? '/personal-panel' : '/dashboard'}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <ExportShell
       title="Exportação Financeira"
       description="Selecione os campos e baixe o extrato financeiro em CSV."
       fields={ALL_FIELDS}
-      loading={loadingPermission || loadingData}
+      loading={loadingUser || loadingPermission || loadingData}
       totalItems={transactions.length}
       selectedFields={exportHook.selectedFields}
       onToggleField={exportHook.toggleField}

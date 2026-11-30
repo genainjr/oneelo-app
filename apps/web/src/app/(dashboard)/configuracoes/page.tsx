@@ -12,6 +12,7 @@ import { useFilterState } from "@/hooks/use-filter-state";
 import { StatusBadge } from "@/components/app/status-badge";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { UsuarioModal } from "@/components/app/usuario-modal";
+import { PlanUpgradeGate } from "@/components/app/plan-upgrade-gate";
 import { ImageUploadPanel } from "@/components/app/image-upload-panel";
 import { TenantPwaSettings } from "@/components/app/tenant-pwa-settings";
 import { TenantThemeSettings } from "@/components/app/tenant-theme-settings";
@@ -21,6 +22,7 @@ import { formatActivationExpiration, buildActivationWelcomeMessage } from "@/lib
 import { LiturgiaEscalasSettings } from "@/components/app/liturgia-escalas-settings";
 import { useAuthUser } from "@/contexts/auth-user-context";
 import { api, buildQuery } from "@/lib/api";
+import { getPlanLabel, isPlanRestrictionError } from "@/lib/plans-catalog";
 import {
   buildImageFormData,
   IMAGE_UPLOAD_ACCEPT,
@@ -32,6 +34,7 @@ import {
   AuthUser,
   PaginatedItemsResponse,
   FinanceRole,
+  Plano,
 } from "@/types";
 import { useDateFormatter } from "@/hooks/use-date-formatter";
 import { includesNormalizedText } from "@/lib/utils";
@@ -69,6 +72,11 @@ export default function ConfiguracoesPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [managerLimitGate, setManagerLimitGate] = useState<{
+    currentCount?: number;
+    maxCount?: number;
+    requiredPlan?: Plano;
+  } | null>(null);
   const [createdActivationLink, setCreatedActivationLink] = useState<
     string | null
   >(null);
@@ -161,6 +169,19 @@ export default function ConfiguracoesPage() {
   );
 
   const isAdmin = currentUser?.role === "ADMIN";
+  const planCaps = currentUser?.tenant?.planCapabilities;
+  const canFinance = planCaps?.financeiro ?? true;
+  const canCustomDomain = planCaps?.customDomain ?? true;
+  const maxAdminStaffUsers = planCaps?.maxAdminStaffUsers ?? null;
+  const activeManagersCount = useMemo(
+    () =>
+      users.filter(
+        (u) =>
+          (u.role === "ADMIN" || u.role === "STAFF") &&
+          (u.status === "PENDING" || (u.ativo && u.status !== "DISABLED")),
+      ).length,
+    [users],
+  );
   const logoPreview = currentUser?.tenant?.logoUrl ?? null;
   const auditActionOptions = [
     { value: "", label: t("audit.filters.allOperations") },
@@ -283,22 +304,34 @@ export default function ConfiguracoesPage() {
     const { financePermission, ...userData } = data;
     let savedUserId = editingUser?.id;
 
-    if (editingUser) {
-      await api.patch(`/api/auth/users/${editingUser.id}`, userData);
-    } else {
-      const created = await api.post<User>("/api/auth/users", userData);
-      savedUserId = created.id;
-      setCreatedActivationLink(created.activationLink ?? null);
-      setCreatedActivationUser(created.activationLink ? created : null);
-      if (created.activationLink) {
-        setActivationLinksByUser((current) => ({
-          ...current,
-          [created.id]: created.activationLink!,
-        }));
+    try {
+      if (editingUser) {
+        await api.patch(`/api/auth/users/${editingUser.id}`, userData);
+      } else {
+        const created = await api.post<User>("/api/auth/users", userData);
+        savedUserId = created.id;
+        setCreatedActivationLink(created.activationLink ?? null);
+        setCreatedActivationUser(created.activationLink ? created : null);
+        if (created.activationLink) {
+          setActivationLinksByUser((current) => ({
+            ...current,
+            [created.id]: created.activationLink!,
+          }));
+        }
       }
+    } catch (err) {
+      if (isPlanRestrictionError(err) && isAdmin) {
+        setModalOpen(false);
+        setManagerLimitGate({
+          currentCount: err.data.current ?? activeManagersCount,
+          maxCount: err.data.max ?? maxAdminStaffUsers ?? undefined,
+          requiredPlan: err.data.requiredPlan,
+        });
+      }
+      throw err;
     }
 
-    if (savedUserId && financePermission !== undefined) {
+    if (canFinance && savedUserId && financePermission !== undefined) {
       await api.patch(`/api/financeiro/permissions/users/${savedUserId}`, {
         role: financePermission,
       });
@@ -908,7 +941,11 @@ export default function ConfiguracoesPage() {
         />
       )}
 
-      <JoinLinkCard slug={currentUser?.tenant?.slug} tenantName={currentUser?.tenant?.nome} />
+      <JoinLinkCard
+        slug={currentUser?.tenant?.slug}
+        tenantName={currentUser?.tenant?.nome}
+        canUseCustomDomain={canCustomDomain}
+      />
 
       {/* Tabs */}
       <div className="flex flex-col gap-3 border border-gray-100 bg-white rounded-t-2xl px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:px-5 sm:py-0">
@@ -985,7 +1022,31 @@ export default function ConfiguracoesPage() {
         </div>
 
         {activeTab === "usuarios" && (
-          <div className="flex items-center sm:ml-auto">
+          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+            {maxAdminStaffUsers !== null && (
+              <button
+                type="button"
+                onClick={() =>
+                  setManagerLimitGate({
+                    currentCount: activeManagersCount,
+                    maxCount: maxAdminStaffUsers,
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  activeManagersCount >= maxAdminStaffUsers
+                    ? "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                }`}
+                title={`Limite de gestores (ADMIN + STAFF) no plano ${getPlanLabel(currentUser?.tenant?.plano)}`}
+              >
+                <span>
+                  Gestores: {activeManagersCount}/{maxAdminStaffUsers}
+                </span>
+                <span className="text-[11px] opacity-80">
+                  ({getPlanLabel(currentUser?.tenant?.plano)})
+                </span>
+              </button>
+            )}
             <button
               onClick={openCreate}
               className="flex w-full items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-brand-foreground bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition-all sm:w-auto sm:my-2"
@@ -1348,11 +1409,26 @@ export default function ConfiguracoesPage() {
         usuario={editingUser}
         currentUserId={currentUser?.id}
         canManageFinance={Boolean(
-          currentUser?.financeCanManage || currentUser?.financeCanBootstrap,
+          canFinance &&
+            (currentUser?.financeCanManage || currentUser?.financeCanBootstrap),
         )}
         financeBootstrapOnly={Boolean(
-          currentUser?.financeCanBootstrap && !currentUser?.financeHasManager,
+          canFinance &&
+            currentUser?.financeCanBootstrap &&
+            !currentUser?.financeHasManager,
         )}
+      />
+
+      <PlanUpgradeGate
+        variant="modal"
+        open={Boolean(managerLimitGate)}
+        onClose={() => setManagerLimitGate(null)}
+        limit="maxAdminStaffUsers"
+        currentCount={managerLimitGate?.currentCount}
+        maxCount={managerLimitGate?.maxCount}
+        requiredPlan={managerLimitGate?.requiredPlan}
+        currentPlan={currentUser?.tenant?.plano}
+        tenantName={currentUser?.tenant?.nome}
       />
 
       <ConfirmDialog

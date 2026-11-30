@@ -1,12 +1,13 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SuperAdminService } from './super-admin.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
-import { Plano, Role } from '@prisma/client';
+import { Plano, Role, StatusAssinatura } from '@prisma/client';
 import { DEFAULT_UNLIMITED_STORED_LIMIT } from '../../common/utils/tenant-plan';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import * as bcrypt from 'bcryptjs';
 
 jest.mock('bcryptjs', () => ({
@@ -390,6 +391,103 @@ describe('SuperAdminService', () => {
       await expect(
         service.updateTenant('t-1', { slug: 'configuracoes' }, adminId),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve resetar limiteMembros defensivamente ao fazer downgrade mesmo quando dto repetir o limite antigo', async () => {
+      prisma.tenant.findUnique.mockResolvedValue({
+        id: 't-downgrade',
+        nome: 'Igreja Pro',
+        slug: 'igreja-pro',
+        plano: Plano.PROFISSIONAL,
+        limiteMembros: DEFAULT_UNLIMITED_STORED_LIMIT,
+      });
+      prisma.tenant.update.mockResolvedValue({
+        id: 't-downgrade',
+        plano: Plano.GRATUITO,
+        limiteMembros: 50,
+      });
+
+      await service.updateTenant(
+        't-downgrade',
+        { plano: Plano.GRATUITO, limiteMembros: DEFAULT_UNLIMITED_STORED_LIMIT },
+        adminId,
+      );
+
+      expect(prisma.tenant.update).toHaveBeenCalledWith({
+        where: { id: 't-downgrade' },
+        data: expect.objectContaining({
+          plano: Plano.GRATUITO,
+          limiteMembros: 50,
+        }),
+        select: expect.any(Object),
+      });
+    });
+
+    it('deve definir statusAssinatura ATIVA quando criar tenant no plano GRATUITO', async () => {
+      prisma.tenant.findUnique.mockResolvedValue(null);
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.tenant.create.mockImplementation(({ data }: any) => ({
+        id: 'tenant-free-1',
+        ...data,
+      }));
+      prisma.user.create.mockResolvedValue({
+        id: 'user-free-1',
+        nome: 'Admin',
+        email: 'admin@free.com',
+        role: Role.ADMIN,
+      });
+
+      await service.createTenant(
+        {
+          nome: 'Igreja Gratuita Ativa',
+          slug: 'igreja-gratuita-ativa',
+          plano: Plano.GRATUITO,
+          adminNome: 'Admin',
+          adminEmail: 'admin@free.com',
+          adminSenha: 'password123',
+        },
+        adminId,
+      );
+
+      expect(prisma.tenant.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          plano: Plano.GRATUITO,
+          statusAssinatura: StatusAssinatura.ATIVA,
+        }),
+      });
+    });
+
+    it('deve bloquear criacao de usuario ADMIN/STAFF acima da cota do plano mesmo pelo Super Admin', async () => {
+      prisma.tenant.findUnique.mockResolvedValue({
+        id: 'tenant-free',
+        nome: 'Igreja Free',
+        plano: Plano.GRATUITO,
+      });
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.user.count = jest.fn().mockResolvedValue(2);
+
+      const planEnforcement = new PlanEnforcementService(prisma as unknown as PrismaService);
+      const enforcedService = new SuperAdminService(
+        prisma as unknown as PrismaService,
+        { signAsync: jest.fn() } as any,
+        { get: jest.fn() } as any,
+        { uploadTenantLogo: jest.fn(), removeTenantLogo: jest.fn() } as any,
+        planEnforcement,
+      );
+
+      await expect(
+        enforcedService.createTenantUser(
+          'tenant-free',
+          {
+            nome: 'Terceiro Gestor',
+            email: 'terceiro@igreja.com',
+            senha: 'password123',
+            role: Role.STAFF,
+          },
+          adminId,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
     });
   });
 });

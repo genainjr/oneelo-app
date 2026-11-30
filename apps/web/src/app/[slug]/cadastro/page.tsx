@@ -110,7 +110,12 @@ export default async function PublicJoinPage({
     getPublicTenantInfoServer(cleanSlug),
   ]);
   const isCustomDomain = Boolean(headerStore.get('x-oneelo-custom-domain'));
-  const homeHref = isCustomDomain ? '/' : `/${cleanSlug}`;
+  const homeHref =
+    tenant?.hasPublicSite === false
+      ? null
+      : isCustomDomain
+        ? '/'
+        : `/${cleanSlug}`;
 
   return <PublicJoinClient slug={cleanSlug} initialTenant={tenant} homeHref={homeHref} />;
 }

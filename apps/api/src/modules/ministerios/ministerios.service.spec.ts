@@ -1,6 +1,7 @@
-import { ConflictException } from '@nestjs/common';
-import { MinistryRole, Role } from '@prisma/client';
+import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { MinistryRole, Plano, Role } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { MinisteriosService } from './ministerios.service';
@@ -111,5 +112,52 @@ describe('MinisteriosService - elegibilidade para escalas', () => {
     expect((prisma.ministerio as any).count).toHaveBeenCalledWith({
       where: { tenantId, ativo: true },
     });
+  });
+
+  it('bloqueia criacao e reativacao de ministerio ao atingir o limite do plano GRATUITO (3 ativos)', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({ id: tenantId, plano: Plano.GRATUITO }),
+      },
+      ministerio: {
+        count: jest.fn().mockResolvedValue(3),
+        findFirst: jest.fn().mockResolvedValue({
+          id: ministerioId,
+          tenantId,
+          nome: 'Infantil',
+          ativo: false,
+          usaEscalas: false,
+          membros: [],
+          funcoes: [],
+          _count: { escalas: 0 },
+        }),
+        create: jest.fn(),
+        update: jest.fn(),
+      },
+      evento: { count: jest.fn().mockResolvedValue(0) },
+      client: {
+        ministerio: { create: jest.fn() },
+      },
+    };
+    const authorization = {
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+      canManageTenant: jest.fn().mockReturnValue(true),
+    };
+    const planEnforcement = new PlanEnforcementService(prisma as unknown as PrismaService);
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+      planEnforcement,
+    );
+
+    await expect(
+      service.create(tenantId, { nome: 'Quarto Ministerio' } as any),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.client.ministerio.create).not.toHaveBeenCalled();
+
+    await expect(
+      service.update(tenantId, ministerioId, { ativo: true }, admin),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.ministerio.update).not.toHaveBeenCalled();
   });
 });

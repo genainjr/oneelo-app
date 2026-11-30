@@ -9,10 +9,11 @@ import { DataTable, Column } from '@/components/app/data-table';
 import { MembroModal } from '@/components/app/membro-modal';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
 import { MemberImportModal } from '@/components/app/member-import-modal';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SolicitacoesTriagemTab } from '@/components/app/solicitacoes-triagem-tab';
 import { PromoteVisitanteModal } from '@/components/app/promote-visitante-modal';
 import { WelcomeActivationModal } from '@/components/app/welcome-activation-modal';
-import { Users, Inbox, UserCheck, Link2, Loader2 } from 'lucide-react';
+import { Users, Inbox, UserCheck, Link2, Loader2, Lock } from 'lucide-react';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { FilterShell, FilterActions } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
@@ -24,8 +25,9 @@ import { ContactCell } from '@/components/app/contact-cell';
 import { EntityCard } from '@/components/app/entity-card';
 import { InitialsAvatar } from '@/components/app/initials-avatar';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
-import { Membro, MembroSavePayload, MembroUpdateResult, Tag, AuthUser, DocumentJob } from '@/types';
+import { Membro, MembroSavePayload, MembroUpdateResult, Tag, AuthUser, DocumentJob, PlanFeatureKey, PlanLimitKey, Plano } from '@/types';
 import { api } from '@/lib/api';
+import { isPlanRestrictionError } from '@/lib/plans-catalog';
 import { formatDate, formatPhone, MINISTRY_ROLE_LABEL, STATUS_MEMBRO_COLOR, STATUS_MEMBRO_LABEL } from '@/lib/utils';
 import { useAuthUser } from '@/contexts/auth-user-context';
 
@@ -120,7 +122,20 @@ export default function MembrosPage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingMembro, setEditingMembro] = useState<Membro | null>(null);
   const [carteirinhaMembro, setCarteirinhaMembro] = useState<Membro | null>(null);
+  const [upgradeGateState, setUpgradeGateState] = useState<{
+    feature?: PlanFeatureKey;
+    limit?: PlanLimitKey;
+    currentCount?: number;
+    maxCount?: number;
+    requiredPlan?: Plano;
+  } | null>(null);
   const [batchLoading, setBatchLoading] = useState(false);
+
+  const planCaps = user?.tenant?.planCapabilities;
+  const isAdmin = user?.role === 'ADMIN';
+  const canImportSpreadsheet = planCaps?.memberImportSpreadsheet ?? true;
+  const canMemberCardIndividual = planCaps?.memberCardIndividual ?? true;
+  const canMemberCardBatchA4 = planCaps?.memberCardBatchA4 ?? true;
   const [isBulkDeleteConfirmOpen, setIsBulkDeleteConfirmOpen] = useState(false);
   const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -261,10 +276,24 @@ export default function MembrosPage() {
 
   async function handleSaveMembro(data: MembroSavePayload) {
     let saved: MembroUpdateResult;
-    if (editingMembro) {
-      saved = await updateMembro(editingMembro.id, data);
-    } else {
-      saved = await createMembro(data);
+    try {
+      if (editingMembro) {
+        saved = await updateMembro(editingMembro.id, data);
+      } else {
+        saved = await createMembro(data);
+      }
+    } catch (err) {
+      if (isPlanRestrictionError(err) && isAdmin) {
+        setIsModalOpen(false);
+        setUpgradeGateState({
+          feature: err.data.feature,
+          limit: err.data.limit ?? 'maxActiveMembers',
+          currentCount: err.data.current,
+          maxCount: err.data.max,
+          requiredPlan: err.data.requiredPlan,
+        });
+      }
+      throw err;
     }
     fetchTags();
     if (saved.activationLink) {
@@ -290,7 +319,22 @@ export default function MembrosPage() {
     id: string,
     data: { email?: string; whatsapp?: string; criarAcesso: boolean },
   ) {
-    const res = await promoteVisitante(id, data);
+    let res;
+    try {
+      res = await promoteVisitante(id, data);
+    } catch (err) {
+      if (isPlanRestrictionError(err) && isAdmin) {
+        setPromotingMembro(null);
+        setUpgradeGateState({
+          feature: err.data.feature,
+          limit: err.data.limit ?? 'maxActiveMembers',
+          currentCount: err.data.current,
+          maxCount: err.data.max,
+          requiredPlan: err.data.requiredPlan,
+        });
+      }
+      throw err;
+    }
     setFeedback({
       type: 'success',
       message: `${res.membro.nome} promovido(a) a Membro Ativo com sucesso.`,
@@ -518,15 +562,31 @@ export default function MembrosPage() {
               <UserCheck className="w-4 h-4" />
             </button>
           )}
-          <button
-            onClick={() => setCarteirinhaMembro(m)}
-            className="p-2 border border-gray-200 hover:border-accent-soft-border rounded-xl text-accent-ink bg-white transition-all hover:bg-accent-soft flex items-center justify-center"
-            title="Carteirinha Digital"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-            </svg>
-          </button>
+          {(canMemberCardIndividual || isAdmin) && (
+            <button
+              onClick={() => {
+                if (!canMemberCardIndividual) {
+                  setUpgradeGateState({ feature: 'memberCardIndividual' });
+                  return;
+                }
+                setCarteirinhaMembro(m);
+              }}
+              className="p-2 border border-gray-200 hover:border-accent-soft-border rounded-xl text-accent-ink bg-white transition-all hover:bg-accent-soft flex items-center justify-center"
+              title={
+                canMemberCardIndividual
+                  ? 'Carteirinha Digital'
+                  : 'Carteirinha Digital (Disponível no plano Essencial)'
+              }
+            >
+              {canMemberCardIndividual ? (
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+                </svg>
+              ) : (
+                <Lock className="w-4 h-4 text-slate-400" />
+              )}
+            </button>
+          )}
           <button
             onClick={() => {
               setEditingMembro(m);
@@ -561,29 +621,61 @@ export default function MembrosPage() {
         stackActionsOnMobile
         action={
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => handleEmitirCarteirinhas()}
-              disabled={batchLoading}
-              className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-2xs transition-all hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-              title="Gerar PDF em lote de todos os membros ativos para gráfica (folha A4)"
-            >
-              <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-              </svg>
-              {batchLoading ? 'Solicitando...' : 'Emitir Carteirinhas (Lote)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsImportModalOpen(true)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-2xs transition-all hover:bg-gray-50"
-              title="Importar membros em lote via planilha Excel (.xlsx) ou CSV"
-            >
-              <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Importar Planilha
-            </button>
+            {(canMemberCardBatchA4 || isAdmin) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!canMemberCardBatchA4) {
+                    setUpgradeGateState({ feature: 'memberCardBatchA4' });
+                    return;
+                  }
+                  handleEmitirCarteirinhas();
+                }}
+                disabled={batchLoading}
+                className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-2xs transition-all hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                title={
+                  canMemberCardBatchA4
+                    ? 'Gerar PDF em lote de todos os membros ativos para gráfica (folha A4)'
+                    : 'Disponível no plano Profissional'
+                }
+              >
+                {canMemberCardBatchA4 ? (
+                  <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                  </svg>
+                ) : (
+                  <Lock className="w-4 h-4 text-slate-400" />
+                )}
+                {batchLoading ? 'Solicitando...' : 'Emitir Carteirinhas (Lote)'}
+              </button>
+            )}
+            {(canImportSpreadsheet || isAdmin) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!canImportSpreadsheet) {
+                    setUpgradeGateState({ feature: 'memberImportSpreadsheet' });
+                    return;
+                  }
+                  setIsImportModalOpen(true);
+                }}
+                className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-2xs transition-all hover:bg-gray-50"
+                title={
+                  canImportSpreadsheet
+                    ? 'Importar membros em lote via planilha Excel (.xlsx) ou CSV'
+                    : 'Disponível a partir do plano Essencial'
+                }
+              >
+                {canImportSpreadsheet ? (
+                  <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                ) : (
+                  <Lock className="w-4 h-4 text-slate-400" />
+                )}
+                Importar Planilha
+              </button>
+            )}
             <button
               onClick={() => {
                 setEditingMembro(null);
@@ -918,15 +1010,31 @@ export default function MembrosPage() {
                     <UserCheck className="w-4 h-4" />
                   </button>
                 )}
-                <button
-                  onClick={() => setCarteirinhaMembro(membro)}
-                  className="p-2 border border-gray-200 hover:border-accent-soft-border rounded-xl text-accent-ink bg-white transition-all hover:bg-accent-soft flex items-center justify-center"
-                  title="Carteirinha Digital"
-                >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-                  </svg>
-                </button>
+                {(canMemberCardIndividual || isAdmin) && (
+                  <button
+                    onClick={() => {
+                      if (!canMemberCardIndividual) {
+                        setUpgradeGateState({ feature: 'memberCardIndividual' });
+                        return;
+                      }
+                      setCarteirinhaMembro(membro);
+                    }}
+                    className="p-2 border border-gray-200 hover:border-accent-soft-border rounded-xl text-accent-ink bg-white transition-all hover:bg-accent-soft flex items-center justify-center"
+                    title={
+                      canMemberCardIndividual
+                        ? 'Carteirinha Digital'
+                        : 'Carteirinha Digital (Disponível no plano Essencial)'
+                    }
+                  >
+                    {canMemberCardIndividual ? (
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+                      </svg>
+                    ) : (
+                      <Lock className="w-4 h-4 text-slate-400" />
+                    )}
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     setEditingMembro(membro);
@@ -1051,17 +1159,29 @@ export default function MembrosPage() {
                 {t('bulk.apply')}
               </button>
 
-              <button
-                type="button"
-                onClick={() => handleEmitirCarteirinhas(selectedIds)}
-                disabled={batchLoading}
-                className="w-full rounded-xl border border-accent-soft-border bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-ink transition-all hover:bg-accent-soft-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto flex items-center justify-center gap-1.5 shrink-0"
-              >
-                <svg className="w-4 h-4 text-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                {batchLoading ? 'Solicitando...' : `Emitir Carteirinhas (${selectedIds.length})`}
-              </button>
+              {(canMemberCardBatchA4 || isAdmin) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!canMemberCardBatchA4) {
+                      setUpgradeGateState({ feature: 'memberCardBatchA4' });
+                      return;
+                    }
+                    handleEmitirCarteirinhas(selectedIds);
+                  }}
+                  disabled={batchLoading}
+                  className="w-full rounded-xl border border-accent-soft-border bg-accent-soft px-4 py-2 text-sm font-semibold text-accent-ink transition-all hover:bg-accent-soft-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto flex items-center justify-center gap-1.5 shrink-0"
+                >
+                  {canMemberCardBatchA4 ? (
+                    <svg className="w-4 h-4 text-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                  ) : (
+                    <Lock className="w-4 h-4 text-slate-500" />
+                  )}
+                  {batchLoading ? 'Solicitando...' : `Emitir Carteirinhas (${selectedIds.length})`}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1257,6 +1377,19 @@ export default function MembrosPage() {
             message: 'Importação de membros concluída com sucesso! Os novos membros já estão visíveis na lista.',
           });
         }}
+      />
+
+      <PlanUpgradeGate
+        variant="modal"
+        open={Boolean(upgradeGateState)}
+        onClose={() => setUpgradeGateState(null)}
+        feature={upgradeGateState?.feature}
+        limit={upgradeGateState?.limit}
+        currentCount={upgradeGateState?.currentCount}
+        maxCount={upgradeGateState?.maxCount}
+        requiredPlan={upgradeGateState?.requiredPlan}
+        currentPlan={user?.tenant?.plano}
+        tenantName={user?.tenant?.nome}
       />
     </div>
   );

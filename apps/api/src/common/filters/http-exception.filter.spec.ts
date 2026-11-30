@@ -61,4 +61,42 @@ describe('HttpExceptionFilter', () => {
       }),
     );
   });
+
+  it('preserva metadados estruturados de plano (feature, limit, current, max, requiredPlan)', () => {
+    const json = jest.fn();
+    const status = jest.fn().mockReturnValue({ json });
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status }),
+        getRequest: () => ({ url: '/api/membros' }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    new HttpExceptionFilter().catch(
+      new ForbiddenException({
+        code: 'PLAN_LIMIT_REACHED',
+        message: 'Limite de membros ativos (50) atingido.',
+        feature: 'memberImportSpreadsheet',
+        limit: 'maxActiveMembers',
+        current: 50,
+        max: 50,
+        requiredPlan: 'BASICO',
+      }),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(403);
+    expect(json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 403,
+        path: '/api/membros',
+        code: 'PLAN_LIMIT_REACHED',
+        feature: 'memberImportSpreadsheet',
+        limit: 'maxActiveMembers',
+        current: 50,
+        max: 50,
+        requiredPlan: 'BASICO',
+      }),
+    );
+  });
 });

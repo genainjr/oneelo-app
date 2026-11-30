@@ -26,7 +26,11 @@ import {
   validateImageUpload,
 } from '../../common/storage/image-upload';
 import { includesNormalizedText } from '../../common/utils/search-text';
-import { canAddMember, getEffectiveMemberLimit } from '../../common/utils/tenant-plan';
+import {
+  canAddMember,
+  getEffectiveMemberLimit,
+  throwPlanLimitReached,
+} from '../../common/utils/tenant-plan';
 
 const memberListInclude = {
   user: {
@@ -191,16 +195,22 @@ export class MembrosService {
       throw new NotFoundException('Tenant não encontrado.');
     }
 
-    // 2. Contar membros ativos atuais (PrismaService estendido filtra deletedAt: null)
-    const totalAtivos = await this.prisma.client.membro.count({
-      where: { tenantId },
-    });
+    // 2. Validar cota apenas para membros ATIVO (VISITANTE/INATIVO/TRANSFERIDO não consomem cota)
+    const targetStatus = dto.status ?? StatusMembro.ATIVO;
+    if (targetStatus === StatusMembro.ATIVO) {
+      const totalAtivos = await this.prisma.client.membro.count({
+        where: { tenantId, status: StatusMembro.ATIVO },
+      });
 
-    if (!canAddMember(tenant, totalAtivos)) {
-      const effectiveLimit = getEffectiveMemberLimit(tenant);
-      throw new ForbiddenException(
-        `Limite de membros (${effectiveLimit}) atingido para o plano ${tenant.plano}. Faça um upgrade.`,
-      );
+      if (!canAddMember(tenant, totalAtivos)) {
+        const effectiveLimit = getEffectiveMemberLimit(tenant)!;
+        throwPlanLimitReached({
+          limit: 'maxActiveMembers',
+          current: totalAtivos,
+          max: effectiveLimit,
+          currentPlan: tenant.plano,
+        });
+      }
     }
 
     // 3. Criar membro
@@ -430,10 +440,13 @@ export class MembrosService {
         where: { tenantId, deletedAt: null, status: StatusMembro.ATIVO },
       });
       if (!canAddMember(tenant, totalAtivos)) {
-        const effectiveLimit = getEffectiveMemberLimit(tenant);
-        throw new ForbiddenException(
-          `Limite de membros (${effectiveLimit}) atingido para o plano ${tenant.plano}. Faça um upgrade.`,
-        );
+        const effectiveLimit = getEffectiveMemberLimit(tenant)!;
+        throwPlanLimitReached({
+          limit: 'maxActiveMembers',
+          current: totalAtivos,
+          max: effectiveLimit,
+          currentPlan: tenant.plano,
+        });
       }
     }
 
@@ -610,10 +623,13 @@ export class MembrosService {
       });
 
       if (!canAddMember(tenant, totalAtivos)) {
-        const effectiveLimit = getEffectiveMemberLimit(tenant);
-        throw new ForbiddenException(
-          `Limite de membros (${effectiveLimit}) atingido para o plano ${tenant.plano}. Faça um upgrade.`,
-        );
+        const effectiveLimit = getEffectiveMemberLimit(tenant)!;
+        throwPlanLimitReached({
+          limit: 'maxActiveMembers',
+          current: totalAtivos,
+          max: effectiveLimit,
+          currentPlan: tenant.plano,
+        });
       }
 
       const normalizedEmail =

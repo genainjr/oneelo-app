@@ -17,6 +17,8 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 30/11/2026 | [suite-regressao-e-testes-por-branch-plan.md](suite-regressao-e-testes-por-branch-plan.md) | Suíte de Regressão Pré-Deploy e Testes Específicos por Branch (Planejado) |
+| 29/11/2026 | [go-to-market-planos-cadastro-landing-plan.md](go-to-market-planos-cadastro-landing-plan.md) | Go-To-Market One Elo: Governança de Planos, Auto-Cadastro Gratuito e Nova Landing Page (FT-025 + FT-026 + FT-027 — Concluído) |
 | 29/11/2026 | [refatoracao-sidebar-navegacao-plan.md](refatoracao-sidebar-navegacao-plan.md) | Refatoração da Arquitetura de Informação e UI da Sidebar (IMP-012 — Concluído) |
 | 24/11/2026 | [dizimos-ofertas-pix-comprovantes-plan.md](dizimos-ofertas-pix-comprovantes-plan.md) | Dízimos e Ofertas Digitais: PIX, Comprovantes Privados e Conciliação (FT-021 — Concluído) |
 | 19/11/2026 | [financeiro-exportacao-pdf-png-plan.md](financeiro-exportacao-pdf-png-plan.md) | Exportação Unificada em PDF na Visualização Financeira (IMP-010 — Concluído) |

@@ -17,10 +17,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   applicationName: 'One Elo',
   title: {
-    default: 'One Elo - Gestão para igrejas',
+    default: 'One Elo — Gestão para Comunidades e Igrejas',
     template: '%s | One Elo',
   },
-  description: 'One Elo - plataforma de gestão para igrejas da Lookup Labs.',
+  description:
+    'One Elo — plataforma de gestão para comunidades e igrejas da Lookup Labs.',
   appleWebApp: {
     capable: true,
     title: 'One Elo',

@@ -8,6 +8,7 @@ export interface PublicTenantInfo {
   themePalette?: string | null;
   primaryColor?: string | null;
   customDomain?: string | null;
+  hasPublicSite?: boolean;
 }
 
 export const getPublicTenantInfoServer = cache(

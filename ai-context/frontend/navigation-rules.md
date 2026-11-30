@@ -15,8 +15,10 @@ Este documento define o comportamento esperado de navegacao por perfil no fronte
 
 ## Rotas por Perfil
 
-### Primeiro acesso
+### Rotas públicas comerciais e primeiro acesso
 
+- `/` (Landing Page comercial SEO), `/comecar` (auto-cadastro self-service de nova igreja no plano `GRATUITO`), `/termos` e `/privacidade` (conformidade LGPD), além de `/robots.txt` e `/sitemap.xml`, são públicos em `PUBLIC_PATHS` do `middleware.ts` e aplicam localmente a paleta Azul oficial **One Elo** (`#0f2f73`) sem alterar `:root`.
+- `/join/:slug`, `/:slug/cadastro` e `/validar-carteirinha/:id` permanecem públicos em todos os planos; quando `hasPublicSite === false` (`GRATUITO`), `/[slug]` retorna `404` e tanto `PublicJoinClient` (`/[slug]/cadastro`) quanto `LoginClient` (`/login?igreja=[slug]`) ocultam o link *"Voltar para o site"*.
 - `/activate/:token` e publico e oferece ativacao por senha ou Google.
 - `/login/social-link` e publico e concentra confirmacao de vinculo e mensagens de erro do OAuth.
 - `/login` permite escolher e-mail ou telefone e preserva o login Google. No telefone, o idioma define o pais inicial, o usuario pode selecionar outro pais e a interface envia E.164 sem exigir digitacao manual do DDI.
@@ -105,7 +107,7 @@ Regras (implementadas em `apps/web/src/lib/sidebar-navigation.ts` e `apps/web/sr
 - Placeholders `EM BREVE` (`/grupos`, `/integracoes` e subitens `Louvor`/`Infantil`/`Midia`) nao sao listados na sidebar (embora suas paginas legadas e `ComingSoon` permaneçam intactas em disco).
 - O rodape compacto (~62px expandido / pilha de 3 icones no colapsado) reune o card clicavel do usuario para `/meu-perfil` (eliminando duplicidade na lista), o seletor compacto de idioma (popover `w-52` abrindo para cima no expandido e a direita no colapsado, fechavel via `Escape`) e o botao iconico de sair (`#logout-button`, com spinner durante `loggingOut`).
 - A lista usa `.sidebar-scroll` (scrollbar escura/translucida agnostica de tema) e labels de roles/navegacao sao 100% internacionalizados (`pt-BR`, `pt-PT`, `en-US`), preservando a grafia oficial `One Elo`.
-- Preparacao para governanca de planos (`FT-025`): `BuildSidebarInput.lockedRoutes` tem precedencia antes de `financePermission`/`financeCanBootstrap` — para `ADMIN`, renderiza link direto sem filhos com `lockedByPlan: true` e icone de cadeado; para `STAFF`/`BASIC`, omite o item (e oculta `/minhas-contribuicoes` quando `/financeiro` estiver bloqueado).
+- Governanca de planos (`FT-025` — implementado): `sidebar.tsx` deriva `lockedRoutes` (`/financeiro`, `/configuracoes/site`, `/documentos`) a partir de `user?.tenant?.planCapabilities` e entrega a `buildSidebarGroups`. `lockedRoutes` tem precedencia antes de `financePermission`/`financeCanBootstrap`: para `ADMIN`, renderiza link direto sem filhos com `lockedByPlan: true` e icone de cadeado abrindo `<PlanUpgradeGate />`; para `STAFF`/`BASIC`, omite o item da sidebar (incluindo `/minhas-contribuicoes` quando `/financeiro` estiver bloqueado) e, em acesso direto por URL (`/financeiro/*`, `/configuracoes/site`, `/documentos`), renderiza `<PlanRestrictedNotice />` neutro sem disparar fetches bloqueados nem CTA comercial.
 
 Menu BASIC comum (sem lideranca nem financeiro — sem cabecalho redundante):
 

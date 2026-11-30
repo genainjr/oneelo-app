@@ -23,6 +23,8 @@ import type {
 } from '@/lib/api-website';
 import { InputField } from '@/components/app/form-field';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
+import { getPlanLabel } from '@/lib/plans-catalog';
 
 interface DomainSetupCardProps {
   tenantSlug: string;
@@ -308,19 +310,28 @@ export function DomainSetupCard({
       </div>
 
       {!canUseCustomDomain && (
-        <div className="flex items-start gap-3 rounded-2xl border border-accent-soft-border bg-accent-soft/70 p-4 text-sm text-slate-900">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
-          <div className="space-y-1">
-            <p className="font-semibold">
-              Recurso exclusivo do plano Profissional (plano atual: {tenantPlano})
-            </p>
-            <p className="text-xs leading-relaxed text-slate-700">
-              No plano atual, o site público funciona normalmente em{' '}
-              <strong>/{tenantSlug}</strong>. Para utilizar domínio próprio com
-              certificado SSL automático na Vercel, solicite o upgrade para o plano
-              Profissional.
-            </p>
+        <div className="space-y-4">
+          <div className="flex items-start gap-3 rounded-2xl border border-accent-soft-border bg-accent-soft/70 p-4 text-sm text-slate-900">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" />
+            <div className="space-y-1">
+              <p className="font-semibold">
+                Recurso exclusivo do plano Profissional (plano atual: {getPlanLabel(tenantPlano)})
+              </p>
+              <p className="text-xs leading-relaxed text-slate-700">
+                No plano atual, o site público funciona normalmente em{' '}
+                <strong>/{tenantSlug}</strong>. Para utilizar domínio próprio com
+                certificado SSL automático na Vercel, solicite o upgrade para o plano
+                Profissional.
+              </p>
+            </div>
           </div>
+          {isAdmin && (
+            <PlanUpgradeGate
+              variant="card"
+              feature="customDomain"
+              currentPlan={tenantPlano}
+            />
+          )}
         </div>
       )}
 

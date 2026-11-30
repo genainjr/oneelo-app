@@ -42,7 +42,9 @@ import {
   StatusDocumentJob,
   TipoDocumento,
   FormatoDocumento,
+  Plano,
 } from '@prisma/client';
+import { getPlanCapabilities } from '../../common/utils/tenant-plan';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service';
@@ -800,6 +802,20 @@ export class EscalasService {
     document: RenderedDocument,
   ) {
     if (!this.storageService || !this.documentJobsService) return;
+
+    if (typeof this.prisma.tenant?.findUnique === 'function') {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenant &&
+        !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+          .documentCenter
+      ) {
+        return;
+      }
+    }
 
     const cleanEtag = (document.etag || '').replace(/"/g, '');
     const ext = query.formato === 'png' ? 'png' : 'pdf';

@@ -17,12 +17,18 @@ import {
   FinancialTransactionType,
   NotificationAudienceType,
   NotificationOrigin,
+  Plano,
   Prisma,
   StatusMembro,
   UserStatus,
 } from '@prisma/client';
 import type { Multer } from 'multer';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import {
+  getPlanCapabilities,
+  throwPlanFeatureRestricted,
+} from '../../common/utils/tenant-plan';
 import {
   getFinancialReceiptPath,
   validateFinancialReceiptUpload,
@@ -49,7 +55,33 @@ export class ContribuicoesService {
     private readonly storageService: SupabaseStorageService,
     @Optional()
     private readonly notificationDispatch?: NotificationDispatchService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
+
+  private async assertPixPlanEnabled(tenantId: string) {
+    if (this.planEnforcement) {
+      await this.planEnforcement.assertFeatureEnabled(
+        tenantId,
+        'contribuicoesPix',
+      );
+      return;
+    }
+
+    if (typeof this.prisma.tenant?.findUnique === 'function') {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenant &&
+        !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+          .contribuicoesPix
+      ) {
+        throwPlanFeatureRestricted('contribuicoesPix');
+      }
+    }
+  }
 
   async getMemberPixInfo(tenantId: string, user: JwtPayload, rawAmount?: string) {
     await this.resolveLinkedMemberOrThrow(tenantId, user, { requireActive: false });
@@ -504,6 +536,8 @@ export class ContribuicoesService {
     user: JwtPayload,
     options: { requireActive: boolean },
   ) {
+    await this.assertPixPlanEnabled(tenantId);
+
     if (!user.memberId) {
       throw new ForbiddenException(
         'Sua conta não está vinculada a um cadastro de membro nesta igreja.',

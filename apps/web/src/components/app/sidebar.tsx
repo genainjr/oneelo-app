@@ -302,10 +302,19 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
       escalasVisualizacao.length > 0,
   );
 
+  const lockedRoutes = new Set<string>();
+  const planCaps = user?.tenant?.planCapabilities;
+  if (planCaps) {
+    if (!planCaps.financeiro) lockedRoutes.add('/financeiro');
+    if (!planCaps.siteInstitucional) lockedRoutes.add('/configuracoes/site');
+    if (!planCaps.documentCenter) lockedRoutes.add('/documentos');
+  }
+
   const navGroups = buildSidebarGroups({
     user,
     hasMySchedules,
     hasSchedulesView,
+    lockedRoutes,
   });
 
   useEffect(() => {
