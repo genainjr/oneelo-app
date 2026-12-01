@@ -172,7 +172,7 @@ export function LandingFaqAndLead({ contact }: { contact: PlatformContact }) {
           </div>
 
           {/* Formulário Comercial / Contato */}
-          <div id="contato" className="scroll-mt-24 lg:col-span-6">
+          <div id="contact" className="scroll-mt-24 lg:col-span-6">
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
               <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
                 Atendimento Comercial One Elo

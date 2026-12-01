@@ -53,6 +53,8 @@
       "company": "Lookup Labs",
       "email": "E-mail",
       "emailPlaceholder": "o.seu@email.com",
+      "identifier": "E-mail ou telemóvel",
+      "identifierPlaceholder": "o.seu@email.com ou 912 345 678",
       "phone": "Telemóvel",
       "country": "País do telemóvel",
       "loginMethod": "Forma de acesso",

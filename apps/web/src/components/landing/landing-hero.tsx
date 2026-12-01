@@ -55,7 +55,7 @@ export function LandingHero({ contact }: { contact: PlatformContact }) {
             {/* Duplo CTA */}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
-                href="/comecar"
+                href="/signup"
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0f2f73] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/20 transition hover:bg-blue-700 sm:text-base"
               >
                 Começar Grátis (até 50 membros)
@@ -73,7 +73,7 @@ export function LandingHero({ contact }: { contact: PlatformContact }) {
                 </a>
               ) : (
                 <a
-                  href="#planos"
+                  href="#pricing"
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-800 shadow-2xs transition hover:border-blue-400 hover:bg-blue-50/50 hover:text-[#0f2f73] sm:text-base"
                 >
                   Ver Planos e Preços

@@ -15,7 +15,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: ['/', '/comecar', '/termos', '/privacidade'],
+        allow: ['/', '/signup', '/terms', '/privacy', '/og/'],
         disallow: [
           '/admin',
           '/api',

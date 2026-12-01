@@ -53,6 +53,8 @@
       "company": "Lookup Labs",
       "email": "Email",
       "emailPlaceholder": "your@email.com",
+      "identifier": "Email or phone",
+      "identifierPlaceholder": "your@email.com or (202) 555-0123",
       "phone": "Phone",
       "country": "Phone country",
       "loginMethod": "Sign-in method",

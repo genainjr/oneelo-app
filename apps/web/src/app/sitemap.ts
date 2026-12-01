@@ -20,19 +20,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1,
     },
     {
-      url: `${origin}/comecar`,
+      url: `${origin}/signup`,
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
-      url: `${origin}/termos`,
+      url: `${origin}/terms`,
       lastModified: now,
       changeFrequency: 'monthly',
       priority: 0.4,
     },
     {
-      url: `${origin}/privacidade`,
+      url: `${origin}/privacy`,
       lastModified: now,
       changeFrequency: 'monthly',
       priority: 0.4,

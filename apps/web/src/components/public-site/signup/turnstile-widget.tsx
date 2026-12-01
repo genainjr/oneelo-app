@@ -12,7 +12,7 @@ declare global {
           theme?: 'light' | 'dark' | 'auto';
           callback: (token: string) => void;
           'expired-callback'?: () => void;
-          'error-callback'?: () => void;
+          'error-callback'?: (errorCode?: string) => boolean | void;
         },
       ) => string;
       reset: (widgetId?: string) => void;
@@ -26,19 +26,24 @@ const TURNSTILE_SCRIPT_SRC =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 export interface TurnstileWidgetProps {
+  siteKey?: string;
   onVerify: (token: string) => void;
   onExpire?: () => void;
-  onError?: () => void;
+  onError?: (errorCode?: string) => void;
   resetSignal?: number;
 }
 
 export function TurnstileWidget({
+  siteKey: siteKeyProp,
   onVerify,
   onExpire,
   onError,
   resetSignal = 0,
 }: TurnstileWidgetProps) {
-  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || '';
+  const siteKey =
+    siteKeyProp?.trim() ||
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+    '';
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const callbacksRef = useRef({ onVerify, onExpire, onError });
@@ -68,7 +73,11 @@ export function TurnstileWidget({
         theme: 'light',
         callback: (token: string) => callbacksRef.current.onVerify(token),
         'expired-callback': () => callbacksRef.current.onExpire?.(),
-        'error-callback': () => callbacksRef.current.onError?.(),
+        'error-callback': (errorCode?: string) => {
+          console.warn('[TurnstileWidget] error-callback:', errorCode);
+          callbacksRef.current.onError?.(errorCode);
+          return true;
+        },
       });
     };
 
@@ -88,7 +97,13 @@ export function TurnstileWidget({
       }
 
       const handleLoad = () => mountWidget();
+      const handleScriptError = () => {
+        if (!cancelled) {
+          callbacksRef.current.onError?.('SCRIPT_LOAD_FAILED');
+        }
+      };
       script.addEventListener('load', handleLoad);
+      script.addEventListener('error', handleScriptError);
       const poll = window.setInterval(() => {
         if (window.turnstile) {
           window.clearInterval(poll);
@@ -100,6 +115,7 @@ export function TurnstileWidget({
         cancelled = true;
         window.clearInterval(poll);
         script?.removeEventListener('load', handleLoad);
+        script?.removeEventListener('error', handleScriptError);
         if (widgetIdRef.current && window.turnstile) {
           try {
             window.turnstile.remove(widgetIdRef.current);

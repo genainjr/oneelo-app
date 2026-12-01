@@ -26,9 +26,18 @@ interface CheckSlugResponse {
   reason?: 'INVALID_FORMAT' | 'RESERVED' | 'TAKEN';
 }
 
+interface SignupConfigResponse {
+  turnstileRequired: boolean;
+  turnstileSiteKey: string | null;
+}
+
 interface SignupResponse {
   message: string;
   user: AuthUser;
+}
+
+export interface ChurchSignupFormProps {
+  initialTurnstileSiteKey?: string;
 }
 
 function slugifyChurchName(raw: string): string {
@@ -43,10 +52,20 @@ function slugifyChurchName(raw: string): string {
     .slice(0, 48);
 }
 
-export function ChurchSignupForm() {
-  const turnstileEnabled = Boolean(
-    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim(),
+export function ChurchSignupForm({
+  initialTurnstileSiteKey,
+}: ChurchSignupFormProps = {}) {
+  const [resolvedSiteKey, setResolvedSiteKey] = useState(
+    () =>
+      initialTurnstileSiteKey?.trim() ||
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+      '',
   );
+  const [turnstileRequiredByApi, setTurnstileRequiredByApi] = useState(false);
+
+  const turnstileEnabled = Boolean(resolvedSiteKey);
+  const missingSiteKeyWhenRequired =
+    turnstileRequiredByApi && !resolvedSiteKey;
 
   const [hasActiveSession, setHasActiveSession] = useState(false);
 
@@ -76,7 +95,7 @@ export function ChurchSignupForm() {
     isConflict?: boolean;
   } | null>(null);
 
-  // Detecta discretamente se já existe sessão ativa no navegador
+  // Detecta discretamente se já existe sessão ativa no navegador e sincroniza config pública de Turnstile
   useEffect(() => {
     let active = true;
     fetch('/api/auth/me', { credentials: 'include' })
@@ -86,6 +105,18 @@ export function ChurchSignupForm() {
         }
       })
       .catch(() => undefined);
+
+    api
+      .get<SignupConfigResponse>('/api/public/signup/config')
+      .then((cfg) => {
+        if (!active || !cfg) return;
+        setTurnstileRequiredByApi(Boolean(cfg.turnstileRequired));
+        if (cfg.turnstileSiteKey?.trim()) {
+          setResolvedSiteKey((prev) => prev || cfg.turnstileSiteKey!.trim());
+        }
+      })
+      .catch(() => undefined);
+
     return () => {
       active = false;
     };
@@ -182,6 +213,13 @@ export function ChurchSignupForm() {
       setError({
         message:
           'Você precisa aceitar os Termos de Uso e a Política de Privacidade para continuar.',
+      });
+      return;
+    }
+    if (missingSiteKeyWhenRequired) {
+      setError({
+        message:
+          'A chave pública de verificação (NEXT_PUBLIC_TURNSTILE_SITE_KEY) ainda não foi exposta neste ambiente. Verifique as variáveis na Vercel (Preview/Production) e refaça o deploy.',
       });
       return;
     }
@@ -477,7 +515,7 @@ export function ChurchSignupForm() {
         <span className="leading-relaxed">
           Li e concordo com os{' '}
           <Link
-            href="/termos"
+            href="/terms"
             target="_blank"
             className="font-semibold text-blue-700 underline"
           >
@@ -485,7 +523,7 @@ export function ChurchSignupForm() {
           </Link>{' '}
           e com a{' '}
           <Link
-            href="/privacidade"
+            href="/privacy"
             target="_blank"
             className="font-semibold text-blue-700 underline"
           >
@@ -495,15 +533,36 @@ export function ChurchSignupForm() {
         </span>
       </label>
 
+      {missingSiteKeyWhenRequired && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+          <strong>Atenção de ambiente:</strong> a API exige Cloudflare Turnstile, mas{' '}
+          <code>NEXT_PUBLIC_TURNSTILE_SITE_KEY</code> não foi encontrada neste ambiente web
+          (confira se está marcada para <strong>Preview</strong> na Vercel ou defina{' '}
+          <code>TURNSTILE_SITE_KEY</code> na API).
+        </div>
+      )}
+
       <TurnstileWidget
-        onVerify={(token) => setTurnstileToken(token)}
+        siteKey={resolvedSiteKey}
+        onVerify={(token) => {
+          setTurnstileToken(token);
+          setError(null);
+        }}
         onExpire={() => setTurnstileToken('')}
-        onError={() =>
+        onError={(errorCode) => {
+          setTurnstileToken('');
+          if (errorCode?.startsWith('110200')) {
+            setError({
+              message:
+                'Domínio atual não autorizado no Cloudflare Turnstile (erro 110200). Adicione este domínio na lista de Hostnames do widget na Cloudflare.',
+            });
+            return;
+          }
           setError({
             message:
-              'Falha ao carregar verificação de segurança. Recarregue a página e tente novamente.',
-          })
-        }
+              'Falha ao carregar a verificação de segurança. Verifique bloqueadores de conteúdo ou recarregue a página.',
+          });
+        }}
         resetSignal={turnstileResetSignal}
       />
 

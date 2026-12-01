@@ -53,6 +53,8 @@
       "company": "Lookup Labs",
       "email": "E-mail",
       "emailPlaceholder": "seu@email.com",
+      "identifier": "E-mail ou celular",
+      "identifierPlaceholder": "seu@email.com ou (11) 99999-9999",
       "phone": "Telefone",
       "country": "País do telefone",
       "loginMethod": "Forma de acesso",

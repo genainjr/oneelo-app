@@ -125,7 +125,7 @@ export default function ActivateAccountPage() {
           ? 'flex min-h-screen w-full items-center justify-center bg-zinc-950 py-8 text-zinc-100'
           : hasTenant
             ? 'public-site-root relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-zinc-950 py-8 text-zinc-100'
-            : 'flex min-h-screen w-full items-center justify-center bg-gradient-to-br from-indigo-950 via-indigo-900 to-purple-900 py-8'
+            : 'flex min-h-screen w-full items-center justify-center bg-slate-50 py-8 text-slate-900'
       }
     >
       {hasTenant && (
@@ -163,13 +163,16 @@ export default function ActivateAccountPage() {
             </>
           ) : (
             <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={logoUrl}
                 alt="One Elo"
-                className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover shadow-lg shadow-indigo-500/30"
+                className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover shadow-sm ring-1 ring-slate-200"
               />
-              <h1 className="text-3xl font-bold tracking-tight text-white">Ativar conta</h1>
-              <p className="mt-1 text-sm text-indigo-200">One Elo</p>
+              <h1 className="text-3xl font-extrabold tracking-tight text-[#0f2f73]">
+                Ativar conta
+              </h1>
+              <p className="mt-1 text-sm text-slate-500">One Elo</p>
             </>
           )}
         </div>
@@ -178,7 +181,7 @@ export default function ActivateAccountPage() {
           className={
             loading || hasTenant
               ? 'rounded-2xl border border-zinc-800 bg-[#121216] p-8 shadow-2xl'
-              : 'rounded-2xl border border-white/20 bg-white/10 p-8 shadow-2xl backdrop-blur-sm'
+              : 'rounded-3xl border border-slate-200 bg-white p-8 shadow-sm'
           }
         >
           {loading ? (
@@ -194,13 +197,21 @@ export default function ActivateAccountPage() {
                   className={
                     hasTenant
                       ? 'text-sm font-semibold uppercase tracking-wide text-[var(--site-accent-text)]'
-                      : 'text-sm font-semibold uppercase tracking-wide text-indigo-200'
+                      : 'text-sm font-semibold uppercase tracking-wide text-blue-700'
                   }
                 >
                   Bem-vindo
                 </p>
-                <h2 className="mt-1 text-xl font-semibold text-white">{details.user.nome}</h2>
-                <p className={hasTenant ? 'mt-1 text-sm text-zinc-400' : 'mt-1 text-sm text-indigo-200/80'}>
+                <h2
+                  className={
+                    hasTenant
+                      ? 'mt-1 text-xl font-semibold text-white'
+                      : 'mt-1 text-xl font-bold text-slate-900'
+                  }
+                >
+                  {details.user.nome}
+                </h2>
+                <p className={hasTenant ? 'mt-1 text-sm text-zinc-400' : 'mt-1 text-sm text-slate-500'}>
                   {details.user.email}
                 </p>
               </div>
@@ -209,7 +220,11 @@ export default function ActivateAccountPage() {
               <button
                 type="button"
                 onClick={handleGoogleActivation}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-lg shadow-black/10 transition hover:bg-gray-50"
+                className={
+                  hasTenant
+                    ? 'flex w-full items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-lg shadow-black/10 transition hover:bg-gray-50'
+                    : 'flex w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50'
+                }
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
                   <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
@@ -223,17 +238,17 @@ export default function ActivateAccountPage() {
               </button>
 
               <div className="flex items-center gap-3">
-                <div className={hasTenant ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-white/15'} />
+                <div className={hasTenant ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-slate-200'} />
                 <span
                   className={
                     hasTenant
                       ? 'text-xs font-semibold uppercase tracking-wide text-zinc-500'
-                      : 'text-xs font-semibold uppercase tracking-wide text-indigo-200/70'
+                      : 'text-xs font-semibold uppercase tracking-wide text-slate-400'
                   }
                 >
                   ou crie uma senha
                 </span>
-                <div className={hasTenant ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-white/15'} />
+                <div className={hasTenant ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-slate-200'} />
               </div>
             </div>
 
@@ -244,7 +259,7 @@ export default function ActivateAccountPage() {
                   className={
                     hasTenant
                       ? 'mb-1.5 block text-sm font-medium text-zinc-300'
-                      : 'mb-1.5 block text-sm font-medium text-indigo-100'
+                      : 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700'
                   }
                 >
                   Criar senha
@@ -260,7 +275,7 @@ export default function ActivateAccountPage() {
                   className={
                     hasTenant
                       ? 'w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-white placeholder-zinc-500 outline-none transition focus:border-[var(--site-accent-ring)] focus:ring-2 focus:ring-[var(--site-accent-border)]'
-                      : 'w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white placeholder-indigo-200/60 outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-400'
+                      : 'w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/15'
                   }
                   placeholder="Minimo 6 caracteres"
                 />
@@ -272,7 +287,7 @@ export default function ActivateAccountPage() {
                   className={
                     hasTenant
                       ? 'mb-1.5 block text-sm font-medium text-zinc-300'
-                      : 'mb-1.5 block text-sm font-medium text-indigo-100'
+                      : 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700'
                   }
                 >
                   Confirmar senha
@@ -288,14 +303,20 @@ export default function ActivateAccountPage() {
                   className={
                     hasTenant
                       ? 'w-full rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-white placeholder-zinc-500 outline-none transition focus:border-[var(--site-accent-ring)] focus:ring-2 focus:ring-[var(--site-accent-border)]'
-                      : 'w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white placeholder-indigo-200/60 outline-none transition focus:border-transparent focus:ring-2 focus:ring-indigo-400'
+                      : 'w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/15'
                   }
                   placeholder="Repita a senha"
                 />
               </div>
 
               {error && (
-                <div className="rounded-xl border border-red-400/30 bg-red-500/20 p-3 text-sm text-red-100">
+                <div
+                  className={
+                    hasTenant
+                      ? 'rounded-xl border border-red-400/30 bg-red-500/20 p-3 text-sm text-red-100'
+                      : 'rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800'
+                  }
+                >
                   {error}
                 </div>
               )}
@@ -306,7 +327,7 @@ export default function ActivateAccountPage() {
                 className={
                   hasTenant
                     ? 'flex w-full items-center justify-center rounded-xl bg-[var(--site-accent)] px-4 py-2.5 font-semibold text-[var(--site-accent-foreground)] shadow-[0_10px_25px_-5px_var(--theme-brand-shadow)] transition hover:bg-[var(--site-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60'
-                    : 'flex w-full items-center justify-center rounded-xl bg-indigo-500 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60'
+                    : 'flex w-full items-center justify-center rounded-xl bg-[#0f2f73] px-4 py-3 text-sm font-bold text-white shadow-md shadow-blue-900/15 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60'
                 }
               >
                 {submitting ? 'Ativando...' : 'Ativar conta'}
@@ -315,9 +336,11 @@ export default function ActivateAccountPage() {
           </>
         ) : (
           <div className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">Link indisponivel</h2>
-            <p className={hasTenant ? 'text-sm text-zinc-300' : 'text-sm text-indigo-100'}>
-              {error || 'Este link expirou ou nao e mais valido. Solicite um novo link ao administrador.'}
+            <h2 className={hasTenant ? 'text-xl font-semibold text-white' : 'text-xl font-bold text-slate-900'}>
+              Link indisponível
+            </h2>
+            <p className={hasTenant ? 'text-sm text-zinc-300' : 'text-sm text-slate-600'}>
+              {error || 'Este link expirou ou não é mais válido. Solicite um novo link ao administrador.'}
             </p>
           </div>
         )}
