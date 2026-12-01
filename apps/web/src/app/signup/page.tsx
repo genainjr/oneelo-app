@@ -11,36 +11,45 @@ import {
   Users,
 } from 'lucide-react';
 import { ChurchSignupForm } from '@/components/public-site/signup/church-signup-form';
+import { resolveRequestOrigin } from '@/lib/request-origin';
 
-export const metadata: Metadata = {
-  title: 'Começar Grátis — Crie sua Comunidade ou Igreja na One Elo',
-  description:
-    'Crie o ambiente gratuito da sua comunidade ou igreja na One Elo em menos de 1 minuto. Até 50 membros ativos, visitantes ilimitados, escalas, agenda com PDF/PNG e App PWA.',
-  alternates: { canonical: '/signup' },
-  openGraph: {
+export async function generateMetadata(): Promise<Metadata> {
+  const origin = await resolveRequestOrigin();
+  const ogImageUrl = `${origin}/og/oneelo`;
+
+  return {
+    metadataBase: new URL(origin),
     title: 'Começar Grátis — Crie sua Comunidade ou Igreja na One Elo',
     description:
-      'Comece gratuitamente sem cartão de crédito e sem fidelidade: até 50 membros ativos, escalas, agenda e app PWA.',
-    type: 'website',
-    locale: 'pt_BR',
-    images: [
-      {
-        url: '/og/oneelo',
-        width: 1200,
-        height: 630,
-        type: 'image/png',
-        alt: 'One Elo — Gestão para Comunidades e Igrejas',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Começar Grátis — Crie sua Comunidade ou Igreja na One Elo',
-    description:
-      'Até 50 membros ativos grátis · Visitantes ilimitados · Escalas PDF/PNG · App PWA.',
-    images: ['/og/oneelo'],
-  },
-};
+      'Crie o ambiente gratuito da sua comunidade ou igreja na One Elo em menos de 1 minuto. Até 50 membros ativos, visitantes ilimitados, escalas, agenda com PDF/PNG e App PWA.',
+    alternates: { canonical: '/signup' },
+    openGraph: {
+      title: 'Começar Grátis — Crie sua Comunidade ou Igreja na One Elo',
+      description:
+        'Comece gratuitamente sem cartão de crédito e sem fidelidade: até 50 membros ativos, escalas, agenda e app PWA.',
+      type: 'website',
+      locale: 'pt_BR',
+      url: `${origin}/signup`,
+      images: [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: 'One Elo — Gestão para Comunidades e Igrejas',
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: 'Começar Grátis — Crie sua Comunidade ou Igreja na One Elo',
+      description:
+        'Até 50 membros ativos grátis · Visitantes ilimitados · Escalas PDF/PNG · App PWA.',
+      images: [ogImageUrl],
+    },
+  };
+}
 
 const FREE_BENEFITS = [
   {

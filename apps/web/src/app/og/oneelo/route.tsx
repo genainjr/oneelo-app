@@ -9,23 +9,18 @@ const IMAGE_SIZE = {
   height: 630,
 };
 
-async function loadPublicAssetDataUri(
-  filename: string,
-  mimeType: string,
-  requestUrl: string,
-): Promise<string | null> {
+async function loadLogoDataUri(requestUrl: string): Promise<string | null> {
   try {
-    const filePath = path.join(process.cwd(), 'public', filename);
-    const buf = await readFile(filePath);
-    return `data:${mimeType};base64,${buf.toString('base64')}`;
+    const buf = await readFile(path.join(process.cwd(), 'public', 'logo.jpg'));
+    return `data:image/jpeg;base64,${buf.toString('base64')}`;
   } catch {
     try {
-      const res = await fetch(new URL(`/${filename}`, requestUrl), {
+      const res = await fetch(new URL('/logo.jpg', requestUrl), {
         signal: AbortSignal.timeout(3000),
       });
       if (!res.ok) return null;
       const buf = Buffer.from(await res.arrayBuffer());
-      return `data:${mimeType};base64,${buf.toString('base64')}`;
+      return `data:image/jpeg;base64,${buf.toString('base64')}`;
     } catch {
       return null;
     }
@@ -33,11 +28,7 @@ async function loadPublicAssetDataUri(
 }
 
 export async function GET(request: Request) {
-  const logoDataUri = await loadPublicAssetDataUri(
-    'logo.jpg',
-    'image/jpeg',
-    request.url,
-  );
+  const logoDataUri = await loadLogoDataUri(request.url);
 
   const featurePills = [
     'Membros & Visitantes',
