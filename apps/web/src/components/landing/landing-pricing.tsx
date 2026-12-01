@@ -37,7 +37,7 @@ export function LandingPricing({ contact }: { contact: PlatformContact }) {
   }
 
   return (
-    <section id="planos" className="scroll-mt-20 bg-white py-16 sm:py-24">
+    <section id="pricing" className="scroll-mt-20 bg-white py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
@@ -240,7 +240,7 @@ export function LandingPricing({ contact }: { contact: PlatformContact }) {
                 <div className="mt-8">
                   {plan.activationType === 'SELF_SERVICE' ? (
                     <Link
-                      href="/comecar"
+                      href="/signup"
                       className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0f2f73] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700"
                     >
                       {plan.ctaLabel}

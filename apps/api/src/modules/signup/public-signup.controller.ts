@@ -26,6 +26,21 @@ export class PublicSignupController {
   constructor(private readonly publicSignupService: PublicSignupService) {}
 
   @Public()
+  @Get('config')
+  getPublicSignupConfig() {
+    const turnstileRequired = Boolean(process.env.TURNSTILE_SECRET_KEY?.trim());
+    const turnstileSiteKey =
+      process.env.TURNSTILE_SITE_KEY?.trim() ||
+      process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+      null;
+
+    return {
+      turnstileRequired,
+      turnstileSiteKey,
+    };
+  }
+
+  @Public()
   @Get('check-slug')
   @UseGuards(ThrottlerGuard)
   @Throttle({ default: { ttl: 60_000, limit: 30 } })

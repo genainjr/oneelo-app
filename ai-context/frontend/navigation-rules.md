@@ -17,7 +17,8 @@ Este documento define o comportamento esperado de navegacao por perfil no fronte
 
 ### Rotas públicas comerciais e primeiro acesso
 
-- `/` (Landing Page comercial SEO), `/comecar` (auto-cadastro self-service de nova igreja no plano `GRATUITO`), `/termos` e `/privacidade` (conformidade LGPD), além de `/robots.txt` e `/sitemap.xml`, são públicos em `PUBLIC_PATHS` do `middleware.ts` e aplicam localmente a paleta Azul oficial **One Elo** (`#0f2f73`) sem alterar `:root`.
+- `/` (Landing Page comercial SEO com âncoras `#features`, `#pricing`, `#faq`, `#contact`), `/signup` (auto-cadastro self-service no plano `GRATUITO`), `/terms` e `/privacy` (conformidade LGPD), além dos redirecionamentos permanentes legados (`/comecar` → `/signup`, `/termos` → `/terms`, `/privacidade` → `/privacy`), `/robots.txt` e `/sitemap.xml`, são públicos em `PUBLIC_PATHS` do `middleware.ts` e aplicam a identidade institucional clara + Azul oficial **One Elo** (`#0f2f73`).
+- `/login` (quando acessado direto pelo One Elo, sem `?igreja=`), `/login/social-link` e o fallback sem tenant de `/activate/:token` seguem o mesmo layout claro institucional (`bg-slate-50` + card branco + Azul `#0f2f73`), enquanto o login/ativação identificados por igreja preservam o portal escuro do tenant (`public-site-root`).
 - `/join/:slug`, `/:slug/cadastro` e `/validar-carteirinha/:id` permanecem públicos em todos os planos; quando `hasPublicSite === false` (`GRATUITO`), `/[slug]` retorna `404` e tanto `PublicJoinClient` (`/[slug]/cadastro`) quanto `LoginClient` (`/login?igreja=[slug]`) ocultam o link *"Voltar para o site"*.
 - `/activate/:token` e publico e oferece ativacao por senha ou Google.
 - `/login/social-link` e publico e concentra confirmacao de vinculo e mensagens de erro do OAuth.

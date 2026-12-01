@@ -20,7 +20,7 @@ export function LandingFooter({ contact }: { contact: PlatformContact }) {
             </p>
           </div>
           <Link
-            href="/comecar"
+            href="/signup"
             className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-white px-6 py-3.5 text-sm font-bold text-[#0f2f73] shadow-md transition hover:bg-sky-50"
           >
             Começar Grátis
@@ -63,12 +63,12 @@ export function LandingFooter({ contact }: { contact: PlatformContact }) {
             </p>
             <ul className="space-y-1.5 text-xs text-blue-200">
               <li>
-                <a href="#funcionalidades" className="hover:text-white">
+                <a href="#features" className="hover:text-white">
                   Funcionalidades
                 </a>
               </li>
               <li>
-                <a href="#planos" className="hover:text-white">
+                <a href="#pricing" className="hover:text-white">
                   Planos e Preços
                 </a>
               </li>
@@ -78,7 +78,7 @@ export function LandingFooter({ contact }: { contact: PlatformContact }) {
                 </a>
               </li>
               <li>
-                <Link href="/comecar" className="hover:text-white">
+                <Link href="/signup" className="hover:text-white">
                   Criar Conta Grátis
                 </Link>
               </li>
@@ -96,12 +96,12 @@ export function LandingFooter({ contact }: { contact: PlatformContact }) {
             </p>
             <ul className="space-y-1.5 text-xs text-blue-200">
               <li>
-                <Link href="/termos" className="hover:text-white">
+                <Link href="/terms" className="hover:text-white">
                   Termos de Uso
                 </Link>
               </li>
               <li>
-                <Link href="/privacidade" className="hover:text-white">
+                <Link href="/privacy" className="hover:text-white">
                   Política de Privacidade (LGPD)
                 </Link>
               </li>

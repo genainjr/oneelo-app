@@ -46,9 +46,10 @@ export const metadata: Metadata = {
       'Comece grátis até 50 membros ativos. Escalas, agenda, financeiro com PIX 0% taxa, carteirinha digital, app PWA e site da comunidade sem fidelidade.',
     images: [
       {
-        url: '/logo.jpg',
-        width: 512,
-        height: 512,
+        url: '/og/oneelo',
+        width: 1200,
+        height: 630,
+        type: 'image/png',
         alt: 'One Elo — Gestão para Comunidades e Igrejas',
       },
     ],
@@ -58,7 +59,7 @@ export const metadata: Metadata = {
     title: 'One Elo — Gestão para Comunidades e Igrejas',
     description:
       'Grátis até 50 membros ativos · PIX 0% taxa · Escalas PDF/PNG · App PWA e Site da Comunidade.',
-    images: ['/logo.jpg'],
+    images: ['/og/oneelo'],
   },
 };
 

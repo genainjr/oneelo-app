@@ -67,6 +67,9 @@ async function resolveSlugForCustomDomain(hostname: string): Promise<string | nu
 
 const PUBLIC_PATHS = [
   '/',
+  '/signup',
+  '/terms',
+  '/privacy',
   '/comecar',
   '/termos',
   '/privacidade',
@@ -119,6 +122,7 @@ export async function middleware(request: NextRequest) {
 
   if (
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/og/') ||
     pathname.startsWith('/favicon') ||
     pathname.startsWith('/.well-known') ||
     pathname === '/manifest.webmanifest' ||

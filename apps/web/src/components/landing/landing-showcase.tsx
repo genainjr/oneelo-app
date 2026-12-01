@@ -66,7 +66,7 @@ export function LandingShowcase() {
   const demoTheme = CHURCH_THEME_DEMOS[demoThemeIndex];
 
   return (
-    <section id="funcionalidades" className="scroll-mt-20 bg-slate-50/80 py-16 sm:py-24">
+    <section id="features" className="scroll-mt-20 bg-slate-50/80 py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
