@@ -244,7 +244,9 @@ export function buildSidebarGroups({
 
   const hasLinkedMember = Boolean(user.membro?.id);
   const canSeeContributions = Boolean(
-    hasLinkedMember && user.tenant?.pixEnabled && !lockedRoutes?.has('/financeiro'),
+    hasLinkedMember &&
+      user.tenant?.planCapabilities?.financeiro !== false &&
+      !lockedRoutes?.has('/financeiro'),
   );
 
   if (user.role === 'BASIC') {

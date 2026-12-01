@@ -401,7 +401,12 @@ export default function MinhasContribuicoesPage() {
     );
   }
 
-  const canSubmitReceipt = Boolean(pixInfo?.enabled && (pixInfo.categories?.length ?? 0) > 0);
+  const isPixActive = Boolean(pixInfo?.enabled && pixInfo.pix);
+  const canSubmitReceipt = Boolean(isPixActive && (pixInfo?.categories?.length ?? 0) > 0);
+  const hasPortalSubmissions = Boolean(
+    history?.items.some((item) => item.source === "MEMBER_PORTAL") ||
+      (history?.summary.pendingCount ?? 0) > 0,
+  );
   const formattedKey = pixInfo?.pix
     ? formatPixKeyForDisplay(pixInfo.pix.pixKeyType, pixInfo.pix.pixKey)
     : "";
@@ -410,7 +415,11 @@ export default function MinhasContribuicoesPage() {
     <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
       <PageHeader
         title="Dízimos e Ofertas"
-        description="Contribua via PIX direto para a igreja, envie seu comprovante e acompanhe seu histórico privado."
+        description={
+          isPixActive
+            ? "Contribua via PIX direto para a igreja, envie seu comprovante e acompanhe seu histórico privado."
+            : "Acompanhe de forma privada o seu histórico anual de dízimos e ofertas registrados pela tesouraria."
+        }
         stackActionsOnMobile
         action={
           canSubmitReceipt ? (
@@ -580,14 +589,14 @@ export default function MinhasContribuicoesPage() {
                 </div>
               </div>
             </section>
-          ) : (
+          ) : hasPortalSubmissions ? (
             <div className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
               <span>
                 O envio digital de novos comprovantes PIX não está ativo no momento. Seu histórico anual abaixo permanece disponível para consulta.
               </span>
             </div>
-          )}
+          ) : null}
 
           {/* Resumo anual + filtro de ano */}
           <section className="space-y-4">
@@ -595,7 +604,9 @@ export default function MinhasContribuicoesPage() {
               <div>
                 <h2 className="text-lg font-bold text-gray-900">Meu histórico anual</h2>
                 <p className="text-sm text-gray-500">
-                  Visualização privada com seus envios pelo portal e contribuições confirmadas pela tesouraria.
+                  {isPixActive || hasPortalSubmissions
+                    ? "Visualização privada com seus envios pelo portal e contribuições confirmadas pela tesouraria."
+                    : "Visualização privada das contribuições registradas pela tesouraria em seu nome."}
                 </p>
               </div>
               <div className="w-full sm:w-40">
@@ -623,13 +634,23 @@ export default function MinhasContribuicoesPage() {
                 icon={<CheckCircle2 className="h-5 w-5" />}
                 color="emerald"
               />
-              <StatCard
-                title="Em análise"
-                value={history?.summary.pendingCount ?? 0}
-                description="Comprovantes aguardando conferência da tesouraria"
-                icon={<Clock3 className="h-5 w-5" />}
-                color="amber"
-              />
+              {isPixActive || (history?.summary.pendingCount ?? 0) > 0 ? (
+                <StatCard
+                  title="Em análise"
+                  value={history?.summary.pendingCount ?? 0}
+                  description="Comprovantes aguardando conferência da tesouraria"
+                  icon={<Clock3 className="h-5 w-5" />}
+                  color="amber"
+                />
+              ) : (
+                <StatCard
+                  title="Contribuições registradas"
+                  value={history?.summary.confirmedCount ?? 0}
+                  description={`Lançamentos confirmados pela tesouraria em ${selectedYear}`}
+                  icon={<HeartHandshake className="h-5 w-5" />}
+                  color="brand"
+                />
+              )}
             </div>
 
             {!history || history.items.length === 0 ? (
