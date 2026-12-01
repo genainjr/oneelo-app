@@ -387,7 +387,9 @@ export default function PersonalPanelPage() {
 
   const error = errorEscalas || errorEventos;
   const loading = loadingEscalas || loadingEventos;
-  const canSeeContributions = Boolean(hasLinkedMember && user?.tenant?.pixEnabled);
+  const canSeeContributions = Boolean(
+    hasLinkedMember && user?.tenant?.planCapabilities?.financeiro !== false,
+  );
   const quickAccessItems = hasLeadership
     ? [
         ...(isStaffOrAdmin
