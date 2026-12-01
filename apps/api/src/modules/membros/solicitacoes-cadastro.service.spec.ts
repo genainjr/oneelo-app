@@ -6,6 +6,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { AuthService } from '../auth/auth.service';
 import {
   DnsStatus,
+  Plano,
   Role,
   StatusMembro,
   TipoSolicitacaoCadastro,
@@ -21,6 +22,7 @@ describe('SolicitacoesCadastroService (Public)', () => {
     id: 'tenant-123',
     nome: 'Igreja Vida Nova',
     slug: 'igreja-vida-nova',
+    plano: Plano.BASICO,
     logoUrl: 'https://cdn.oneelo.com/logos/tenant-123.png',
     pwaIconUrl: 'https://cdn.oneelo.com/pwa/tenant-123.png',
     themePalette: null as string | null,
@@ -76,11 +78,28 @@ describe('SolicitacoesCadastroService (Public)', () => {
         themePalette: null,
         primaryColor: null,
         customDomain: null,
+        hasPublicSite: true,
       });
       expect(prisma.tenant.findUnique).toHaveBeenCalledWith({
         where: { slug: 'igreja-vida-nova' },
         select: expect.any(Object),
       });
+    });
+
+    it('deve retornar hasPublicSite false para tenant no plano GRATUITO', async () => {
+      prisma.tenant.findUnique.mockResolvedValue({
+        ...mockTenant,
+        plano: Plano.GRATUITO,
+        websiteConfig: {
+          customDomain: 'www.igreja.org.br',
+          dnsStatus: DnsStatus.ACTIVE,
+        },
+      });
+
+      const result = await service.getPublicTenantInfo('igreja-vida-nova');
+
+      expect(result.hasPublicSite).toBe(false);
+      expect(result.customDomain).toBeNull();
     });
 
     it('deve usar pwaIconUrl como fallback de logoUrl quando logoUrl for nulo', async () => {
@@ -101,12 +120,14 @@ describe('SolicitacoesCadastroService (Public)', () => {
         themePalette: 'royal-blue',
         primaryColor: '#1d4ed8',
         customDomain: null,
+        hasPublicSite: true,
       });
     });
 
-    it('deve retornar customDomain apenas quando dnsStatus estiver ACTIVE', async () => {
+    it('deve retornar customDomain apenas quando dnsStatus estiver ACTIVE e plano for PROFISSIONAL', async () => {
       prisma.tenant.findUnique.mockResolvedValueOnce({
         ...mockTenant,
+        plano: Plano.PROFISSIONAL,
         websiteConfig: {
           customDomain: 'www.igreja.org.br',
           dnsStatus: DnsStatus.ACTIVE,
@@ -115,9 +136,23 @@ describe('SolicitacoesCadastroService (Public)', () => {
 
       const activeResult = await service.getPublicTenantInfo('igreja-vida-nova');
       expect(activeResult.customDomain).toBe('www.igreja.org.br');
+      expect(activeResult.hasPublicSite).toBe(true);
 
       prisma.tenant.findUnique.mockResolvedValueOnce({
         ...mockTenant,
+        plano: Plano.BASICO,
+        websiteConfig: {
+          customDomain: 'www.igreja.org.br',
+          dnsStatus: DnsStatus.ACTIVE,
+        },
+      });
+
+      const downgradedResult = await service.getPublicTenantInfo('igreja-vida-nova');
+      expect(downgradedResult.customDomain).toBeNull();
+
+      prisma.tenant.findUnique.mockResolvedValueOnce({
+        ...mockTenant,
+        plano: Plano.PROFISSIONAL,
         websiteConfig: {
           customDomain: 'www.pendente.org.br',
           dnsStatus: DnsStatus.PENDING,

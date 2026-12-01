@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Role, UserStatus } from '@prisma/client';
+import { Plano, Role, UserStatus } from '@prisma/client';
 import { AuthService } from './auth.service';
 import * as bcrypt from 'bcryptjs';
 
@@ -527,6 +527,124 @@ describe('AuthService available members & member unlinking', () => {
       ),
     ).rejects.toBeInstanceOf(ConflictException);
   });
+
+  it('filtra membro excluido e retorna hasPassword e hasAuthProvider sem expor senhaHash em findAllUsers', async () => {
+    const createdAt = new Date('2026-11-16T19:05:06.303Z');
+    const prisma = {
+      user: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'user-ativo',
+            nome: 'Ana Ativa',
+            email: 'ana@example.com',
+            telefoneLogin: null,
+            role: Role.ADMIN,
+            ativo: true,
+            status: UserStatus.ACTIVE,
+            senhaHash: 'hash-secreto',
+            activationExpiresAt: null,
+            activationCreatedAt: null,
+            activatedAt: createdAt,
+            onboardingCompletedAt: createdAt,
+            memberId: 'membro-ativo',
+            createdAt,
+            membro: { id: 'membro-ativo', nome: 'Ana Ativa' },
+            authProviders: [],
+            financePermissions: [{ role: 'FINANCE_MANAGER' }],
+          },
+          {
+            id: 'user-legado-excluido',
+            nome: 'Fabiana Rodrigues',
+            email: 'fab@example.com',
+            telefoneLogin: null,
+            role: Role.BASIC,
+            ativo: false,
+            status: UserStatus.DISABLED,
+            senhaHash: null,
+            activationExpiresAt: null,
+            activationCreatedAt: null,
+            activatedAt: null,
+            onboardingCompletedAt: null,
+            memberId: 'membro-excluido',
+            createdAt,
+            membro: null,
+            authProviders: [],
+            financePermissions: [],
+          },
+          {
+            id: 'user-oauth',
+            nome: 'Carlos OAuth',
+            email: 'carlos@example.com',
+            telefoneLogin: null,
+            role: Role.BASIC,
+            ativo: true,
+            status: UserStatus.ACTIVE,
+            senhaHash: null,
+            activationExpiresAt: null,
+            activationCreatedAt: null,
+            activatedAt: createdAt,
+            onboardingCompletedAt: null,
+            memberId: null,
+            createdAt,
+            membro: null,
+            authProviders: [{ id: 'provider-1' }],
+            financePermissions: [],
+          },
+        ]),
+      },
+    };
+    const service = createService(prisma);
+
+    const result = await service.findAllUsers('tenant-1');
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant-1' },
+      select: expect.objectContaining({
+        senhaHash: true,
+        membro: {
+          where: { deletedAt: null },
+          select: { id: true, nome: true },
+        },
+        authProviders: {
+          where: { ativo: true },
+          select: { id: true },
+          take: 1,
+        },
+      }),
+      orderBy: { nome: 'asc' },
+    });
+    expect(result).toEqual([
+      expect.objectContaining({
+        id: 'user-ativo',
+        memberId: 'membro-ativo',
+        membro: { id: 'membro-ativo', nome: 'Ana Ativa' },
+        financePermission: 'FINANCE_MANAGER',
+        hasPassword: true,
+        hasAuthProvider: false,
+      }),
+      expect.objectContaining({
+        id: 'user-legado-excluido',
+        memberId: null,
+        membro: null,
+        financePermission: null,
+        hasPassword: false,
+        hasAuthProvider: false,
+      }),
+      expect.objectContaining({
+        id: 'user-oauth',
+        memberId: null,
+        membro: null,
+        financePermission: null,
+        hasPassword: false,
+        hasAuthProvider: true,
+      }),
+    ]);
+    for (const item of result) {
+      expect(item).not.toHaveProperty('senhaHash');
+      expect(item).not.toHaveProperty('authProviders');
+      expect(item).not.toHaveProperty('financePermissions');
+    }
+  });
 });
 
 describe('AuthService regeneratePendingActivationInTx & regenerateActivationLink', () => {
@@ -863,14 +981,15 @@ describe('AuthService reactivateDisabledUserInTx', () => {
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-a',
+          plano: Plano.BASICO,
           themePalette: null,
           primaryColor: null,
         }),
         update: jest.fn().mockResolvedValue({
           nome: 'Igreja A',
           slug: 'igreja-a',
-          themePalette: 'royal-blue',
-          primaryColor: '#1d4ed8',
+          themePalette: 'emerald-green',
+          primaryColor: '#059669',
         }),
       },
       auditLog: { create: jest.fn().mockResolvedValue(undefined) },
@@ -879,21 +998,21 @@ describe('AuthService reactivateDisabledUserInTx', () => {
 
     const result = await service.updateTenantTheme(
       'tenant-a',
-      { themePalette: 'royal-blue', primaryColor: '#ff00ff' },
+      { themePalette: 'emerald-green', primaryColor: '#ff00ff' },
       'admin-a',
       '10.0.0.1',
     );
 
     expect(result).toEqual(
       expect.objectContaining({
-        themePalette: 'royal-blue',
-        primaryColor: '#1d4ed8',
+        themePalette: 'emerald-green',
+        primaryColor: '#059669',
       }),
     );
     expect(prisma.tenant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 'tenant-a' },
-        data: { themePalette: 'royal-blue', primaryColor: '#1d4ed8' },
+        data: { themePalette: 'emerald-green', primaryColor: '#059669' },
       }),
     );
     expect(prisma.auditLog.create).toHaveBeenCalledWith(
@@ -904,19 +1023,20 @@ describe('AuthService reactivateDisabledUserInTx', () => {
           entidade: 'Tenant',
           entidadeId: 'tenant-a',
           payloadBefore: { themePalette: null, primaryColor: null },
-          payloadAfter: { themePalette: 'royal-blue', primaryColor: '#1d4ed8' },
+          payloadAfter: { themePalette: 'emerald-green', primaryColor: '#059669' },
         }),
       }),
     );
   });
 
-  it('normaliza HEX customizado para lowercase e restaura amber-gold para null no banco', async () => {
+  it('normaliza HEX customizado para lowercase e restaura royal-blue (padrao) para null no banco', async () => {
     const prisma = {
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-a',
-          themePalette: 'royal-blue',
-          primaryColor: '#1d4ed8',
+          plano: Plano.PROFISSIONAL,
+          themePalette: 'amber-gold',
+          primaryColor: '#fbbf24',
         }),
         update: jest.fn().mockResolvedValue({
           nome: 'Igreja A',
@@ -942,10 +1062,60 @@ describe('AuthService reactivateDisabledUserInTx', () => {
 
     await service.updateTenantTheme(
       'tenant-a',
-      { themePalette: 'amber-gold', primaryColor: '#fbbf24' },
+      { themePalette: 'royal-blue', primaryColor: '#1d4ed8' },
       'admin-a',
     );
     expect(prisma.tenant.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: { themePalette: null, primaryColor: null },
+      }),
+    );
+  });
+
+  it('bloqueia paleta curada no GRATUITO, bloqueia HEX livre no BASICO e permite restaurar royal-blue no GRATUITO', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'tenant-free',
+            plano: Plano.GRATUITO,
+            themePalette: 'amber-gold',
+            primaryColor: '#fbbf24',
+          })
+          .mockResolvedValueOnce({
+            id: 'tenant-basico',
+            plano: Plano.BASICO,
+            themePalette: 'amber-gold',
+            primaryColor: '#fbbf24',
+          })
+          .mockResolvedValueOnce({
+            id: 'tenant-free',
+            plano: Plano.GRATUITO,
+            themePalette: 'amber-gold',
+            primaryColor: '#fbbf24',
+          }),
+        update: jest.fn().mockResolvedValue({
+          nome: 'Igreja Free',
+          slug: 'igreja-free',
+          themePalette: null,
+          primaryColor: null,
+        }),
+      },
+      auditLog: { create: jest.fn().mockResolvedValue(undefined) },
+    };
+    const service = createService(prisma);
+
+    await expect(
+      service.updateTenantTheme('tenant-free', { themePalette: 'emerald-green' }, 'admin-a'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await expect(
+      service.updateTenantTheme('tenant-basico', { themePalette: 'custom', primaryColor: '#0f766e' }, 'admin-a'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    await service.updateTenantTheme('tenant-free', { themePalette: 'royal-blue' }, 'admin-a');
+    expect(prisma.tenant.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { themePalette: null, primaryColor: null },
       }),
@@ -957,6 +1127,7 @@ describe('AuthService reactivateDisabledUserInTx', () => {
       tenant: {
         findUnique: jest.fn().mockResolvedValue({
           id: 'tenant-a',
+          plano: Plano.PROFISSIONAL,
           themePalette: null,
           primaryColor: null,
         }),

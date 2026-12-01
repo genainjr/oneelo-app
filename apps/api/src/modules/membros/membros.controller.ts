@@ -10,10 +10,12 @@ import {
   Req,
   Res,
   Ip,
+  Optional,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
 } from '@nestjs/common';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Multer } from 'multer';
@@ -40,6 +42,8 @@ export class MembrosController {
   constructor(
     private readonly membrosService: MembrosService,
     private readonly memberImportService: MemberImportService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
 
   @Post()
@@ -81,7 +85,16 @@ export class MembrosController {
 
   @Get('import/template')
   @Roles(Role.ADMIN, Role.STAFF)
-  async downloadTemplate(@Res() res: Response) {
+  async downloadTemplate(
+    @CurrentUser() user: JwtPayload,
+    @Res() res: Response,
+  ) {
+    if (user?.tenantId && this.planEnforcement) {
+      await this.planEnforcement.assertFeatureEnabled(
+        user.tenantId,
+        'memberImportSpreadsheet',
+      );
+    }
     const buffer = await buildMemberImportTemplateBuffer();
     res.setHeader(
       'Content-Type',

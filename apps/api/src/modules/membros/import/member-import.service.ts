@@ -9,9 +9,12 @@ import ExcelJS from 'exceljs';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import {
-  canAddMember,
+  canAddMembersCount,
   getEffectiveMemberLimit,
+  getPlanCapabilities,
   isUnlimitedMembers,
+  throwPlanFeatureRestricted,
+  throwPlanLimitReached,
 } from '../../../common/utils/tenant-plan';
 import {
   CampoAlteradoDto,
@@ -20,7 +23,7 @@ import {
   ImportMemberRowData,
   ImportPreviewResponseDto,
 } from '../dto/import-membros.dto';
-import { AcaoAuditoria, EstadoCivil, SexoMembro } from '@prisma/client';
+import { AcaoAuditoria, EstadoCivil, SexoMembro, StatusMembro } from '@prisma/client';
 
 @Injectable()
 export class MemberImportService {
@@ -580,6 +583,11 @@ export class MemberImportService {
       throw new NotFoundException('Tenant não encontrado.');
     }
 
+    const capabilities = getPlanCapabilities(tenant.plano, tenant.limiteMembros);
+    if (!capabilities.memberImportSpreadsheet) {
+      throwPlanFeatureRestricted('memberImportSpreadsheet');
+    }
+
     const existingMembers = await this.prisma.client.membro.findMany({
       where: { tenantId, deletedAt: null },
       select: {
@@ -597,12 +605,15 @@ export class MemberImportService {
         rg: true,
         matricula: true,
         observacoes: true,
+        status: true,
       },
     });
 
     const dbMemberById = new Map<string, any>();
 
-    const totalAtivos = existingMembers.length;
+    const totalAtivos = existingMembers.filter(
+      (member) => !member.status || member.status === StatusMembro.ATIVO,
+    ).length;
     const limit = getEffectiveMemberLimit(tenant);
     const disponiveis = limit !== null ? Math.max(0, limit - totalAtivos) : null;
 
@@ -899,8 +910,13 @@ export class MemberImportService {
       throw new NotFoundException('Tenant não encontrado.');
     }
 
+    const capabilities = getPlanCapabilities(tenant.plano, tenant.limiteMembros);
+    if (!capabilities.memberImportSpreadsheet) {
+      throwPlanFeatureRestricted('memberImportSpreadsheet');
+    }
+
     const totalAtivos = await this.prisma.client.membro.count({
-      where: { tenantId },
+      where: { tenantId, status: StatusMembro.ATIVO },
     });
 
     // Separa os novos membros a criar
@@ -914,11 +930,14 @@ export class MemberImportService {
         ? membros.filter((m) => m.statusLinha === 'DUPLICADO')
         : [];
 
-    if (!canAddMember(tenant, totalAtivos + toCreate.length)) {
-      const effectiveLimit = getEffectiveMemberLimit(tenant);
-      throw new ForbiddenException(
-        `A importação de ${toCreate.length} novos membros excede o limite (${effectiveLimit}) do plano ${tenant.plano}. Faça upgrade para continuar.`,
-      );
+    if (!canAddMembersCount(tenant, totalAtivos, toCreate.length)) {
+      const effectiveLimit = getEffectiveMemberLimit(tenant)!;
+      throwPlanLimitReached({
+        limit: 'maxActiveMembers',
+        current: totalAtivos + toCreate.length,
+        max: effectiveLimit,
+        currentPlan: tenant.plano,
+      });
     }
 
     let inseridos = 0;

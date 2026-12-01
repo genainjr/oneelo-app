@@ -67,6 +67,12 @@ async function resolveSlugForCustomDomain(hostname: string): Promise<string | nu
 
 const PUBLIC_PATHS = [
   '/',
+  '/signup',
+  '/terms',
+  '/privacy',
+  '/comecar',
+  '/termos',
+  '/privacidade',
   '/login',
   '/activate',
   '/locale',
@@ -116,9 +122,12 @@ export async function middleware(request: NextRequest) {
 
   if (
     pathname.startsWith('/_next') ||
+    pathname.startsWith('/og/') ||
     pathname.startsWith('/favicon') ||
     pathname.startsWith('/.well-known') ||
     pathname === '/manifest.webmanifest' ||
+    pathname === '/sitemap.xml' ||
+    pathname === '/robots.txt' ||
     pathname === '/sw.js' ||
     pathname === '/offline.html' ||
     /\.(?:jpg|jpeg|png|gif|svg|ico|webp|woff2?)$/.test(pathname)
@@ -156,6 +165,7 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/activate') ||
       pathname.startsWith('/dashboard') ||
       pathname.startsWith('/personal-panel') ||
+      pathname.startsWith('/minhas-contribuicoes') ||
       pathname.startsWith('/admin') ||
       pathname.startsWith('/configuracoes')
     ) {
@@ -167,6 +177,7 @@ export async function middleware(request: NextRequest) {
         (pathname === '/login' ||
           pathname.startsWith('/dashboard') ||
           pathname.startsWith('/personal-panel') ||
+          pathname.startsWith('/minhas-contribuicoes') ||
           pathname.startsWith('/configuracoes')) &&
         !targetUrl.searchParams.has('igreja') &&
         !targetUrl.searchParams.has('church')
@@ -193,12 +204,16 @@ export async function middleware(request: NextRequest) {
   const requestedChurch =
     request.nextUrl.searchParams.get('igreja') ||
     request.nextUrl.searchParams.get('church');
+  const sourceParam = request.nextUrl.searchParams.get('source');
 
   if (!token) {
     const isAdminRoute = pathname.startsWith('/admin');
     const loginUrl = new URL(isAdminRoute ? '/admin/login' : '/login', request.url);
     if (!isAdminRoute && requestedChurch) {
       loginUrl.searchParams.set('igreja', requestedChurch);
+    }
+    if (!isAdminRoute && sourceParam === 'pwa') {
+      loginUrl.searchParams.set('source', 'pwa');
     }
     loginUrl.searchParams.set('redirect', pathname);
     return NextResponse.redirect(loginUrl);

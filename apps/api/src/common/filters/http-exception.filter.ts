@@ -46,6 +46,26 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const conflitos = Array.isArray(exceptionPayload?.conflitos)
       ? exceptionPayload.conflitos
       : undefined;
+    const feature =
+      typeof exceptionPayload?.feature === 'string'
+        ? exceptionPayload.feature
+        : undefined;
+    const limit =
+      typeof exceptionPayload?.limit === 'string'
+        ? exceptionPayload.limit
+        : undefined;
+    const current =
+      typeof exceptionPayload?.current === 'number'
+        ? exceptionPayload.current
+        : undefined;
+    const max =
+      typeof exceptionPayload?.max === 'number'
+        ? exceptionPayload.max
+        : undefined;
+    const requiredPlan =
+      typeof exceptionPayload?.requiredPlan === 'string'
+        ? exceptionPayload.requiredPlan
+        : undefined;
 
     response.status(status).json({
       statusCode: status,
@@ -55,6 +75,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ...(code ? { code } : {}),
       ...(requerConfirmacao !== undefined ? { requerConfirmacao } : {}),
       ...(conflitos ? { conflitos } : {}),
+      ...(feature ? { feature } : {}),
+      ...(limit ? { limit } : {}),
+      ...(current !== undefined ? { current } : {}),
+      ...(max !== undefined ? { max } : {}),
+      ...(requiredPlan ? { requiredPlan } : {}),
     });
   }
 }

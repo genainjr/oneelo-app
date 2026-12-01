@@ -1,10 +1,15 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+
+  if (pathname === '/admin/login') {
+    return <>{children}</>;
+  }
 
   async function handleLogout() {
     try {
@@ -16,16 +21,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="bg-indigo-950 border-b border-indigo-800 px-6 py-3 flex items-center justify-between shrink-0">
+      <header className="bg-[#071536] border-b border-blue-900/70 px-6 py-3 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-lg tracking-tight">OneElo</span>
-          <span className="text-indigo-400 text-xs font-medium px-2 py-0.5 bg-indigo-900 rounded-full border border-indigo-700">
+          <span className="text-white font-bold text-lg tracking-tight">One Elo</span>
+          <span className="text-sky-200 text-xs font-medium px-2.5 py-0.5 bg-[#0f2f73] rounded-full border border-blue-700/80">
             Super Admin
           </span>
         </div>
         <button
           onClick={handleLogout}
-          className="text-indigo-300 hover:text-white text-sm transition"
+          className="text-blue-200 hover:text-white text-sm font-medium transition"
         >
           Sair
         </button>

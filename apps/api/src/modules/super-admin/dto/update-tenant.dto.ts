@@ -8,6 +8,7 @@ import {
   Matches,
   Min,
   Validate,
+  ValidateIf,
 } from 'class-validator';
 import { Plano } from '@prisma/client';
 import { NotReservedSlugConstraint } from '../../../common/constants/reserved-slugs';
@@ -39,8 +40,9 @@ export class UpdateTenantDto {
   ativo?: boolean;
 
   @IsOptional()
+  @ValidateIf((_, value) => value !== '' && value !== null && value !== undefined)
   @IsEmail()
-  email?: string;
+  email?: string | null;
 
   @IsOptional()
   @IsString()

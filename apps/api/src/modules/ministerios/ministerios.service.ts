@@ -3,9 +3,11 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { CreateMinisterioDto } from './dto/create-ministerio.dto';
 import { UpdateMinisterioDto } from './dto/update-ministerio.dto';
 import { Role, MinistryRole, StatusEvento, StatusMembro } from '@prisma/client';
@@ -17,7 +19,30 @@ export class MinisteriosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly authorization: AuthorizationService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
+
+  private async enforceActiveMinistryLimit(
+    tenantId: string,
+    excludeMinistryId?: string,
+  ) {
+    if (this.planEnforcement) {
+      await this.planEnforcement.assertCanAddActiveMinistry(tenantId, {
+        excludeMinistryId,
+      });
+      return;
+    }
+    if (
+      typeof this.prisma.tenant?.findUnique === 'function' &&
+      typeof this.prisma.ministerio?.count === 'function'
+    ) {
+      await new PlanEnforcementService(this.prisma).assertCanAddActiveMinistry(
+        tenantId,
+        { excludeMinistryId },
+      );
+    }
+  }
 
   private getStartOfTodayInSaoPaulo(now = new Date()) {
     const parts = Object.fromEntries(
@@ -57,6 +82,8 @@ export class MinisteriosService {
   }
 
   async create(tenantId: string, dto: CreateMinisterioDto) {
+    await this.enforceActiveMinistryLimit(tenantId);
+
     const { funcoes, ...ministerioData } = dto;
     const ministerio = await this.prisma.ministerio.create({
       data: {
@@ -276,6 +303,10 @@ export class MinisteriosService {
 
   async update(tenantId: string, id: string, dto: UpdateMinisterioDto, user: JwtPayload) {
     const ministerioAtual = await this.findOne(tenantId, id, user);
+
+    if (dto.ativo === true && ministerioAtual.ativo === false) {
+      await this.enforceActiveMinistryLimit(tenantId, id);
+    }
 
     if (dto.usaEscalas === false && ministerioAtual.usaEscalas) {
       const eventosFuturos = await this.prisma.evento.count({

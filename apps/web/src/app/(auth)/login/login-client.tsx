@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useEffect, FormEvent, Suspense } from 'react';
+import { useState, useEffect, useSyncExternalStore, FormEvent, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, Eye, EyeOff, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, LogIn, UserPlus } from 'lucide-react';
 import { api, HttpError } from '@/lib/api';
 import { getPostLoginTarget, isSafeAppRedirect } from '@/lib/auth-redirect';
 import {
+  canUseCachedTenantOnLogin,
+  clearCachedTenantPwa,
+  isStandalonePwaContext,
   readCachedTenantPwa,
   saveCachedTenantPwa,
   syncTenantPwaHead,
@@ -15,15 +18,13 @@ import {
 } from '@/lib/pwa-branding';
 import { AuthUser } from '@/types';
 import { buildTenantBrandThemeStyle } from '@/lib/brand-theme';
-import { InternationalPhoneInput } from '@/components/app/international-phone-input';
+import { SmartLoginIdentifierInput } from '@/components/app/smart-login-identifier-input';
 import { ChurchBrandMark } from '@/components/public-site/church-brand-mark';
 import type { PublicTenantInfo } from '@/components/public-site/join/tenant-public';
 
 interface LoginResponse {
   user: AuthUser;
 }
-
-type LoginMode = 'email' | 'phone';
 
 interface LoginClientProps {
   initialChurch?: PublicTenantInfo | null;
@@ -55,16 +56,53 @@ function SiteNavigationLink({
   );
 }
 
+function subscribeToEmpty() {
+  return () => {};
+}
+
 function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps) {
   const t = useTranslations('auth.login');
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect');
   const querySlug = searchParams.get('igreja') || searchParams.get('church') || churchSlug;
-  const [church, setChurch] = useState<PublicTenantInfo | null>(initialChurch);
+  const sourceParam = searchParams.get('source');
+  const isHydrated = useSyncExternalStore(
+    subscribeToEmpty,
+    () => true,
+    () => false,
+  );
+  const [fetchedChurchState, setFetchedChurchState] = useState<{
+    slug: string;
+    church: PublicTenantInfo;
+  } | null>(null);
+
+  const allowCachedFallback =
+    isHydrated &&
+    canUseCachedTenantOnLogin({
+      querySlug,
+      sourceParam,
+      isStandaloneDisplayMode: isStandalonePwaContext(sourceParam),
+    });
+  const cachedBrand = !initialChurch && allowCachedFallback ? readCachedTenantPwa() : null;
+  const matchingCachedChurch: PublicTenantInfo | null =
+    cachedBrand && (!querySlug || cachedBrand.slug === querySlug)
+      ? {
+          nome: cachedBrand.nome,
+          slug: cachedBrand.slug,
+          logoUrl: cachedBrand.logoUrl || cachedBrand.pwaIconUrl || null,
+          pwaIconUrl: cachedBrand.pwaIconUrl || null,
+          themePalette: cachedBrand.themePalette ?? null,
+          primaryColor: cachedBrand.primaryColor ?? null,
+        }
+      : null;
+  const targetSlug = !initialChurch && allowCachedFallback ? querySlug || cachedBrand?.slug || null : null;
+  const church =
+    initialChurch ??
+    (targetSlug && fetchedChurchState?.slug === targetSlug ? fetchedChurchState.church : null) ??
+    matchingCachedChurch;
 
   useEffect(() => {
     if (initialChurch) {
-      setChurch(initialChurch);
       saveCachedTenantPwa({
         nome: initialChurch.nome,
         slug: initialChurch.slug,
@@ -84,29 +122,35 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
       return;
     }
 
+    const canUseCache = canUseCachedTenantOnLogin({
+      querySlug,
+      sourceParam,
+      isStandaloneDisplayMode: isStandalonePwaContext(sourceParam),
+    });
+
+    if (!canUseCache) {
+      syncTenantPwaHead(null);
+      return;
+    }
+
     const cached = readCachedTenantPwa();
-    const targetSlug = querySlug || cached?.slug || null;
+    const resolvedTargetSlug = querySlug || cached?.slug || null;
 
     if (cached && (!querySlug || cached.slug === querySlug)) {
-      setChurch({
-        nome: cached.nome,
-        slug: cached.slug,
-        logoUrl: cached.logoUrl || cached.pwaIconUrl || null,
-        pwaIconUrl: cached.pwaIconUrl || null,
-        themePalette: cached.themePalette ?? null,
-        primaryColor: cached.primaryColor ?? null,
-      });
       syncTenantPwaHead(cached);
     }
 
-    if (!targetSlug) return;
+    if (!resolvedTargetSlug) {
+      syncTenantPwaHead(null);
+      return;
+    }
 
     let active = true;
     api
-      .get<PublicTenantInfo>(`/api/public/tenants/${encodeURIComponent(targetSlug)}`)
+      .get<PublicTenantInfo>(`/api/public/tenants/${encodeURIComponent(resolvedTargetSlug)}`)
       .then((info) => {
         if (!active || !info) return;
-        setChurch(info);
+        setFetchedChurchState({ slug: resolvedTargetSlug, church: info });
         saveCachedTenantPwa({
           nome: info.nome,
           slug: info.slug,
@@ -124,7 +168,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     return () => {
       active = false;
     };
-  }, [initialChurch, querySlug]);
+  }, [initialChurch, querySlug, sourceParam]);
 
   const resolvedSlug = church?.slug || querySlug;
   const isChurchBranded = Boolean(church || resolvedSlug);
@@ -133,7 +177,6 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     syncThemeColorMeta(isChurchBranded ? '#09090b' : '#0f2f73');
   }, [isChurchBranded]);
 
-  const [loginMode, setLoginMode] = useState<LoginMode>('email');
   const [identificador, setIdentificador] = useState('');
   const [senha, setSenha] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -152,6 +195,8 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
       });
       if (response.user?.tenant) {
         saveCachedTenantPwa(response.user.tenant);
+      } else if (response.user?.role === 'SUPER_ADMIN') {
+        clearCachedTenantPwa();
       } else if (church) {
         saveCachedTenantPwa({
           nome: church.nome,
@@ -194,14 +239,11 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
   }
 
   function handleGoogleLogin() {
+    if (!isChurchBranded) {
+      clearCachedTenantPwa();
+    }
     const safeRedirect = isSafeAppRedirect(redirect) && redirect ? redirect : '/dashboard';
     window.location.href = `/api/auth/oauth/google/start?redirect=${encodeURIComponent(safeRedirect)}`;
-  }
-
-  function handleLoginModeChange(mode: LoginMode) {
-    setLoginMode(mode);
-    setIdentificador('');
-    setError('');
   }
 
   const activeCustomOrigin = church?.customDomain
@@ -219,14 +261,18 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     <div className="w-full max-w-md px-4 sm:px-0">
       {isChurchBranded && resolvedSlug && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
-          <SiteNavigationLink
-            href={siteHomeHref}
-            isExternal={isCustomDomainTarget}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-zinc-300 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
-            <span>Voltar para o site</span>
-          </SiteNavigationLink>
+          {church?.hasPublicSite !== false ? (
+            <SiteNavigationLink
+              href={siteHomeHref}
+              isExternal={isCustomDomainTarget}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-zinc-300 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
+              <span>Voltar para o site</span>
+            </SiteNavigationLink>
+          ) : (
+            <span />
+          )}
 
           {siteJoinHref && (
             <SiteNavigationLink
@@ -241,125 +287,59 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
         </div>
       )}
 
-      {/* Logo e título */}
-      <div className="mb-8 text-center">
-        {isChurchBranded ? (
-          <>
-            <div className="mb-4 flex justify-center">
-              <ChurchBrandMark
-                logoUrl={church?.logoUrl}
-                churchName={church?.nome || resolvedSlug || 'Igreja'}
-                size="lg"
-              />
-            </div>
-            <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--site-accent-text)]">
-              Área de Membros
-            </p>
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl [text-wrap:balance]">
-              {church?.nome || resolvedSlug}
-            </h1>
-          </>
-        ) : (
-          <>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.jpg"
-              alt="One Elo"
-              className="mx-auto mb-4 h-16 w-16 rounded-2xl object-cover shadow-lg shadow-indigo-500/30"
+      {/* Logo e título (somente modo igreja; no modo One Elo usamos o header institucional + cabeçalho interno do card) */}
+      {isChurchBranded && (
+        <div className="mb-8 text-center">
+          <div className="mb-4 flex justify-center">
+            <ChurchBrandMark
+              logoUrl={church?.logoUrl}
+              churchName={church?.nome || resolvedSlug || 'Igreja'}
+              size="lg"
             />
-            <h1 className="text-3xl font-bold tracking-tight text-white">{t('brand')}</h1>
-            <p className="mt-1 text-sm text-indigo-300">{t('company')}</p>
-          </>
-        )}
-      </div>
+          </div>
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--site-accent-text)]">
+            Área de Membros
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl [text-wrap:balance]">
+            {church?.nome || resolvedSlug}
+          </h1>
+        </div>
+      )}
 
       {/* Card do formulário */}
       <div
         className={
           isChurchBranded
             ? 'rounded-3xl border border-zinc-800 bg-[#121216] p-7 shadow-2xl sm:p-8'
-            : 'rounded-2xl border border-white/20 bg-white/10 p-8 shadow-2xl backdrop-blur-sm'
+            : 'rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8'
         }
       >
-        <h2 className="mb-6 text-xl font-semibold text-white">{t('heading')}</h2>
+        {isChurchBranded ? (
+          <h2 className="mb-6 text-xl font-semibold text-white">{t('heading')}</h2>
+        ) : (
+          <div className="mb-6 border-b border-slate-100 pb-4">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              {t('heading')}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Acesse o painel da sua comunidade ou igreja na One Elo.
+            </p>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4" id="login-form">
-          <div
-            role="group"
-            aria-label={t('loginMethod')}
-            className={
-              isChurchBranded
-                ? 'grid grid-cols-2 rounded-2xl border border-zinc-800 bg-zinc-900 p-1'
-                : 'grid grid-cols-2 rounded-xl border border-white/15 bg-white/5 p-1'
-            }
-          >
-            {(['email', 'phone'] as LoginMode[]).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                aria-pressed={loginMode === mode}
-                onClick={() => handleLoginModeChange(mode)}
-                className={
-                  isChurchBranded
-                    ? `min-h-10 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                        loginMode === mode
-                          ? 'bg-[var(--site-accent)] text-[var(--site-accent-foreground)] shadow-sm'
-                          : 'text-zinc-400 hover:text-white'
-                      }`
-                    : `min-h-10 rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                        loginMode === mode
-                          ? 'bg-white text-indigo-700 shadow-sm'
-                          : 'text-indigo-200 hover:bg-white/10 hover:text-white'
-                      }`
-                }
-              >
-                {t(mode)}
-              </button>
-            ))}
-          </div>
-
-          {loginMode === 'email' ? (
-            <div>
-              <label
-                htmlFor="identificador"
-                className={
-                  isChurchBranded
-                    ? 'mb-1.5 block text-sm font-medium text-zinc-300'
-                    : 'mb-1.5 block text-sm font-medium text-indigo-200'
-                }
-              >
-                {t('email')}
-              </label>
-              <input
-                id="identificador"
-                name="email"
-                type="email"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                inputMode="email"
-                required
-                value={identificador}
-                onChange={(e) => setIdentificador(e.target.value)}
-                placeholder={t('emailPlaceholder')}
-                className={
-                  isChurchBranded
-                    ? 'w-full rounded-xl border border-zinc-800 bg-zinc-900/90 px-4 py-2.5 text-white placeholder-zinc-500 transition focus:border-[var(--site-accent-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--site-accent-border)]'
-                    : 'w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-white placeholder-indigo-300/60 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-400'
-                }
-              />
-            </div>
-          ) : (
-            <InternationalPhoneInput
-              id="identificador"
-              label={t('phone')}
-              countryLabel={t('country')}
-              value={identificador}
-              onChange={setIdentificador}
-              required
-              variant={isChurchBranded ? 'site-dark' : 'auth'}
-            />
-          )}
+          <SmartLoginIdentifierInput
+            id="identificador"
+            label={t('identifier')}
+            countryLabel={t('country')}
+            placeholder={t('identifierPlaceholder')}
+            onChange={(nextValue) => {
+              setIdentificador(nextValue);
+              if (error) setError('');
+            }}
+            required
+            variant={isChurchBranded ? 'site-dark' : 'light'}
+          />
 
           {/* Senha */}
           <div>
@@ -368,7 +348,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
               className={
                 isChurchBranded
                   ? 'mb-1.5 block text-sm font-medium text-zinc-300'
-                  : 'mb-1.5 block text-sm font-medium text-indigo-200'
+                  : 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700'
               }
             >
               {t('password')}
@@ -386,7 +366,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
                 className={
                   isChurchBranded
                     ? 'w-full rounded-xl border border-zinc-800 bg-zinc-900/90 py-2.5 pl-4 pr-11 text-white placeholder-zinc-500 transition focus:border-[var(--site-accent-ring)] focus:outline-none focus:ring-2 focus:ring-[var(--site-accent-border)]'
-                    : 'w-full rounded-xl border border-white/20 bg-white/10 py-2.5 pl-4 pr-11 text-white placeholder-indigo-300/60 transition focus:border-transparent focus:outline-none focus:ring-2 focus:ring-indigo-400'
+                    : 'w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-4 pr-11 text-sm text-slate-900 placeholder-slate-400 transition focus:border-blue-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/15'
                 }
               />
               <button
@@ -397,7 +377,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
                 className={
                   isChurchBranded
                     ? 'absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-zinc-400 transition hover:text-[var(--site-accent-text)] focus-visible:outline-2 focus-visible:outline-[var(--site-accent-ring)]'
-                    : 'absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-indigo-200/80 transition hover:text-white focus-visible:outline-2 focus-visible:outline-white'
+                    : 'absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-blue-600'
                 }
               >
                 {showPassword ? (
@@ -411,8 +391,20 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
 
           {/* Erro */}
           {error && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/20 p-3 text-sm text-red-200">
-              <svg className="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div
+              className={
+                isChurchBranded
+                  ? 'flex items-center gap-2 rounded-xl border border-red-400/30 bg-red-500/20 p-3 text-sm text-red-200'
+                  : 'flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800'
+              }
+            >
+              <svg
+                className={`h-4 w-4 flex-shrink-0 ${isChurchBranded ? '' : 'text-rose-600'}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
               </svg>
               <span>{error}</span>
@@ -427,7 +419,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
             className={
               isChurchBranded
                 ? 'mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[var(--site-accent)] px-5 py-2.5 text-sm font-bold text-[var(--site-accent-foreground)] shadow-[0_10px_25px_-5px_var(--theme-brand-shadow)] transition hover:bg-[var(--site-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60'
-                : 'mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-500 px-4 py-2.5 font-semibold text-white shadow-lg shadow-indigo-500/30 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60'
+                : 'mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0f2f73] px-5 py-3 text-sm font-bold text-white shadow-md shadow-blue-900/15 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60'
             }
           >
             {loading ? (
@@ -437,7 +429,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
               </>
             ) : (
               <>
-                {isChurchBranded && <LogIn className="h-4 w-4" aria-hidden="true" />}
+                <LogIn className="h-4 w-4" aria-hidden="true" />
                 <span>{t('submit')}</span>
               </>
             )}
@@ -445,17 +437,17 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
         </form>
 
         <div className="my-6 flex items-center gap-3">
-          <div className={isChurchBranded ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-white/15'} />
+          <div className={isChurchBranded ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-slate-200'} />
           <span
             className={
               isChurchBranded
                 ? 'text-xs font-semibold uppercase tracking-wide text-zinc-500'
-                : 'text-xs font-semibold uppercase tracking-wide text-indigo-200/70'
+                : 'text-xs font-semibold uppercase tracking-wide text-slate-400'
             }
           >
             {t('or')}
           </span>
-          <div className={isChurchBranded ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-white/15'} />
+          <div className={isChurchBranded ? 'h-px flex-1 bg-zinc-800' : 'h-px flex-1 bg-slate-200'} />
         </div>
 
         <button
@@ -464,7 +456,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           className={
             isChurchBranded
               ? 'flex min-h-11 w-full items-center justify-center gap-3 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-zinc-100 transition hover:border-[var(--site-accent-border-strong)] hover:bg-zinc-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]'
-              : 'flex min-h-11 w-full items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-lg shadow-black/10 transition hover:bg-gray-50'
+              : 'flex min-h-11 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50'
           }
         >
           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white">
@@ -478,7 +470,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           <span>{t('googleSubmit')}</span>
         </button>
 
-        {isChurchBranded && siteJoinHref && (
+        {isChurchBranded && siteJoinHref ? (
           <p className="mt-5 text-center text-xs text-zinc-400">
             Ainda não faz parte?{' '}
             <SiteNavigationLink
@@ -489,6 +481,18 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
               Preencher cadastro
             </SiteNavigationLink>
           </p>
+        ) : (
+          !isChurchBranded && (
+            <p className="mt-6 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+              Ainda não cadastrou sua comunidade ou igreja?{' '}
+              <Link
+                href="/signup"
+                className="font-semibold text-blue-700 hover:underline"
+              >
+                Começar grátis
+              </Link>
+            </p>
+          )
         )}
       </div>
 
@@ -497,7 +501,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           Tecnologia <span className="font-semibold text-zinc-300">One Elo</span>
         </p>
       ) : (
-        <p className="mt-6 text-center text-xs text-indigo-400/60">
+        <p className="mt-6 text-center text-xs text-slate-400">
           {t('copyright', { year: new Date().getFullYear() })}
         </p>
       )}
@@ -524,15 +528,63 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     );
   }
 
-  return <div className="px-4 py-8 w-full flex justify-center">{formContent}</div>;
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.jpg"
+              alt="One Elo"
+              className="h-9 w-9 rounded-xl object-cover shadow-xs ring-1 ring-slate-200"
+            />
+            <div>
+              <span className="block text-lg font-extrabold leading-none tracking-tight text-[#0f2f73]">
+                One Elo
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">
+                Gestão para Comunidades e Igrejas
+              </span>
+            </div>
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-[#0f2f73]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Voltar ao site</span>
+            </Link>
+            <Link
+              href="/signup"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f2f73] px-3.5 py-2 text-sm font-bold text-white shadow-xs transition hover:bg-blue-700"
+            >
+              Começar Grátis
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-10 sm:py-14">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 left-1/2 h-80 w-[600px] -translate-x-1/2 rounded-full bg-gradient-to-r from-blue-600/10 via-sky-400/10 to-[#0f2f73]/10 blur-3xl"
+        />
+        <div className="relative z-10 flex w-full justify-center">{formContent}</div>
+      </main>
+    </div>
+  );
 }
 
 export function LoginClient(props: LoginClientProps) {
   return (
     <Suspense
       fallback={
-        <div className="w-full max-w-md animate-pulse px-6">
-          <div className="h-64 rounded-2xl bg-white/10" />
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
+          <div className="h-72 w-full max-w-md animate-pulse rounded-3xl border border-slate-200 bg-white" />
         </div>
       }
     >

@@ -13,6 +13,8 @@ import { StatusBadge } from '@/components/app/status-badge';
 import { ImageUploadPanel } from '@/components/app/image-upload-panel';
 import { ProfileNotificationSettings } from '@/components/app/profile-notification-settings';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
+import { Lock } from 'lucide-react';
 import { api } from '@/lib/api';
 import { buildImageFormData, IMAGE_UPLOAD_ACCEPT, validateImageFile } from '@/lib/image-upload';
 import { formatDate, formatPhone, MINISTRY_ROLE_LABEL, ROLE_LABEL, STATUS_MEMBRO_COLOR, STATUS_MEMBRO_LABEL } from '@/lib/utils';
@@ -100,8 +102,18 @@ export default function MeuPerfilPage() {
   const [carteirinhaOpen, setCarteirinhaOpen] = useState(false);
   const [completarCadastroOpen, setCompletarCadastroOpen] = useState(false);
   const [carteirinhaPendingOpen, setCarteirinhaPendingOpen] = useState(false);
+  const [cardUpgradeModalOpen, setCardUpgradeModalOpen] = useState(false);
+  const canMemberCardIndividual =
+    user?.tenant?.planCapabilities?.memberCardIndividual ?? true;
+  const isAdmin = user?.role === 'ADMIN';
 
   function handleAbrirCarteirinha() {
+    if (!canMemberCardIndividual) {
+      if (isAdmin) {
+        setCardUpgradeModalOpen(true);
+      }
+      return;
+    }
     if (isCadastroIncompleto(user?.membro)) {
       setCarteirinhaPendingOpen(true);
       setCompletarCadastroOpen(true);
@@ -813,22 +825,28 @@ export default function MeuPerfilPage() {
                     label={STATUS_MEMBRO_LABEL[user.membro.status]}
                     className={`rounded-lg px-2.5 py-1 font-bold ${STATUS_MEMBRO_COLOR[user.membro.status]}`}
                   />
-                  <button
-                    type="button"
-                    onClick={handleAbrirCarteirinha}
-                    className="relative inline-flex items-center gap-1.5 rounded-xl border border-accent-soft-border bg-accent-soft px-3 py-1.5 text-xs font-bold text-accent-ink shadow-2xs transition-all hover:bg-accent-soft-hover"
-                  >
-                    <svg className="h-4 w-4 text-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
-                    </svg>
-                    <span>Minha Carteirinha Digital</span>
-                    {isCadastroIncompleto(user.membro) && (
-                      <span className="relative flex h-2 w-2 ml-0.5">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-ring opacity-75" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-ink" />
-                      </span>
-                    )}
-                  </button>
+                  {(canMemberCardIndividual || isAdmin) && (
+                    <button
+                      type="button"
+                      onClick={handleAbrirCarteirinha}
+                      className="relative inline-flex items-center gap-1.5 rounded-xl border border-accent-soft-border bg-accent-soft px-3 py-1.5 text-xs font-bold text-accent-ink shadow-2xs transition-all hover:bg-accent-soft-hover"
+                    >
+                      {canMemberCardIndividual ? (
+                        <svg className="h-4 w-4 text-accent-ink" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+                        </svg>
+                      ) : (
+                        <Lock className="h-3.5 w-3.5 text-slate-500" />
+                      )}
+                      <span>Minha Carteirinha Digital</span>
+                      {canMemberCardIndividual && isCadastroIncompleto(user.membro) && (
+                        <span className="relative flex h-2 w-2 ml-0.5">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent-ring opacity-75" />
+                          <span className="relative inline-flex rounded-full h-2 w-2 bg-accent-ink" />
+                        </span>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -890,6 +908,14 @@ export default function MeuPerfilPage() {
             membro={user.membro as unknown as Membro}
             churchName={user.tenant?.nome}
             churchLogoUrl={user.tenant?.logoUrl}
+          />
+          <PlanUpgradeGate
+            variant="modal"
+            open={cardUpgradeModalOpen}
+            onClose={() => setCardUpgradeModalOpen(false)}
+            feature="memberCardIndividual"
+            currentPlan={user.tenant?.plano}
+            tenantName={user.tenant?.nome}
           />
         </>
       )}

@@ -3,7 +3,8 @@ import { NextResponse } from 'next/server';
 const oneEloManifest = {
   name: 'One Elo',
   short_name: 'One Elo',
-  description: 'One Elo — plataforma de gestão para igrejas da Lookup Labs.',
+  description:
+    'One Elo — plataforma de gestão para comunidades e igrejas da Lookup Labs.',
   id: '/dashboard',
   start_url: '/dashboard?source=pwa',
   scope: '/',

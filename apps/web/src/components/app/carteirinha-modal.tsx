@@ -26,7 +26,7 @@ export interface CarteirinhaModalProps {
 export function CarteirinhaModal({
   isOpen,
   membro,
-  churchName = 'OneElo Igreja',
+  churchName = 'One Elo',
   churchLogoUrl,
   onClose,
 }: CarteirinhaModalProps) {
@@ -433,7 +433,7 @@ export function CarteirinhaModal({
       </div>
 
       <div className="pt-1.5 border-t border-slate-100 text-center text-[8px] sm:text-[10px] text-slate-400">
-        Documento emitido por OneElo • lookuplabs.com.br
+        Documento emitido por One Elo • lookuplabs.com.br
       </div>
     </div>
   );
@@ -471,7 +471,7 @@ export function CarteirinhaModal({
       </div>
 
       <div className="w-full pt-1.5 border-t border-slate-100 text-center text-[8px] sm:text-[10px] text-slate-400">
-        Documento emitido por OneElo • lookuplabs.com.br
+        Documento emitido por One Elo • lookuplabs.com.br
       </div>
     </div>
   );

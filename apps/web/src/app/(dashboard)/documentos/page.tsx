@@ -1,13 +1,38 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { CalendarDays, Clock, FileText, IdCard, Printer } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
+import { PlanRestrictedNotice, PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { EmptyState } from '@/components/app/empty-state';
+import { FilterActions, FilterShell } from '@/components/app/filter-shell';
+import { FilterInput, FilterSelect } from '@/components/app/filter-field';
+import { useFilterState } from '@/hooks/use-filter-state';
 import { api } from '@/lib/api';
-import { formatDate } from '@/lib/utils';
+import { formatDate, includesNormalizedText } from '@/lib/utils';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { DocumentJob, TipoDocumento, StatusDocumentJob } from '@/types';
+
+interface DocumentFilterState {
+  search: string;
+  formato: string;
+  status: string;
+}
+
+const EMPTY_DOCUMENT_FILTERS: DocumentFilterState = {
+  search: '',
+  formato: '',
+  status: 'TODOS',
+};
+
+const DOCUMENT_TABS = [
+  { id: 'TODOS', label: 'Todos', icon: FileText, fullWidthMobile: true },
+  { id: 'CARTEIRINHA_INDIVIDUAL', label: 'Carteirinhas', icon: IdCard },
+  { id: 'CARTEIRINHAS_LOTE', label: 'Lote (A4)', icon: Printer },
+  { id: 'ESCALAS', label: 'Escalas', icon: CalendarDays },
+  { id: 'AGENDA', label: 'Agenda', icon: Clock },
+] as const;
 
 function formatBytes(bytes?: number | null) {
   if (!bytes || bytes === 0) return '—';
@@ -135,13 +160,37 @@ function StatusBadgeItem({ status }: { status: StatusDocumentJob }) {
 export default function CentralDocumentosPage() {
   const router = useRouter();
   const { user, loadingUser } = useAuthUser();
+  const documentCenterBlocked = Boolean(
+    !loadingUser &&
+      user?.tenant?.planCapabilities &&
+      !user.tenant.planCapabilities.documentCenter,
+  );
+  const documentCenterAllowed = Boolean(
+    !loadingUser &&
+      user &&
+      user.role !== 'BASIC' &&
+      !documentCenterBlocked,
+  );
 
   const [jobs, setJobs] = useState<DocumentJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTipo, setSelectedTipo] = useState<string>('TODOS');
-  const [selectedStatus, setSelectedStatus] = useState<string>('TODOS');
+  const [appliedFilters, setAppliedFilters] = useState<DocumentFilterState>(EMPTY_DOCUMENT_FILTERS);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+
+  const {
+    formState: filterState,
+    setField: setFilterField,
+    handleClear: handleClearFilters,
+    handleSubmit: handleFilterSubmit,
+    isDebouncing,
+  } = useFilterState<DocumentFilterState>({
+    initialState: EMPTY_DOCUMENT_FILTERS,
+    debounceFields: ['search'],
+    debounceMs: 350,
+    onApply: setAppliedFilters,
+  });
 
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -163,7 +212,9 @@ export default function CentralDocumentosPage() {
           params.append('tipoDocumento', selectedTipo);
         }
       }
-      if (selectedStatus !== 'TODOS') params.append('status', selectedStatus);
+      if (appliedFilters.status && appliedFilters.status !== 'TODOS') {
+        params.append('status', appliedFilters.status);
+      }
 
       const query = params.toString() ? `?${params.toString()}` : '';
       const data = await api.get<{ items: DocumentJob[]; total: number } | DocumentJob[]>(
@@ -184,14 +235,42 @@ export default function CentralDocumentosPage() {
     } finally {
       if (!isPolling) setLoading(false);
     }
-  }, [selectedTipo, selectedStatus]);
+  }, [selectedTipo, appliedFilters.status]);
+
+  const filteredJobs = useMemo(
+    () =>
+      jobs.filter((job) => {
+        if (appliedFilters.formato && job.formato !== appliedFilters.formato) {
+          return false;
+        }
+        if (appliedFilters.search.trim()) {
+          const config = TIPO_DOCUMENTO_CONFIG[job.tipoDocumento];
+          const searchable = [
+            job.detalhes?.titulo,
+            job.detalhes?.subtitulo,
+            config?.label,
+            job.requestedByUser?.nome,
+            job.formato,
+          ]
+            .filter(Boolean)
+            .join(' ');
+          if (!includesNormalizedText(searchable, appliedFilters.search)) {
+            return false;
+          }
+        }
+        return true;
+      }),
+    [jobs, appliedFilters.formato, appliedFilters.search],
+  );
 
   useEffect(() => {
+    if (!documentCenterAllowed) return;
     fetchJobs();
-  }, [fetchJobs]);
+  }, [documentCenterAllowed, fetchJobs]);
 
   // Polling automático enquanto houver itens PENDING ou PROCESSING
   useEffect(() => {
+    if (!documentCenterAllowed) return;
     const hasActiveJobs = jobs.some(
       (job) => job.status === 'PENDING' || job.status === 'PROCESSING',
     );
@@ -210,7 +289,7 @@ export default function CentralDocumentosPage() {
         clearInterval(pollIntervalRef.current);
       }
     };
-  }, [jobs, fetchJobs]);
+  }, [documentCenterAllowed, jobs, fetchJobs]);
 
   async function handleDownload(job: DocumentJob) {
     try {
@@ -228,7 +307,7 @@ export default function CentralDocumentosPage() {
         document.body.removeChild(link);
       }
     } catch (err: any) {
-      alert(err?.message || 'Não foi possível gerar link de download.');
+      setError(err?.message || 'Não foi possível gerar link de download.');
     }
   }
 
@@ -238,7 +317,7 @@ export default function CentralDocumentosPage() {
       await api.post(`/api/documents/jobs/${job.id}/retry`);
       await fetchJobs();
     } catch (err: any) {
-      alert(err?.message || 'Falha ao reprocessar documento.');
+      setError(err?.message || 'Falha ao reprocessar documento.');
     } finally {
       setRetryingId(null);
     }
@@ -246,74 +325,139 @@ export default function CentralDocumentosPage() {
 
   // Auto-atualização ao recuperar foco na aba
   useEffect(() => {
+    if (!documentCenterAllowed) return;
     const handleFocus = () => {
       fetchJobs(true);
     };
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
-  }, [fetchJobs]);
+  }, [documentCenterAllowed, fetchJobs]);
+
+  if (loadingUser) {
+    return (
+      <div className="space-y-6 p-4 sm:p-6">
+        <PageHeader
+          title="Central de Documentos"
+          description="Acompanhe, baixe e reemita exportações de escalas, agenda e carteirinhas de membros."
+        />
+        <div className="h-40 animate-pulse rounded-2xl bg-slate-100" />
+      </div>
+    );
+  }
+
+  if (documentCenterBlocked) {
+    return (
+      <div className="p-4 sm:p-6">
+        {user?.role === 'ADMIN' ? (
+          <PlanUpgradeGate
+            feature="documentCenter"
+            currentPlan={user.tenant?.plano}
+            tenantName={user.tenant?.nome}
+          />
+        ) : (
+          <PlanRestrictedNotice
+            fallbackHref={user?.role === 'BASIC' ? '/personal-panel' : '/dashboard'}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       <PageHeader
         title="Central de Documentos"
         description="Acompanhe, baixe e reemita exportações de escalas, agenda e carteirinhas de membros."
       />
 
+      {/* Abas de tipo (padrão ODS: Central de Notificações / Membros / Financeiro) */}
+      <div className="border-b border-gray-200">
+        <div className="grid grid-cols-2 gap-2 pb-2 sm:flex sm:gap-6 sm:pb-0">
+          {DOCUMENT_TABS.map((tab) => {
+            const TabIcon = tab.icon;
+            const isActive = selectedTipo === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSelectedTipo(tab.id)}
+                className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                  'fullWidthMobile' in tab && tab.fullWidthMobile ? 'col-span-2 sm:col-span-1' : ''
+                } ${
+                  isActive
+                    ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                    : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+                }`}
+              >
+                <TabIcon className="h-4 w-4 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {error && (
-        <div className="rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700 flex items-center justify-between">
+        <div className="flex items-center justify-between rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm text-rose-700">
           <span>{error}</span>
-          <button onClick={() => fetchJobs()} className="font-semibold underline hover:text-rose-900">
+          <button
+            type="button"
+            onClick={() => fetchJobs()}
+            className="font-semibold underline hover:text-rose-900"
+          >
             Tentar novamente
           </button>
         </div>
       )}
 
-      {/* Filtros */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-2xs">
-        {/* Tabs de tipo */}
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            { id: 'TODOS', label: 'Todos' },
-            { id: 'CARTEIRINHA_INDIVIDUAL', label: 'Carteirinhas' },
-            { id: 'CARTEIRINHAS_LOTE', label: 'Lote (A4)' },
-            { id: 'ESCALAS', label: 'Escalas' },
-            { id: 'AGENDA', label: 'Agenda' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSelectedTipo(tab.id)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
-                selectedTipo === tab.id
-                  ? 'bg-brand text-brand-foreground shadow-2xs'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Filtro de status */}
-        <div className="flex items-center gap-2">
-          <label htmlFor="filter-status" className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-            Status:
-          </label>
-          <select
+      {/* Filtros ODS */}
+      <FilterShell
+        className="mb-0"
+        onSubmit={handleFilterSubmit}
+        actions={
+          <FilterActions
+            clearLabel="Limpar"
+            reloadLabel="Recarregar"
+            onClear={() => handleClearFilters()}
+            onReload={() => void fetchJobs()}
+            loading={loading}
+            isDebouncing={isDebouncing}
+          />
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <FilterInput
+            id="filter-search"
+            type="search"
+            label="Documento ou solicitante"
+            value={filterState.search}
+            onChange={(e) => setFilterField('search', e.target.value)}
+            placeholder="Buscar por título, subtítulo ou solicitante..."
+          />
+          <FilterSelect
+            id="filter-formato"
+            label="Formato"
+            value={filterState.formato}
+            onChange={(e) => setFilterField('formato', e.target.value)}
+          >
+            <option value="">Todos os formatos</option>
+            <option value="PDF">PDF</option>
+            <option value="PNG">PNG</option>
+          </FilterSelect>
+          <FilterSelect
             id="filter-status"
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-700 focus:border-accent-ring focus:bg-white focus:outline-none"
+            label="Status"
+            value={filterState.status}
+            onChange={(e) => setFilterField('status', e.target.value)}
           >
             <option value="TODOS">Todos os status</option>
             <option value="COMPLETED">Concluídos</option>
             <option value="PROCESSING">Processando</option>
             <option value="PENDING">Na fila</option>
             <option value="FAILED">Com falha</option>
-          </select>
+          </FilterSelect>
         </div>
-      </div>
+      </FilterShell>
 
       {/* Conteúdo */}
       {loading ? (
@@ -324,7 +468,7 @@ export default function CentralDocumentosPage() {
           </svg>
           <p className="mt-3 text-sm font-medium text-gray-500">Carregando documentos...</p>
         </div>
-      ) : jobs.length === 0 ? (
+      ) : filteredJobs.length === 0 ? (
         <EmptyState
           title="Nenhum documento encontrado"
           description="Os documentos gerados por escalas, agenda e carteirinhas de membros aparecerão aqui."
@@ -345,7 +489,7 @@ export default function CentralDocumentosPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
-                {jobs.map((job) => {
+                {filteredJobs.map((job) => {
                   const config = TIPO_DOCUMENTO_CONFIG[job.tipoDocumento] || {
                     label: job.tipoDocumento,
                     color: 'text-gray-600 bg-gray-50 border-gray-100',

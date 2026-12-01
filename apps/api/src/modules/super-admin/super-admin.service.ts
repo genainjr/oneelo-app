@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Optional,
   UnauthorizedException,
   ConflictException,
   NotFoundException,
@@ -8,6 +9,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
 import { AdminLoginDto } from './dto/admin-login.dto';
@@ -18,6 +20,7 @@ import {
   Role,
   AcaoAuditoria,
   FinanceRole,
+  StatusAssinatura,
   UserStatus,
   Plano,
 } from '@prisma/client';
@@ -37,6 +40,8 @@ export class SuperAdminService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly tenantMediaService: TenantMediaService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
 
   async login(dto: AdminLoginDto) {
@@ -95,6 +100,9 @@ export class SuperAdminService {
         idioma: true,
         logoUrl: true,
         logoKey: true,
+        origemCadastro: true,
+        termsAcceptedAt: true,
+        termsVersion: true,
         createdAt: true,
         _count: { select: { users: true } },
       },
@@ -129,6 +137,9 @@ export class SuperAdminService {
           slug: cleanSlug,
           plano,
           limiteMembros,
+          ...(plano === Plano.GRATUITO
+            ? { statusAssinatura: StatusAssinatura.ATIVA }
+            : {}),
           email: dto.email,
           telefone: dto.telefone,
           idioma: dto.idioma,
@@ -208,9 +219,10 @@ export class SuperAdminService {
 
     let newLimiteMembros = dto.limiteMembros;
     if (
-      newLimiteMembros === undefined &&
       dto.plano !== undefined &&
-      dto.plano !== tenant.plano
+      dto.plano !== tenant.plano &&
+      (newLimiteMembros === undefined ||
+        newLimiteMembros === tenant.limiteMembros)
     ) {
       newLimiteMembros = getDefaultStoredMemberLimit(dto.plano);
     }
@@ -225,8 +237,8 @@ export class SuperAdminService {
           limiteMembros: newLimiteMembros,
         }),
         ...(dto.ativo !== undefined && { ativo: dto.ativo }),
-        ...(dto.email !== undefined && { email: dto.email }),
-        ...(dto.telefone !== undefined && { telefone: dto.telefone }),
+        ...(dto.email !== undefined && { email: dto.email?.trim() || null }),
+        ...(dto.telefone !== undefined && { telefone: dto.telefone?.trim() || null }),
         ...(dto.idioma !== undefined && { idioma: dto.idioma }),
       },
       select: {
@@ -242,6 +254,9 @@ export class SuperAdminService {
         idioma: true,
         logoUrl: true,
         logoKey: true,
+        origemCadastro: true,
+        termsAcceptedAt: true,
+        termsVersion: true,
         createdAt: true,
       },
     });
@@ -307,6 +322,15 @@ export class SuperAdminService {
     });
     if (emailExists) throw new ConflictException('E-mail já está em uso.');
 
+    const targetRole = dto.role ?? Role.ADMIN;
+    if (targetRole === Role.ADMIN || targetRole === Role.STAFF) {
+      const enforcer =
+        this.planEnforcement ?? new PlanEnforcementService(this.prisma);
+      if (typeof this.prisma.user?.count === 'function') {
+        await enforcer.assertCanAddAdminStaffUser(tenantId);
+      }
+    }
+
     const senhaHash = await bcrypt.hash(dto.senha, 10);
     const newUser = await this.prisma.user.create({
       data: {
@@ -314,7 +338,7 @@ export class SuperAdminService {
         nome: dto.nome,
         email: dto.email,
         senhaHash,
-        role: dto.role ?? Role.ADMIN,
+        role: targetRole,
         status: UserStatus.ACTIVE,
         ativo: true,
         activatedAt: new Date(),

@@ -2,7 +2,16 @@
 
 import { api } from '@/lib/api';
 import { buildImageFormData } from '@/lib/image-upload';
-import { Tenant, Plano, Role } from '@/types';
+import type {
+  AdminLeadsResponse,
+  AdminPlatformConfig,
+  LeadItem,
+  LeadOrigin,
+  LeadStatus,
+  Plano,
+  Role,
+  Tenant,
+} from '@/types';
 
 export interface CreateTenantPayload {
   nome: string;
@@ -35,6 +44,12 @@ export interface CreateTenantUserPayload {
   role?: Role;
 }
 
+export interface UpdatePlatformConfigPayload {
+  commercialWhatsapp?: string | null;
+  commercialEmail?: string | null;
+  whatsappGreetingTemplate?: string | null;
+}
+
 export function useAdmin() {
   async function listTenants(): Promise<Tenant[]> {
     return api.get('/api/admin/tenants');
@@ -60,5 +75,43 @@ export function useAdmin() {
     return api.post(`/api/admin/tenants/${tenantId}/usuarios`, data);
   }
 
-  return { listTenants, createTenant, updateTenant, uploadTenantLogo, removeTenantLogo, createTenantUser };
+  async function getPlatformConfig(): Promise<AdminPlatformConfig> {
+    return api.get('/api/admin/platform-config');
+  }
+
+  async function updatePlatformConfig(
+    data: UpdatePlatformConfigPayload,
+  ): Promise<AdminPlatformConfig> {
+    return api.put('/api/admin/platform-config', data);
+  }
+
+  async function listLeads(filters?: {
+    status?: LeadStatus | '';
+    origem?: LeadOrigin | '';
+    planoInteresse?: Plano | '';
+  }): Promise<AdminLeadsResponse> {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.origem) params.set('origem', filters.origem);
+    if (filters?.planoInteresse) params.set('planoInteresse', filters.planoInteresse);
+    const qs = params.toString();
+    return api.get(`/api/admin/leads${qs ? `?${qs}` : ''}`);
+  }
+
+  async function updateLeadStatus(id: string, status: LeadStatus): Promise<LeadItem> {
+    return api.patch(`/api/admin/leads/${id}`, { status });
+  }
+
+  return {
+    listTenants,
+    createTenant,
+    updateTenant,
+    uploadTenantLogo,
+    removeTenantLogo,
+    createTenantUser,
+    getPlatformConfig,
+    updatePlatformConfig,
+    listLeads,
+    updateLeadStatus,
+  };
 }

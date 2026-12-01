@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef, Fragment } from 'react';
-import { useTranslations } from 'next-intl';
+import { useState, useEffect, useRef, useSyncExternalStore, Fragment } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { Loader2, Lock, X } from 'lucide-react';
 import { api, HttpError } from '@/lib/api';
 import { AuthUser } from '@/types';
 import { getInitials, cn } from '@/lib/utils';
 import { locales, localeLabels, type Locale } from '@/i18n/config';
 import { FlagIcon } from '@/components/app/locale-flags';
-import { StatusBadge } from '@/components/app/status-badge';
 import { useEscalasVisualizacao, useMinhasEscalas } from '@/hooks/use-escalas-visualizacao';
 import { getTenantLoginPath } from '@/lib/auth-redirect';
 import {
@@ -18,8 +18,75 @@ import {
   saveCachedTenantPwa,
   type TenantPwaBranding,
 } from '@/lib/pwa-branding';
+import {
+  buildSidebarGroups,
+  getBasicLeadershipFlags,
+  isNavHrefActive,
+  isNavSectionActive,
+  type NavIconKey,
+  type NavItemSpec,
+} from '@/lib/sidebar-navigation';
 
-const ICONS = {
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'oneelo.sidebar.collapsed';
+
+const collapsedListeners = new Set<() => void>();
+
+function subscribeCollapsedStore(onStoreChange: () => void) {
+  collapsedListeners.add(onStoreChange);
+  if (typeof window === 'undefined') {
+    return () => {
+      collapsedListeners.delete(onStoreChange);
+    };
+  }
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === SIDEBAR_COLLAPSED_STORAGE_KEY) {
+      onStoreChange();
+    }
+  };
+  window.addEventListener('storage', handleStorage);
+  return () => {
+    collapsedListeners.delete(onStoreChange);
+    window.removeEventListener('storage', handleStorage);
+  };
+}
+
+function getCollapsedSnapshot(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsedPreference(next: boolean) {
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage access restrictions
+    }
+  }
+  collapsedListeners.forEach((listener) => listener());
+}
+
+function subscribeDesktopMedia(onStoreChange: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const mediaQuery = window.matchMedia('(min-width: 1024px)');
+  if (typeof mediaQuery.addEventListener === 'function') {
+    mediaQuery.addEventListener('change', onStoreChange);
+    return () => mediaQuery.removeEventListener('change', onStoreChange);
+  }
+  mediaQuery.addListener(onStoreChange);
+  return () => mediaQuery.removeListener(onStoreChange);
+}
+
+function getDesktopSnapshot(): boolean {
+  if (typeof window === 'undefined') return true;
+  return window.matchMedia('(min-width: 1024px)').matches;
+}
+
+const ICONS: Record<NavIconKey, React.ReactNode> = {
   dashboard: (
     <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -55,11 +122,6 @@ const ICONS = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
     </svg>
   ),
-  integrations: (
-    <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-    </svg>
-  ),
   settings: (
     <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -70,6 +132,11 @@ const ICONS = {
     <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
       <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  ),
+  overview: (
+    <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
     </svg>
   ),
   view: (
@@ -83,26 +150,6 @@ const ICONS = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
     </svg>
   ),
-  louvor: (
-    <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
-    </svg>
-  ),
-  infantil: (
-    <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-    </svg>
-  ),
-  midia: (
-    <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-    </svg>
-  ),
-  groups: (
-    <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
-    </svg>
-  ),
   finance: (
     <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 00-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75M15 10.5a3 3 0 11-6 0 3 3 0 016 0zm3 0h.008v.008H18V10.5zm-12 0h.008v.008H6V10.5z" />
@@ -113,9 +160,9 @@ const ICONS = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
     </svg>
   ),
-  profile: (
+  contributions: (
     <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.5 20.25a7.5 7.5 0 0115 0" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
     </svg>
   ),
   website: (
@@ -125,33 +172,6 @@ const ICONS = {
   ),
 };
 
-function readLocaleCookie(): Locale {
-  if (typeof document === 'undefined') return 'pt-BR';
-  const match = document.cookie.match(/(?:^|;\s*)NEXT_LOCALE=([^;]+)/);
-  const val = match?.[1];
-  return locales.includes(val as Locale) ? (val as Locale) : 'pt-BR';
-}
-
-interface NavChild {
-  href: string;
-  label: string;
-  icon: React.ReactNode;
-  comingSoon?: boolean;
-  divider?: boolean;
-}
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: React.ReactNode;
-  comingSoon?: boolean;
-  adminOnly?: boolean;
-  staffOnly?: boolean;
-  children?: NavChild[];
-  /** Chave i18n (nav.*) do cabecalho de grupo exibido acima deste item. */
-  groupStart?: string;
-}
-
 interface SidebarProps {
   user: AuthUser | null;
   fallbackTenant?: TenantPwaBranding | null;
@@ -159,11 +179,29 @@ interface SidebarProps {
   onClose: () => void;
 }
 
-function SidebarUserAvatar({ user }: { user: AuthUser }) {
+function SidebarUserAvatar({
+  user,
+  active = false,
+}: {
+  user: AuthUser;
+  active?: boolean;
+}) {
   return (
-    <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-xs font-semibold text-brand-foreground">
+    <div
+      className={cn(
+        'flex h-8 w-8 flex-shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold transition-colors',
+        active && !user.membro?.fotoUrl
+          ? 'bg-sidebar-bg/20 text-sidebar-active-text ring-1 ring-sidebar-active-text/30'
+          : 'bg-brand text-brand-foreground',
+        active && user.membro?.fotoUrl && 'ring-1 ring-sidebar-active-text/30',
+      )}
+    >
       {user.membro?.fotoUrl ? (
-        <img src={user.membro.fotoUrl} alt={user.membro.nome || user.nome} className="h-full w-full object-cover" />
+        <img
+          src={user.membro.fotoUrl}
+          alt={user.membro.nome || user.nome}
+          className="h-full w-full object-cover"
+        />
       ) : (
         getInitials(user.nome)
       )}
@@ -171,33 +209,34 @@ function SidebarUserAvatar({ user }: { user: AuthUser }) {
   );
 }
 
-// Roots where isActive must be an exact match (not startsWith)
-const EXACT_ROOTS = [
-  '/dashboard',
-  '/personal-panel',
-  '/membros',
-  '/ministerios',
-  '/escalas',
-  '/agenda',
-  '/financeiro',
-  '/documentos',
-  '/minhas-escalas',
-  '/meu-perfil',
-  '/configuracoes',
-  '/configuracoes/notificacoes',
-  '/configuracoes/site',
-];
-
-// Pill "Em breve" do menu — contraste legivel sobre o fundo da sidebar
-const SOON_BADGE_CLASS = 'text-[10px] leading-none px-1.5 py-0.5 rounded-md bg-sidebar-badge-bg text-sidebar-badge-text';
-
 export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const activeLocaleRaw = useLocale();
+  const activeLocale: Locale = locales.includes(activeLocaleRaw as Locale)
+    ? (activeLocaleRaw as Locale)
+    : 'pt-BR';
   const t = useTranslations('nav');
   const tCommon = useTranslations('common');
+  const tLanguage = useTranslations('language');
+
+  const collapsed = useSyncExternalStore(
+    subscribeCollapsedStore,
+    getCollapsedSnapshot,
+    () => false,
+  );
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktopMedia,
+    getDesktopSnapshot,
+    () => true,
+  );
+  const effectiveCollapsed = collapsed && isDesktop;
+
   const [loggingOut, setLoggingOut] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [pendingLocale, setPendingLocale] = useState<{
+    locale: Locale;
+    from: Locale;
+  } | null>(null);
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     '/membros': false,
     '/ministerios': false,
@@ -205,53 +244,96 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
     '/agenda': false,
     '/financeiro': false,
   });
-  const [currentLocale, setCurrentLocale] = useState<Locale>('pt-BR');
-  const [localeOpen, setLocaleOpen] = useState(false);
-  const [collapsedSectionOpen, setCollapsedSectionOpen] = useState<{
+  const [localeOpenPath, setLocaleOpenPath] = useState<string | null>(null);
+  const [collapsedSectionState, setCollapsedSectionState] = useState<{
     href: string;
     top: number;
     left: number;
+    pathname: string;
   } | null>(null);
-  const [basicHasEscalas, setBasicHasEscalas] = useState(false);
-  const [basicHasEscalasVisualizacao, setBasicHasEscalasVisualizacao] = useState(false);
-  const basicHasLeadership =
-    user?.role === 'BASIC' &&
-    (user.membro?.ministerios?.some(
-      (membership) =>
-        membership.role === 'LEADER' || membership.role === 'ASSISTANT_LEADER',
-    ) ?? false);
-  const localeDropdownRef = useRef<HTMLDivElement>(null);
+
+  const asideRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const flyoutRef = useRef<HTMLDivElement>(null);
+  const localeDropdownRef = useRef<HTMLDivElement>(null);
+
+  const currentLocale =
+    pendingLocale && pendingLocale.from === activeLocale
+      ? pendingLocale.locale
+      : activeLocale;
+  const localeOpen = localeOpenPath === pathname;
+  const collapsedSectionOpen =
+    effectiveCollapsed && collapsedSectionState?.pathname === pathname
+      ? collapsedSectionState
+      : null;
+
   const resolvedBrand = user?.tenant ?? (!user ? fallbackTenant : null);
   const tenantName = resolvedBrand?.pwaShortName || resolvedBrand?.nome || 'One Elo';
   const tenantIcon = resolvedBrand?.logoUrl || resolvedBrand?.pwaIconUrl || '/logo.jpg';
 
-  useEffect(() => {
-    setCurrentLocale(readLocaleCookie());
-  }, []);
+  const hasLinkedMember = Boolean(user?.membro?.id);
+  const { basicHasScheduleLeadership, hasActiveMinistry } = getBasicLeadershipFlags(user);
+
+  const updateCollapsed = (next: boolean) => {
+    if (!next) {
+      setCollapsedSectionState(null);
+    }
+    writeCollapsedPreference(next);
+  };
 
   const { items: minhasEscalas } = useMinhasEscalas(
     {},
-    { enabled: Boolean(user && (user.role === 'BASIC' || user.memberId)) },
+    { enabled: Boolean(user && hasLinkedMember) },
   );
-  const { escalas: escalasVisualizacao } = useEscalasVisualizacao({}, { enabled: user?.role === 'BASIC' });
+  const { escalas: escalasVisualizacao } = useEscalasVisualizacao(
+    {},
+    {
+      enabled: Boolean(
+        user?.role === 'BASIC' && !basicHasScheduleLeadership && hasActiveMinistry,
+      ),
+    },
+  );
+
+  const hasMySchedules = Boolean(user && hasLinkedMember && minhasEscalas.length > 0);
+  const hasSchedulesView = Boolean(
+    user?.role === 'BASIC' &&
+      !basicHasScheduleLeadership &&
+      hasActiveMinistry &&
+      escalasVisualizacao.length > 0,
+  );
+
+  const lockedRoutes = new Set<string>();
+  const planCaps = user?.tenant?.planCapabilities;
+  if (planCaps) {
+    if (!planCaps.financeiro) lockedRoutes.add('/financeiro');
+    if (!planCaps.siteInstitucional) lockedRoutes.add('/configuracoes/site');
+    if (!planCaps.documentCenter) lockedRoutes.add('/documentos');
+  }
+
+  const navGroups = buildSidebarGroups({
+    user,
+    hasMySchedules,
+    hasSchedulesView,
+    lockedRoutes,
+  });
 
   useEffect(() => {
-    if (!user || (user.role !== 'BASIC' && !user.memberId)) {
-      setBasicHasEscalas(false);
-      setBasicHasEscalasVisualizacao(false);
-      return;
+    if (!collapsedSectionOpen && !localeOpen) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setCollapsedSectionState(null);
+        setLocaleOpenPath(null);
+      }
     }
-
-    setBasicHasEscalas(minhasEscalas.length > 0);
-    setBasicHasEscalasVisualizacao(user.role === 'BASIC' && escalasVisualizacao.length > 0);
-  }, [escalasVisualizacao, minhasEscalas, user]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [collapsedSectionOpen, localeOpen]);
 
   useEffect(() => {
     if (!localeOpen) return;
     function handleClickOutside(e: MouseEvent) {
       if (localeDropdownRef.current && !localeDropdownRef.current.contains(e.target as Node)) {
-        setLocaleOpen(false);
+        setLocaleOpenPath(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -259,18 +341,18 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
   }, [localeOpen]);
 
   useEffect(() => {
-    setCollapsedSectionOpen(null);
-    setLocaleOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!collapsedSectionOpen) return;
     function handleClose() {
-      setCollapsedSectionOpen(null);
+      setCollapsedSectionState(null);
     }
     function handleClickOutside(e: MouseEvent) {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setCollapsedSectionOpen(null);
+      const target = e.target as Node;
+      const isTrigger =
+        target instanceof Element &&
+        Boolean(target.closest('[data-collapsed-section-trigger="true"]'));
+      const isInsideFlyout = flyoutRef.current?.contains(target) ?? false;
+      if (!isTrigger && !isInsideFlyout) {
+        setCollapsedSectionState(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -288,174 +370,29 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
     };
   }, [collapsedSectionOpen]);
 
-  const isActive = (href: string) => {
-    if (EXACT_ROOTS.includes(href)) return pathname === href;
-    return pathname.startsWith(href);
-  };
-
   const toggleSection = (href: string) =>
-    setOpenSections((prev) => ({ ...prev, [href]: !prev[href] }));
+    setOpenSections((prev) => ({ ...prev, [href]: !(prev[href] ?? false) }));
 
-  const hasLinkedMember = Boolean(user?.membro?.id);
-  const navItems: NavItem[] = [
-    { href: '/dashboard', label: t('dashboard'), icon: ICONS.dashboard },
-    ...(hasLinkedMember
-      ? [{ href: '/personal-panel', label: t('personalPanel'), icon: ICONS.personalPanel }]
-      : []),
-    {
-      href: '/membros',
-      label: t('members'),
-      icon: ICONS.members,
-      staffOnly: true,
-      groupStart: 'groupManagement',
-      children: [
-        { href: '/membros', label: t('manage'), icon: ICONS.manage },
-        { href: '/membros/visualizacao', label: t('view'), icon: ICONS.view },
-        { href: '/membros/exportacao', label: t('export'), icon: ICONS.export },
-      ],
-    },
-    {
-      href: '/ministerios',
-      label: t('ministries'),
-      icon: ICONS.ministries,
-      children: [
-        { href: '/ministerios', label: t('manage'), icon: ICONS.manage },
-        { href: '/ministerios/visualizacao', label: t('view'), icon: ICONS.view },
-        { href: '/ministerios/exportacao', label: t('export'), icon: ICONS.export },
-        { href: '/ministerios/louvor', label: 'Louvor', comingSoon: true, divider: true, icon: ICONS.louvor },
-        { href: '/ministerios/infantil', label: 'Infantil', comingSoon: true, icon: ICONS.infantil },
-        { href: '/ministerios/midia', label: 'Mídia', comingSoon: true, icon: ICONS.midia },
-      ],
-    },
-    {
-      href: '/escalas',
-      label: t('schedules'),
-      icon: ICONS.schedules,
-      children: [
-        { href: '/escalas', label: t('manage'), icon: ICONS.manage },
-        { href: '/escalas/visualizacao', label: t('view'), icon: ICONS.view },
-        { href: '/escalas/exportacao', label: t('export'), icon: ICONS.export },
-      ],
-    },
-    {
-      href: '/agenda',
-      label: t('agenda'),
-      icon: ICONS.agenda,
-      children: [
-        { href: '/agenda', label: t('manage'), icon: ICONS.manage },
-        { href: '/agenda/visualizacao', label: t('view'), icon: ICONS.view },
-        { href: '/agenda/exportacao', label: t('export'), icon: ICONS.export },
-      ],
-    },
-    {
-      href: '/documentos',
-      label: 'Documentos',
-      icon: ICONS.documents,
-      staffOnly: true,
-    },
-    ...(user?.financePermission || user?.financeCanBootstrap
-      ? [{
-          href: '/financeiro',
-          label: t('finance'),
-          icon: ICONS.finance,
-          groupStart: 'groupModules',
-          children: [
-            { href: '/financeiro', label: t('manage'), icon: ICONS.manage },
-            { href: '/financeiro/visualizacao', label: t('view'), icon: ICONS.view },
-            { href: '/financeiro/exportacao', label: t('export'), icon: ICONS.export },
-          ],
-        }]
-      : []),
-    { href: '/grupos', label: t('groups'), icon: ICONS.groups, comingSoon: true, groupStart: 'groupFuture' },
-    { href: '/integracoes', label: t('integrations'), icon: ICONS.integrations, comingSoon: true },
-    ...(basicHasEscalas
-      ? [{ href: '/minhas-escalas', label: 'Minhas Escalas', icon: ICONS.schedules, groupStart: 'groupAccount' }]
-      : []),
-    {
-      href: '/meu-perfil',
-      label: t('profile'),
-      icon: ICONS.profile,
-      ...(!basicHasEscalas ? { groupStart: 'groupAccount' } : {}),
-    },
-    { href: '/configuracoes/notificacoes', label: 'Notificações', icon: ICONS.notifications },
-    { href: '/configuracoes/site', label: t('website'), icon: ICONS.website, staffOnly: true },
-    { href: '/configuracoes', label: t('settings'), icon: ICONS.settings, adminOnly: true },
-  ];
+  const activeCollapsedItem: NavItemSpec | null = collapsedSectionOpen
+    ? navGroups
+        .flatMap((group) => group.items)
+        .find(
+          (item) =>
+            item.href === collapsedSectionOpen.href &&
+            !item.lockedByPlan &&
+            Boolean(item.children?.length),
+        ) ?? null
+    : null;
 
-  const basicNavItems: NavItem[] = [
-    { href: '/personal-panel', label: t('personalPanel'), icon: ICONS.dashboard },
-    ...(basicHasEscalas ? [{ href: '/minhas-escalas', label: 'Minhas Escalas', icon: ICONS.schedules }] : []),
-    ...(!basicHasLeadership && basicHasEscalasVisualizacao
-      ? [{ href: '/escalas/visualizacao', label: t('schedules'), icon: ICONS.schedules }]
-      : []),
-    ...(basicHasLeadership ? [
-      {
-        href: '/membros/visualizacao',
-        label: t('membersView'),
-        icon: ICONS.members,
-      },
-    ] : []),
-    ...(basicHasLeadership ? [
-      {
-        href: '/ministerios',
-        label: t('ministries'),
-        icon: ICONS.ministries,
-        children: [
-          { href: '/ministerios', label: t('manage'), icon: ICONS.manage },
-          { href: '/ministerios/visualizacao', label: t('view'), icon: ICONS.view },
-        ],
-      },
-      {
-        href: '/escalas',
-        label: t('schedules'),
-        icon: ICONS.schedules,
-        children: [
-          { href: '/escalas', label: t('manage'), icon: ICONS.manage },
-          { href: '/escalas/visualizacao', label: t('view'), icon: ICONS.view },
-        ],
-      },
-    ] satisfies NavItem[] : []),
-    basicHasLeadership
-      ? {
-          href: '/agenda',
-          label: t('agenda'),
-          icon: ICONS.agenda,
-          children: [
-            { href: '/agenda', label: t('manage'), icon: ICONS.manage },
-            { href: '/agenda/visualizacao', label: t('view'), icon: ICONS.view },
-          ],
-        }
-      : { href: '/agenda/visualizacao', label: t('agenda'), icon: ICONS.agenda },
-    ...(user?.financePermission || user?.financeCanBootstrap
-      ? [{
-          href: '/financeiro',
-          label: t('finance'),
-          icon: ICONS.finance,
-          children: [
-            { href: '/financeiro', label: t('manage'), icon: ICONS.manage },
-            { href: '/financeiro/visualizacao', label: t('view'), icon: ICONS.view },
-            { href: '/financeiro/exportacao', label: t('export'), icon: ICONS.export },
-          ],
-        }]
-      : []),
-    ...(basicHasLeadership
-      ? [{ href: '/configuracoes/notificacoes', label: 'Notificações', icon: ICONS.notifications }]
-      : []),
-    { href: '/meu-perfil', label: t('profile'), icon: ICONS.profile },
-  ];
-
-  const baseItems = !user
-    ? []
-    : user.role === 'BASIC'
-      ? basicNavItems
-      : navItems;
-  const visibleItems = baseItems.filter((item) => {
-    if (item.adminOnly && user?.role !== 'ADMIN') return false;
-    if (item.staffOnly && user?.role === 'BASIC') return false;
-    return true;
-  });
+  const isProfileActive = isNavHrefActive(pathname, '/meu-perfil');
+  const roleLabel =
+    user && (user.role === 'ADMIN' || user.role === 'STAFF' || user.role === 'BASIC')
+      ? tCommon(`roles.${user.role}`)
+      : user?.role ?? '';
 
   async function handleLogout() {
+    setLocaleOpenPath(null);
+    setCollapsedSectionState(null);
     setLoggingOut(true);
     const cachedTenant = readCachedTenantPwa();
     const tenantSlug =
@@ -478,13 +415,17 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
   }
 
   async function handleLocaleChange(locale: Locale) {
-    await fetch('/locale', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ locale }),
-    });
-    setCurrentLocale(locale);
-    router.refresh();
+    setPendingLocale({ locale, from: activeLocale });
+    try {
+      await fetch('/locale', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ locale }),
+      });
+      router.refresh();
+    } catch {
+      setPendingLocale(null);
+    }
   }
 
   return (
@@ -499,62 +440,83 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
       )}
 
       <aside
+        ref={asideRef}
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar-bg transition-all duration-300 lg:translate-x-0 lg:relative lg:z-40',
           isOpen ? 'translate-x-0' : '-translate-x-full',
-          collapsed ? 'w-16' : 'w-64',
+          effectiveCollapsed ? 'w-16' : 'w-64',
         )}
       >
-        {/* Logo + collapse button */}
-        <div className={cn(
-          'flex items-center border-b border-sidebar-border flex-shrink-0',
-          collapsed ? 'justify-center px-0 py-5' : 'gap-3 px-5 py-5',
-        )}>
-          {!collapsed && (
+        {/* Logo + collapse (desktop) / close (mobile) */}
+        <div
+          className={cn(
+            'flex items-center border-b border-sidebar-border flex-shrink-0',
+            effectiveCollapsed ? 'justify-center px-0 py-5' : 'gap-3 px-5 py-5',
+          )}
+        >
+          {!effectiveCollapsed ? (
             <>
-              <img src={tenantIcon} alt={tenantName} className="w-9 h-9 rounded-xl object-cover flex-shrink-0" />
+              <img
+                src={tenantIcon}
+                alt={tenantName}
+                className="w-9 h-9 rounded-xl object-cover flex-shrink-0"
+              />
               <div className="flex-1 min-w-0">
-                <p className="truncate text-base font-bold leading-tight text-white">{tenantName}</p>
-                <p className="text-xs text-sidebar-muted">por One Elo</p>
+                <p className="truncate text-base font-bold leading-tight text-white">
+                  {tenantName}
+                </p>
+                <p className="text-xs text-sidebar-muted">{t('poweredBy')}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => updateCollapsed(true)}
+                title={t('collapse')}
+                aria-label={t('collapse')}
+                className="hidden lg:inline-flex flex-shrink-0 p-1.5 rounded-lg text-sidebar-muted hover:bg-sidebar-hover hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                title={tCommon('close')}
+                aria-label={tCommon('close')}
+                className="lg:hidden inline-flex items-center justify-center flex-shrink-0 p-1.5 rounded-lg text-sidebar-muted hover:bg-sidebar-hover hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
             </>
-          )}
-
-          {collapsed && (
-            <img src={tenantIcon} alt={tenantName} className="w-9 h-9 rounded-xl object-cover flex-shrink-0" />
-          )}
-
-          {!collapsed && (
-            <button
-              onClick={() => setCollapsed(true)}
-              title={t('collapse')}
-              className="flex-shrink-0 p-1.5 rounded-lg text-sidebar-muted hover:bg-sidebar-hover hover:text-white transition-all"
-            >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
-              </svg>
-            </button>
+          ) : (
+            <img
+              src={tenantIcon}
+              alt={tenantName}
+              className="w-9 h-9 rounded-xl object-cover flex-shrink-0"
+            />
           )}
         </div>
 
         {/* Navigation */}
-        <nav ref={navRef} className="flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overscroll-contain overflow-x-visible">
-          {collapsed && (
+        <nav
+          ref={navRef}
+          className="sidebar-scroll flex-1 px-2 py-4 space-y-0.5 overflow-y-auto overflow-x-hidden overscroll-contain"
+        >
+          {effectiveCollapsed && (
             <button
-              onClick={() => {
-                setCollapsedSectionOpen(null);
-                setCollapsed(false);
-              }}
+              type="button"
+              onClick={() => updateCollapsed(false)}
               title={t('expand')}
-              className="flex items-center justify-center w-full p-2.5 rounded-xl text-sidebar-muted hover:bg-sidebar-hover hover:text-white transition-all mb-1"
+              aria-label={t('expand')}
+              className="flex items-center justify-center w-full p-2.5 rounded-xl text-sidebar-muted hover:bg-sidebar-hover hover:text-white transition-all mb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
               </svg>
             </button>
           )}
 
-          {!user && !collapsed && (
+          {!user && !effectiveCollapsed && (
             <div className="space-y-2 px-1 py-1" aria-hidden="true">
               {Array.from({ length: 5 }).map((_, idx) => (
                 <div key={idx} className="h-9 rounded-xl bg-sidebar-surface/40 animate-pulse" />
@@ -562,239 +524,408 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
             </div>
           )}
 
-          {visibleItems.map((item) => {
-            const hasChildren = item.children && item.children.length > 0;
-            const active = isActive(item.href);
-            const sectionOpen = openSections[item.href] ?? true;
-            const sectionActive = pathname.startsWith(item.href) && item.href !== '/dashboard';
-
-            const groupHeader = item.groupStart && !collapsed ? (
-              <p className="px-3 pt-4 pb-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted/85 select-none">
-                {t(item.groupStart as any)}
-              </p>
-            ) : null;
-
-            if (hasChildren) {
-              return (
-                <Fragment key={item.href}>
-                {groupHeader}
-                <div>
-                  {!collapsed && (
-                    <button
-                      onClick={() => toggleSection(item.href)}
-                      title={sectionOpen ? t('collapseModules') : t('expandModules')}
-                      className={cn(
-                        'flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
-                        sectionActive
-                          ? 'text-white bg-sidebar-surface/80'
-                          : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
-                      )}
-                    >
-                      {item.icon}
-                      <span className="flex-1 truncate text-left">{item.label}</span>
-                      <svg
-                        className={cn('w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200', sectionOpen ? 'rotate-180' : '')}
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth={2.5}
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
+          {navGroups.map((group, groupIndex) => (
+            <Fragment key={group.id}>
+              {!effectiveCollapsed && group.labelKey && (
+                <p
+                  className={cn(
+                    'px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-sidebar-muted/85 select-none',
+                    groupIndex === 0 ? 'pt-1' : 'pt-4',
                   )}
+                >
+                  {t(group.labelKey)}
+                </p>
+              )}
 
-                  {collapsed && (
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          const rect = e.currentTarget.getBoundingClientRect();
-                          const childrenCount = item.children?.length ?? 3;
-                          const estimatedHeight = childrenCount * 40 + 44;
-                          const maxTop = Math.max(8, window.innerHeight - estimatedHeight - 16);
-                          const adjustedTop = Math.min(rect.top, maxTop);
-                          setCollapsedSectionOpen((current) =>
-                            current?.href === item.href
-                              ? null
-                              : {
-                                  href: item.href,
-                                  top: adjustedTop,
-                                  left: rect.right + 8,
-                                },
-                          );
-                        }}
-                        title={item.label}
-                        className={cn(
-                          'flex items-center justify-center w-full px-0 py-2.5 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
-                          sectionActive || collapsedSectionOpen?.href === item.href
-                            ? 'bg-sidebar-active-bg text-sidebar-active-text shadow-sm'
-                            : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
-                        )}
-                      >
-                        {item.icon}
-                      </button>
+              {effectiveCollapsed && groupIndex > 0 && (
+                <div
+                  className="my-2 mx-2 border-t border-sidebar-border"
+                  aria-hidden="true"
+                />
+              )}
 
-                      {collapsedSectionOpen?.href === item.href && (
-                        <div
-                          className="fixed z-50 w-56 rounded-xl bg-sidebar-surface border border-sidebar-popover-border shadow-xl overflow-hidden"
-                          style={{
-                            top: collapsedSectionOpen.top,
-                            left: collapsedSectionOpen.left,
-                            maxHeight: 'calc(100vh - 16px)',
-                          }}
-                        >
-                          <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-sidebar-muted border-b border-sidebar-popover-border">
-                            {item.label}
-                          </div>
-                          <div className="py-1">
-                            {item.children!.map((child) => (
-                              <div key={child.href}>
-                                {child.divider && (
-                                  <div className="my-1 border-t border-sidebar-popover-border/80" />
-                                )}
-                                <Link
-                                  href={child.href}
-                                  prefetch={!child.comingSoon}
-                                  onClick={() => {
-                                    setCollapsedSectionOpen(null);
-                                    onClose();
-                                  }}
-                                  className={cn(
-                                    'flex items-center gap-2.5 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
-                                    isActive(child.href)
-                                      ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold'
-                                      : 'text-sidebar-text hover:bg-sidebar-popover-hover hover:text-white',
-                                  )}
-                                >
-                                  {child.icon}
-                                  <span className="flex-1">{child.label}</span>
-                                  {child.comingSoon && (
-                                    <StatusBadge label={t('comingSoon')} className={SOON_BADGE_CLASS} />
-                                  )}
-                                </Link>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
+              {group.items.map((item) => {
+                const hasChildren = Boolean(
+                  !item.lockedByPlan && item.children && item.children.length > 0,
+                );
+                const active = isNavHrefActive(pathname, item.href);
+                const sectionOpen = openSections[item.href] ?? false;
+                const sectionActive = isNavSectionActive(pathname, item);
+                const itemLabel = t(item.labelKey);
+                const itemIcon = ICONS[item.iconKey];
 
-                  {!collapsed && sectionOpen && (
-                    <div className="mt-0.5 ml-3 pl-3 border-l border-sidebar-border space-y-0.5">
-                      {item.children!.map((child) => (
-                        <div key={child.href}>
-                          {child.divider && (
-                            <div className="my-1 border-t border-sidebar-border/60" />
+                if (hasChildren) {
+                  return (
+                    <div key={item.href}>
+                      {!effectiveCollapsed ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSection(item.href)}
+                          aria-expanded={sectionOpen}
+                          title={sectionOpen ? t('collapseModules') : t('expandModules')}
+                          className={cn(
+                            'flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                            sectionActive
+                              ? 'text-white bg-sidebar-surface/80'
+                              : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
                           )}
-                          <Link
-                            href={child.href}
-                            prefetch={!child.comingSoon}
-                            onClick={onClose}
+                        >
+                          {itemIcon}
+                          <span className="flex-1 truncate text-left">{itemLabel}</span>
+                          <svg
                             className={cn(
-                              'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
-                              isActive(child.href)
-                                ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold shadow-sm'
-                                : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text',
+                              'w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200',
+                              sectionOpen && 'rotate-180',
                             )}
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                            strokeWidth={2.5}
+                            aria-hidden="true"
                           >
-                            {child.icon}
-                            <span className="flex-1">{child.label}</span>
-                            {child.comingSoon && (
-                              <StatusBadge label={t('comingSoon')} className={SOON_BADGE_CLASS} />
-                            )}
-                          </Link>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                </Fragment>
-              );
-            }
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                          </svg>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-collapsed-section-trigger="true"
+                          onClick={(e) => {
+                            setLocaleOpenPath(null);
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const asideRect = asideRef.current?.getBoundingClientRect();
+                            const originTop = asideRect?.top ?? 0;
+                            const flyoutLeft = asideRect ? asideRect.width + 8 : rect.right + 8;
+                            const childrenCount = item.children?.length ?? 3;
+                            const estimatedHeight = childrenCount * 40 + 44;
+                            const maxTop = Math.max(8, window.innerHeight - estimatedHeight - 16);
+                            const adjustedTop = Math.min(rect.top, maxTop) - originTop;
+                            setCollapsedSectionState((current) =>
+                              current?.href === item.href && current.pathname === pathname
+                                ? null
+                                : {
+                                    href: item.href,
+                                    top: adjustedTop,
+                                    left: flyoutLeft,
+                                    pathname,
+                                  },
+                            );
+                          }}
+                          title={itemLabel}
+                          aria-label={itemLabel}
+                          aria-expanded={collapsedSectionOpen?.href === item.href}
+                          aria-haspopup="menu"
+                          className={cn(
+                            'flex items-center justify-center w-full px-0 py-2.5 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                            sectionActive || collapsedSectionOpen?.href === item.href
+                              ? 'bg-sidebar-active-bg text-sidebar-active-text shadow-sm'
+                              : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
+                          )}
+                        >
+                          {itemIcon}
+                        </button>
+                      )}
 
-            return (
-              <Fragment key={item.href}>
-              {groupHeader}
-              <Link
-                href={item.href}
-                prefetch={!item.comingSoon}
-                onClick={() => {
-                  setCollapsedSectionOpen(null);
-                  onClose();
-                }}
-                title={collapsed ? item.label : undefined}
-                className={cn(
-                  'flex items-center gap-3 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
-                  collapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5',
-                  active
-                    ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold shadow-sm'
-                    : item.comingSoon
-                      ? 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text'
-                      : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
-                )}
-              >
-                {item.icon}
-                {!collapsed && (
-                  <>
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.comingSoon && (
-                      <StatusBadge label={t('comingSoon')} className={SOON_BADGE_CLASS} />
+                      {!effectiveCollapsed && sectionOpen && (
+                        <div className="mt-0.5 ml-3 pl-3 border-l border-sidebar-border space-y-0.5">
+                          {item.children!.map((child) => (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              onClick={onClose}
+                              className={cn(
+                                'flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                                isNavHrefActive(pathname, child.href)
+                                  ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold shadow-sm'
+                                  : 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text',
+                              )}
+                            >
+                              {ICONS[child.iconKey]}
+                              <span className="flex-1 truncate">{t(child.labelKey)}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+
+                const lockedTooltip = item.lockedByPlan
+                  ? effectiveCollapsed
+                    ? `${itemLabel} — ${t('planLocked')}`
+                    : t('planLocked')
+                  : effectiveCollapsed
+                    ? itemLabel
+                    : undefined;
+
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => {
+                      setCollapsedSectionState(null);
+                      setLocaleOpenPath(null);
+                      onClose();
+                    }}
+                    title={lockedTooltip}
+                    aria-label={
+                      item.lockedByPlan
+                        ? `${itemLabel} — ${t('planLocked')}`
+                        : effectiveCollapsed
+                          ? itemLabel
+                          : undefined
+                    }
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                      effectiveCollapsed ? 'justify-center px-0 py-2.5' : 'px-3 py-2.5',
+                      active
+                        ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold shadow-sm'
+                        : item.lockedByPlan
+                          ? 'text-sidebar-muted hover:bg-sidebar-hover hover:text-sidebar-text'
+                          : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
                     )}
-                  </>
-                )}
-              </Link>
-              </Fragment>
-            );
-          })}
+                  >
+                    {effectiveCollapsed && item.lockedByPlan ? (
+                      <span className="relative inline-flex items-center justify-center">
+                        {itemIcon}
+                        <Lock className="h-2.5 w-2.5 absolute -bottom-0.5 -right-1 opacity-85" aria-hidden="true" />
+                      </span>
+                    ) : (
+                      itemIcon
+                    )}
+                    {!effectiveCollapsed && (
+                      <>
+                        <span className="flex-1 truncate">{itemLabel}</span>
+                        {item.lockedByPlan && (
+                          <Lock className="h-3.5 w-3.5 flex-shrink-0 opacity-75" aria-hidden="true" />
+                        )}
+                      </>
+                    )}
+                  </Link>
+                );
+              })}
+            </Fragment>
+          ))}
         </nav>
 
-        {/* Language switcher */}
+        {/* Flyout da seção colapsada (irmão do <nav> para nunca ser recortado por overflow-x-hidden) */}
+        {activeCollapsedItem && collapsedSectionOpen && (
+          <div
+            ref={flyoutRef}
+            role="menu"
+            aria-label={t(activeCollapsedItem.labelKey)}
+            className="fixed z-50 w-56 rounded-xl bg-sidebar-surface border border-sidebar-popover-border shadow-xl overflow-hidden"
+            style={{
+              top: collapsedSectionOpen.top,
+              left: collapsedSectionOpen.left,
+              maxHeight: 'calc(100vh - 16px)',
+            }}
+          >
+            <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-sidebar-muted border-b border-sidebar-popover-border">
+              {t(activeCollapsedItem.labelKey)}
+            </div>
+            <div className="py-1">
+              {activeCollapsedItem.children!.map((child) => (
+                <Link
+                  key={child.href}
+                  href={child.href}
+                  role="menuitem"
+                  onClick={() => {
+                    setCollapsedSectionState(null);
+                    onClose();
+                  }}
+                  className={cn(
+                    'flex items-center gap-2.5 px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                    isNavHrefActive(pathname, child.href)
+                      ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold'
+                      : 'text-sidebar-text hover:bg-sidebar-popover-hover hover:text-white',
+                  )}
+                >
+                  {ICONS[child.iconKey]}
+                  <span className="flex-1 truncate">{t(child.labelKey)}</span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Compact Footer: Profile Link + Language Switcher + Logout */}
         <div
           ref={localeDropdownRef}
-          className={cn('relative px-2 pb-2 flex-shrink-0', collapsed && 'flex justify-center')}
+          className={cn(
+            'relative border-t border-sidebar-border flex-shrink-0',
+            effectiveCollapsed
+              ? 'flex flex-col items-center gap-1.5 px-2 py-2.5'
+              : 'flex items-center gap-1 px-2.5 py-2.5',
+          )}
         >
-          {collapsed ? (
-            <button
-              onClick={() => {
-                setCollapsedSectionOpen(null);
-                setLocaleOpen((o) => !o);
-              }}
-              title={localeLabels[currentLocale]}
-              className="flex items-center justify-center w-10 h-10 rounded-xl hover:bg-sidebar-hover transition-all"
-            >
-              <FlagIcon locale={currentLocale} className="w-6 h-4 rounded-sm" />
-            </button>
-          ) : (
-            <button
-              onClick={() => setLocaleOpen((o) => !o)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sidebar-text hover:bg-sidebar-hover hover:text-white text-xs transition-all"
-            >
-              <FlagIcon locale={currentLocale} className="w-5 h-3.5 rounded-sm flex-shrink-0" />
-              <span className="flex-1 text-left truncate">{localeLabels[currentLocale]}</span>
-              <svg
-                className={cn('w-3.5 h-3.5 flex-shrink-0 transition-transform', localeOpen && 'rotate-180')}
-                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+          {effectiveCollapsed ? (
+            user ? (
+              <Link
+                href="/meu-perfil"
+                onClick={() => {
+                  setCollapsedSectionState(null);
+                  setLocaleOpenPath(null);
+                  onClose();
+                }}
+                title={`${user.nome} — ${t('profile')}`}
+                aria-label={`${user.nome} — ${t('profile')}`}
+                className={cn(
+                  'flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                  isProfileActive
+                    ? 'bg-sidebar-active-bg text-sidebar-active-text shadow-sm'
+                    : 'hover:bg-sidebar-hover',
+                )}
               >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
+                <SidebarUserAvatar user={user} active={isProfileActive} />
+              </Link>
+            ) : (
+              <div
+                className="flex h-10 w-10 items-center justify-center"
+                aria-hidden="true"
+              >
+                <div className="h-8 w-8 rounded-full bg-sidebar-surface/60 animate-pulse" />
+              </div>
+            )
+          ) : user ? (
+            <Link
+              href="/meu-perfil"
+              onClick={() => {
+                setCollapsedSectionState(null);
+                setLocaleOpenPath(null);
+                onClose();
+              }}
+              title={`${user.nome} — ${t('profile')}`}
+              aria-label={`${user.nome} — ${t('profile')}`}
+              className={cn(
+                'flex flex-1 min-w-0 items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+                isProfileActive
+                  ? 'bg-sidebar-active-bg text-sidebar-active-text shadow-sm'
+                  : 'text-white hover:bg-sidebar-hover',
+              )}
+            >
+              <SidebarUserAvatar user={user} active={isProfileActive} />
+              <div className="flex-1 min-w-0">
+                <p
+                  className={cn(
+                    'truncate text-[13px] leading-tight',
+                    isProfileActive
+                      ? 'font-semibold text-sidebar-active-text'
+                      : 'font-medium text-white',
+                  )}
+                >
+                  {user.nome}
+                </p>
+                <p
+                  className={cn(
+                    'truncate text-[11px] leading-tight mt-0.5',
+                    isProfileActive
+                      ? 'text-sidebar-active-text/80'
+                      : 'text-sidebar-muted',
+                  )}
+                >
+                  {roleLabel}
+                </p>
+              </div>
+            </Link>
+          ) : (
+            <div
+              className="flex flex-1 min-w-0 items-center gap-2.5 px-2 py-1.5"
+              aria-hidden="true"
+            >
+              <div className="h-8 w-8 flex-shrink-0 rounded-full bg-sidebar-surface/60 animate-pulse" />
+              <div className="flex-1 min-w-0 space-y-1.5">
+                <div className="h-3 w-20 rounded bg-sidebar-surface/60 animate-pulse" />
+                <div className="h-2.5 w-14 rounded bg-sidebar-surface/40 animate-pulse" />
+              </div>
+            </div>
           )}
 
+          {/* Language button */}
+          <button
+            type="button"
+            onClick={() => {
+              setCollapsedSectionState(null);
+              setLocaleOpenPath((current) => (current === pathname ? null : pathname));
+            }}
+            title={`${tLanguage('label')}: ${localeLabels[currentLocale]}`}
+            aria-label={`${tLanguage('label')}: ${localeLabels[currentLocale]}`}
+            aria-expanded={localeOpen}
+            aria-haspopup="menu"
+            className={cn(
+              'flex flex-shrink-0 items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+              effectiveCollapsed ? 'h-10 w-10 rounded-xl' : 'h-8 w-8 rounded-lg',
+              localeOpen
+                ? 'bg-sidebar-hover text-white'
+                : 'text-sidebar-text hover:bg-sidebar-hover hover:text-white',
+            )}
+          >
+            <FlagIcon
+              locale={currentLocale}
+              className={cn(
+                'rounded-sm flex-shrink-0',
+                effectiveCollapsed ? 'w-6 h-4' : 'w-5 h-3.5',
+              )}
+            />
+          </button>
+
+          {/* Logout button */}
+          <button
+            id="logout-button"
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title={loggingOut ? t('loggingOut') : t('logout')}
+            aria-label={loggingOut ? t('loggingOut') : t('logout')}
+            className={cn(
+              'flex flex-shrink-0 items-center justify-center text-sidebar-text hover:bg-sidebar-hover hover:text-white transition-colors disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
+              effectiveCollapsed ? 'h-10 w-10 rounded-xl' : 'h-8 w-8 rounded-lg',
+            )}
+          >
+            {loggingOut ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <svg
+                className="h-4 w-4 flex-shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+                />
+              </svg>
+            )}
+          </button>
+
+          {/* Language popover anchored to footer bar */}
           {localeOpen && (
-            <div className={cn(
-              'absolute z-50 rounded-xl bg-sidebar-surface border border-sidebar-popover-border shadow-xl overflow-hidden',
-              collapsed
-                ? 'bottom-0 left-full ml-2 w-52'
-                : 'bottom-full left-0 right-0 mb-1',
-            )}>
+            <div
+              role="menu"
+              aria-label={tLanguage('label')}
+              className={cn(
+                'absolute z-50 w-52 rounded-xl bg-sidebar-surface border border-sidebar-popover-border shadow-xl overflow-hidden',
+                effectiveCollapsed
+                  ? 'bottom-0 left-full ml-2'
+                  : 'bottom-full right-2 mb-2',
+              )}
+            >
               {locales.map((locale) => (
                 <button
                   key={locale}
-                  onClick={() => { handleLocaleChange(locale); setLocaleOpen(false); }}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={locale === currentLocale}
+                  onClick={() => {
+                    handleLocaleChange(locale);
+                    setLocaleOpenPath(null);
+                  }}
                   className={cn(
-                    'w-full flex items-center gap-2.5 px-3 py-2.5 text-xs transition-colors',
+                    'w-full flex items-center gap-2.5 px-3 py-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring',
                     locale === currentLocale
                       ? 'bg-sidebar-active-bg text-sidebar-active-text font-semibold'
                       : 'text-sidebar-text hover:bg-sidebar-popover-hover hover:text-white',
@@ -803,7 +934,7 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
                   <FlagIcon locale={locale} className="w-5 h-3.5 rounded-sm flex-shrink-0" />
                   <span className="flex-1 text-left">{localeLabels[locale]}</span>
                   {locale === currentLocale && (
-                    <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                    <svg className="w-3.5 h-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                   )}
@@ -811,44 +942,6 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
               ))}
             </div>
           )}
-        </div>
-
-        {/* User info + logout */}
-        <div className={cn('p-2 border-t border-sidebar-border flex-shrink-0', collapsed && 'flex flex-col items-center')}>
-          {user && !collapsed && (
-            <div className="flex items-center gap-3 px-3 py-2 mb-1">
-              <SidebarUserAvatar user={user} />
-              <div className="flex-1 min-w-0">
-                <p className="text-white text-sm font-medium truncate">{user.nome}</p>
-                <p className="text-sidebar-muted text-xs truncate">{tCommon(`roles.${user.role}` as any)}</p>
-              </div>
-            </div>
-          )}
-
-          {user && collapsed && (
-            <div
-              title={user.nome}
-              className="mb-2 mt-1"
-            >
-              <SidebarUserAvatar user={user} />
-            </div>
-          )}
-
-          <button
-            id="logout-button"
-            onClick={handleLogout}
-            disabled={loggingOut}
-            title={collapsed ? t('logout') : undefined}
-            className={cn(
-              'flex items-center gap-2 rounded-xl text-sidebar-text hover:bg-sidebar-hover hover:text-white text-sm transition-all disabled:opacity-60',
-              collapsed ? 'justify-center w-10 h-10 p-0' : 'w-full px-3 py-2',
-            )}
-          >
-            <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            {!collapsed && (loggingOut ? t('loggingOut') : t('logout'))}
-          </button>
         </div>
       </aside>
     </>

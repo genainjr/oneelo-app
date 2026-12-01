@@ -4,6 +4,7 @@ import { APP_FILTER, APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './common/prisma/prisma.module';
+import { PlanModule } from './common/plan/plan.module';
 import { ExportModule } from './common/export/export.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { MembrosModule } from './modules/membros/membros.module';
@@ -19,6 +20,7 @@ import { PwaModule } from './modules/pwa/pwa.module';
 import { FinanceiroModule } from './modules/financeiro/financeiro.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { WebsiteModule } from './modules/website/website.module';
+import { SignupModule } from './modules/signup/signup.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -35,6 +37,7 @@ import { HealthController } from './health.controller';
     ScheduleModule.forRoot(),
     // Banco de dados global
     PrismaModule,
+    PlanModule,
     ExportModule,
     // Módulos de funcionalidade — Fase 2
     AuthModule,
@@ -52,6 +55,7 @@ import { HealthController } from './health.controller';
     FinanceiroModule,
     DocumentsModule,
     WebsiteModule,
+    SignupModule,
   ],
   controllers: [HealthController],
   providers: [

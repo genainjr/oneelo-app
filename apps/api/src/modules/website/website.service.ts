@@ -4,10 +4,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { AcaoAuditoria, DnsStatus, ModalidadeCulto, Plano, Prisma } from '@prisma/client';
 import type { Multer } from 'multer';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import {
   getWebsiteBannerPath,
@@ -19,7 +21,11 @@ import {
   isReservedSlug,
   normalizeSlug,
 } from '../../common/constants/reserved-slugs';
-import { canUseCustomDomain } from '../../common/utils/tenant-plan';
+import {
+  canUseCustomDomain,
+  getPlanCapabilities,
+  throwPlanFeatureRestricted,
+} from '../../common/utils/tenant-plan';
 import { UpdateWebsiteConfigDto } from './dto/update-website-config.dto';
 import { CreateChurchScheduleDto } from './dto/create-church-schedule.dto';
 import { UpdateChurchScheduleDto } from './dto/update-church-schedule.dto';
@@ -32,6 +38,7 @@ import {
   normalizeAndValidateCustomDomain,
   VercelDomainsService,
 } from './vercel-domains.service';
+import { generatePixBrCode } from '../financeiro/pix-brcode.util';
 
 const WEBSITE_MEDIA_BUCKET = 'tenant-logos';
 
@@ -39,6 +46,8 @@ const PUBLIC_TENANT_SELECT = {
   id: true,
   nome: true,
   slug: true,
+  plano: true,
+  limiteMembros: true,
   logoUrl: true,
   pwaIconUrl: true,
   themePalette: true,
@@ -71,12 +80,38 @@ export class WebsiteService {
     private readonly prisma: PrismaService,
     private readonly storageService: SupabaseStorageService,
     private readonly vercelDomains: VercelDomainsService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
+
+  private async assertSiteInstitucionalEnabled(tenantId: string) {
+    if (this.planEnforcement) {
+      await this.planEnforcement.assertFeatureEnabled(
+        tenantId,
+        'siteInstitucional',
+      );
+      return;
+    }
+
+    if (typeof this.prisma.tenant?.findUnique === 'function') {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenant &&
+        !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+          .siteInstitucional
+      ) {
+        throwPlanFeatureRestricted('siteInstitucional');
+      }
+    }
+  }
 
   async getPublicSiteData(slug: string) {
     const tenant = await this.findActiveTenantBySlug(slug);
 
-    const [config, schedules, news] = await Promise.all([
+    const [config, schedules, news, pixConfig] = await Promise.all([
       this.prisma.tenantWebsiteConfig.findUnique({
         where: { tenantId: tenant.id },
       }),
@@ -93,7 +128,42 @@ export class WebsiteService {
         ],
         take: 12,
       }),
+      typeof this.prisma.tenantPixConfig?.findUnique === 'function'
+        ? this.prisma.tenantPixConfig.findUnique({
+            where: { tenantId: tenant.id },
+            include: {
+              defaultAccount: {
+                select: { active: true },
+              },
+            },
+          })
+        : Promise.resolve(null),
     ]);
+
+    const capabilities = getPlanCapabilities(
+      tenant.plano ?? Plano.GRATUITO,
+      tenant.limiteMembros,
+    );
+
+    const pix =
+      capabilities.contribuicoesPix &&
+      pixConfig?.enabled &&
+      pixConfig.showOnPublicSite &&
+      pixConfig.defaultAccount?.active
+        ? {
+            pixKeyType: pixConfig.pixKeyType,
+            pixKey: pixConfig.pixKey,
+            merchantName: pixConfig.merchantName,
+            merchantCity: pixConfig.merchantCity,
+            brCode: generatePixBrCode({
+              pixKeyType: pixConfig.pixKeyType,
+              pixKey: pixConfig.pixKey,
+              merchantName: pixConfig.merchantName,
+              merchantCity: pixConfig.merchantCity,
+              txidPrefix: pixConfig.txidPrefix,
+            }),
+          }
+        : null;
 
     return {
       tenant: {
@@ -109,6 +179,7 @@ export class WebsiteService {
       config: config ? this.serializePublicConfig(config) : null,
       schedules,
       news,
+      pix,
     };
   }
 
@@ -146,6 +217,8 @@ export class WebsiteService {
   }
 
   async getConfig(tenantId: string) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
+
     const [tenant, config] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
@@ -202,11 +275,11 @@ export class WebsiteService {
       where: {
         customDomain: domain,
         dnsStatus: DnsStatus.ACTIVE,
-        tenant: { ativo: true },
+        tenant: { ativo: true, plano: Plano.PROFISSIONAL },
       },
       select: {
         tenant: {
-          select: { slug: true },
+          select: { slug: true, plano: true },
         },
       },
     });
@@ -218,18 +291,22 @@ export class WebsiteService {
           where: {
             customDomain: companion,
             dnsStatus: DnsStatus.ACTIVE,
-            tenant: { ativo: true },
+            tenant: { ativo: true, plano: Plano.PROFISSIONAL },
           },
           select: {
             tenant: {
-              select: { slug: true },
+              select: { slug: true, plano: true },
             },
           },
         });
       }
     }
 
-    if (!config?.tenant?.slug) {
+    if (
+      !config?.tenant?.slug ||
+      (config.tenant.plano !== undefined &&
+        !canUseCustomDomain(config.tenant.plano))
+    ) {
       throw new NotFoundException('Domínio customizado não encontrado ou inativo.');
     }
 
@@ -252,9 +329,10 @@ export class WebsiteService {
     }
 
     if (!canUseCustomDomain(tenant.plano)) {
-      throw new ForbiddenException(
-        'Domínio próprio está disponível exclusivamente no plano Profissional.',
-      );
+      throwPlanFeatureRestricted('customDomain', {
+        message:
+          'Domínio próprio está disponível exclusivamente no plano Profissional.',
+      });
     }
 
     const domain = normalizeAndValidateCustomDomain(rawDomain);
@@ -368,9 +446,10 @@ export class WebsiteService {
     }
 
     if (!canUseCustomDomain(tenant.plano)) {
-      throw new ForbiddenException(
-        'Domínio próprio está disponível exclusivamente no plano Profissional.',
-      );
+      throwPlanFeatureRestricted('customDomain', {
+        message:
+          'Domínio próprio está disponível exclusivamente no plano Profissional.',
+      });
     }
 
     if (!existing?.customDomain) {
@@ -474,6 +553,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     this.validateConfigFields(dto);
 
     const data: Prisma.TenantWebsiteConfigUncheckedUpdateInput = {
@@ -547,6 +627,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const label = slot === 'banner' ? 'banner do site' : 'foto dos pastores';
     validateImageUpload(file, label);
 
@@ -606,6 +687,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const existing = await this.prisma.tenantWebsiteConfig.findUnique({
       where: { tenantId },
     });
@@ -647,6 +729,7 @@ export class WebsiteService {
   }
 
   async listSchedules(tenantId: string) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     return this.prisma.churchSchedule.findMany({
       where: { tenantId },
       orderBy: [{ ordem: 'asc' }, { diaSemana: 'asc' }, { horario: 'asc' }],
@@ -659,6 +742,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     let ordem = dto.ordem;
     if (ordem === undefined) {
       const last = await this.prisma.churchSchedule.findFirst({
@@ -706,6 +790,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     await this.findScheduleOrThrow(tenantId, id);
 
     const updated = await this.prisma.churchSchedule.update({
@@ -740,6 +825,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const existing = await this.findScheduleOrThrow(tenantId, id);
 
     await this.prisma.churchSchedule.delete({ where: { id } });
@@ -764,6 +850,7 @@ export class WebsiteService {
     ip?: string | null,
   ) {
     const uniqueIds = Array.from(new Set(dto.orderedIds));
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const existing = await this.prisma.churchSchedule.findMany({
       where: { tenantId, id: { in: uniqueIds } },
       select: { id: true },
@@ -798,6 +885,7 @@ export class WebsiteService {
   }
 
   async listNews(tenantId: string) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     return this.prisma.tenantNews.findMany({
       where: { tenantId },
       orderBy: [
@@ -814,6 +902,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     this.validateNewsFields(dto);
     const slug = await this.generateUniqueNewsSlug(tenantId, dto.titulo);
 
@@ -852,6 +941,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const existing = await this.findNewsOrThrow(tenantId, id);
     this.validateNewsFields(dto);
 
@@ -896,6 +986,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const existing = await this.findNewsOrThrow(tenantId, id);
 
     await this.prisma.tenantNews.delete({ where: { id } });
@@ -926,6 +1017,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     validateImageUpload(file, 'imagem do informativo');
     const existing = await this.findNewsOrThrow(tenantId, id);
 
@@ -970,6 +1062,7 @@ export class WebsiteService {
     actorId: string,
     ip?: string | null,
   ) {
+    await this.assertSiteInstitucionalEnabled(tenantId);
     const existing = await this.findNewsOrThrow(tenantId, id);
 
     const updated = await this.prisma.tenantNews.update({
@@ -1011,6 +1104,13 @@ export class WebsiteService {
     });
 
     if (!tenant || !tenant.ativo) {
+      throw new NotFoundException('Site da igreja não encontrado.');
+    }
+
+    if (
+      !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+        .siteInstitucional
+    ) {
       throw new NotFoundException('Site da igreja não encontrado.');
     }
 

@@ -15,8 +15,11 @@ Este documento define o comportamento esperado de navegacao por perfil no fronte
 
 ## Rotas por Perfil
 
-### Primeiro acesso
+### Rotas públicas comerciais e primeiro acesso
 
+- `/` (Landing Page comercial SEO com âncoras `#features`, `#pricing`, `#faq`, `#contact`), `/signup` (auto-cadastro self-service no plano `GRATUITO`), `/terms` e `/privacy` (conformidade LGPD), além dos redirecionamentos permanentes legados (`/comecar` → `/signup`, `/termos` → `/terms`, `/privacidade` → `/privacy`), `/robots.txt` e `/sitemap.xml`, são públicos em `PUBLIC_PATHS` do `middleware.ts` e aplicam a identidade institucional clara + Azul oficial **One Elo** (`#0f2f73`).
+- `/login` (quando acessado direto pelo One Elo, sem `?igreja=`), `/login/social-link` e o fallback sem tenant de `/activate/:token` seguem o mesmo layout claro institucional (`bg-slate-50` + card branco + Azul `#0f2f73`), enquanto o login/ativação identificados por igreja preservam o portal escuro do tenant (`public-site-root`).
+- `/join/:slug`, `/:slug/cadastro` e `/validar-carteirinha/:id` permanecem públicos em todos os planos; quando `hasPublicSite === false` (`GRATUITO`), `/[slug]` retorna `404` e tanto `PublicJoinClient` (`/[slug]/cadastro`) quanto `LoginClient` (`/login?igreja=[slug]`) ocultam o link *"Voltar para o site"*.
 - `/activate/:token` e publico e oferece ativacao por senha ou Google.
 - `/login/social-link` e publico e concentra confirmacao de vinculo e mensagens de erro do OAuth.
 - `/login` permite escolher e-mail ou telefone e preserva o login Google. No telefone, o idioma define o pais inicial, o usuario pode selecionar outro pais e a interface envia E.164 sem exigir digitacao manual do DDI.
@@ -30,37 +33,21 @@ Este documento define o comportamento esperado de navegacao por perfil no fronte
 
 Pode acessar a experiencia administrativa e pessoal do tenant (destino padrao pos-login e abertura do PWA: sempre `/dashboard`, salvo `?redirect=` explicito; acesso a `/personal-panel` permitido apenas quando possuir `Membro` vinculado):
 
-- `/dashboard` (1º item do bloco superior da sidebar em qualquer caso, com KPIs institucionais da igreja)
-- `/personal-panel` (2º item do bloco superior da sidebar apenas quando o usuario possui `Membro` vinculado ativo, com dados pessoais e de lideranca escopados ao proprio usuario via `?scope=personal`; contas sem `Membro` vinculado sao redirecionadas para `/dashboard`)
-- `/membros`
-- `/membros/visualizacao`
-- `/ministerios`
-- `/ministerios/visualizacao`
-- `/escalas`
-- `/escalas/visualizacao`
-- `/minhas-escalas` (exibido no grupo `Conta` da sidebar quando o administrador possui membro vinculado com escalas)
-- `/agenda`
-- `/agenda/visualizacao`
-- `/meu-perfil`
-- `/configuracoes`
-- demais modulos administrativos liberados.
+- Topo: `/dashboard` (1º item em qualquer caso, com KPIs institucionais da igreja)
+- Grupo `GESTÃO`: `/membros`, `/ministerios` (sem placeholders `comingSoon`), `/escalas`, `/agenda`, `/financeiro` (quando `financePermission || financeCanBootstrap`, ou link direto com cadeado `lockedByPlan` na futura `FT-025`), `/documentos`
+- Grupo `ADMINISTRAÇÃO`: `/configuracoes/notificacoes`, `/configuracoes/site`, `/configuracoes`
+- Grupo `MEU ESPAÇO` (exibido somente quando `Boolean(user?.membro?.id)`): `/personal-panel` (com dados pessoais e de lideranca escopados via `?scope=personal`; contas sem membro vinculado sao redirecionadas para `/dashboard`), `/minhas-escalas` (quando `minhasEscalas.length > 0`), `/minhas-contribuicoes` (quando `pixEnabled` e `/financeiro` nao bloqueado pelo plano)
+- Rodape clicavel: `/meu-perfil` (card do usuario com avatar, nome e papel traduzido — nao duplicado na lista de navegacao).
 
 ### STAFF
 
 Pode acessar a operacao global e pessoal do tenant (destino padrao pos-login e abertura do PWA: sempre `/dashboard`, salvo `?redirect=` explicito; acesso a `/personal-panel` permitido apenas quando possuir `Membro` vinculado):
 
-- `/dashboard` (1º item do bloco superior da sidebar em qualquer caso, com KPIs institucionais da igreja)
-- `/personal-panel` (2º item do bloco superior da sidebar apenas quando o usuario possui `Membro` vinculado ativo, com dados pessoais e de lideranca escopados ao proprio usuario via `?scope=personal`; contas sem `Membro` vinculado sao redirecionadas para `/dashboard`)
-- `/membros`
-- `/membros/visualizacao`
-- `/ministerios`
-- `/ministerios/visualizacao`
-- `/escalas`
-- `/escalas/visualizacao`
-- `/minhas-escalas` (exibido no grupo `Conta` da sidebar quando o usuario possui membro vinculado com escalas)
-- `/agenda`
-- `/agenda/visualizacao`
-- `/meu-perfil`
+- Topo: `/dashboard`
+- Grupo `GESTÃO`: `/membros`, `/ministerios`, `/escalas`, `/agenda`, `/financeiro` (somente se possuir `financePermission` ativa e nao bloqueado pelo plano; `financeCanBootstrap` e exclusivo de `ADMIN`), `/documentos`
+- Grupo `ADMINISTRAÇÃO`: `/configuracoes/notificacoes`, `/configuracoes/site` (`Configurações` `/configuracoes` sempre oculto)
+- Grupo `MEU ESPAÇO` (exibido somente quando `Boolean(user?.membro?.id)`): `/personal-panel`, `/minhas-escalas` (quando `minhasEscalas.length > 0`), `/minhas-contribuicoes` (quando `pixEnabled` e `/financeiro` nao bloqueado)
+- Rodape clicavel: `/meu-perfil`.
 
 Nao deve acessar areas exclusivas de `ADMIN`, como configuracoes sensiveis quando assim definido.
 
@@ -69,11 +56,13 @@ Nao deve acessar areas exclusivas de `ADMIN`, como configuracoes sensiveis quand
 Fluxo principal:
 
 - depois do onboarding, login deve cair em `/personal-panel`;
-- pode acessar `/personal-panel`;
-- pode acessar `/minhas-escalas`;
+- pode acessar `/personal-panel` (icone padronizado `personalPanel` em todos os perfis);
+- pode acessar `/minhas-escalas` (quando possuir escalas atribuidas) e `/escalas/visualizacao` (quando participar de ministerio com escalas);
 - pode acessar `/agenda/visualizacao`;
-- pode acessar `/meu-perfil`;
-- pode alterar a propria senha em `/meu-perfil`.
+- pode acessar `/minhas-contribuicoes` (quando `pixEnabled` e `/financeiro` nao bloqueado);
+- pode acessar `/meu-perfil` (pelo card clicavel do rodape) e alterar a propria senha;
+- quando possuir apenas o bloco pessoal (sem lideranca ministerial nem `financePermission`), o cabecalho redundante `MEU ESPAÇO` e omitido no topo da sidebar;
+- quando possuir `financePermission` ativa, recebe o grupo `GESTÃO` separado com `Financeiro` (rotulando `/financeiro` como `Visão geral` na sidebar e `Visão Geral Financeira` no `Header` para `FINANCE_VIEWER`, ou `Gerenciar` / `Gerenciamento Financeiro` nos demais papeis financeiros).
 
 Nao deve acessar:
 
@@ -82,18 +71,17 @@ Nao deve acessar:
 - `/ministerios`
 - `/escalas` administrativa
 - `/configuracoes`
-- `/financeiro`
+- `/financeiro` (exceto quando possuir `financePermission` ativa)
 - `/grupos`
 - `/integracoes`
 
 ### BASIC lider/co-lider
 
-Tem o mesmo menu do BASIC comum, com acesso adicional a:
+Recebe separacao contextual clara em `MEU ESPAÇO` + `GESTÃO` + `COMUNICAÇÃO`:
 
-- `/ministerios`, escopado aos ministerios onde e `LEADER` ou `ASSISTANT_LEADER`;
-- `/ministerios/visualizacao`, escopado aos ministerios onde e `LEADER` ou `ASSISTANT_LEADER`;
-- `/escalas`, escopado aos ministerios onde e `LEADER` ou `ASSISTANT_LEADER`;
-- `/escalas/visualizacao`, escopado aos ministerios onde e `LEADER` ou `ASSISTANT_LEADER`.
+- `MEU ESPAÇO`: `/personal-panel`, `/minhas-escalas` (se houver), `/escalas/visualizacao` (se `!basicHasScheduleLeadership && hasSchedulesView`, isto e, lidera apenas ministerio sem escalas mas participa de outro ministerio com escalas), `/minhas-contribuicoes` (se `pixEnabled`);
+- `GESTÃO`: `/membros/visualizacao`, `/ministerios` (`/ministerios` e `/ministerios/visualizacao`), `/escalas` (`/escalas` e `/escalas/visualizacao` — **somente quando `basicHasScheduleLeadership === true`**, ou seja, lidera/co-lidera ao menos 1 ministerio ativo com `ministerio.usaEscalas === true`; a mesma regra condiciona o atalho `/escalas` em `personal-panel/page.tsx`), `/agenda` (`/agenda` e `/agenda/visualizacao`), e `/financeiro` (se possuir `financePermission`);
+- `COMUNICAÇÃO`: `/configuracoes/notificacoes`.
 
 Ele nao deve ver dados de ministerios que nao lidera/co-lidera.
 
@@ -111,62 +99,66 @@ Nao deve ser direcionado para o dashboard operacional do tenant.
 
 ## Sidebar
 
-Regras:
+Regras (implementadas em `apps/web/src/lib/sidebar-navigation.ts` e `apps/web/src/components/app/sidebar.tsx` — `IMP-012`):
 
-- Secoes com filhos devem iniciar fechadas.
-- Usuario pode expandir/recolher manualmente.
-- Quando a sidebar inteira estiver colapsada, itens com filhos devem abrir um submenu lateral flutuante, sem expandir a sidebar e sem navegar direto para a primeira rota filha.
-- Labels de roles devem vir de i18n, nao do enum bruto quando exibidas ao usuario final.
+- Construcao da arvore de grupos e deteccao de rota ativa centralizadas no helper puro `buildSidebarGroups` / `isNavHrefActive` / `isNavSectionActive` (testado em `sidebar-navigation.spec.ts`).
+- Secoes com filhos iniciam fechadas por padrao (`openSections[item.href] ?? false`); o usuario pode expandir/recolher manualmente.
+- No desktop (`>= 1024px`), o modo colapsado (`w-16`) persiste em `localStorage` (`oneelo.sidebar.collapsed`), exibe divisores sutis entre grupos e abre flyouts laterais flutuantes como irmaos do `<nav>` (acima do `FilterShell`, preservando `lg:relative lg:z-40`, alinhados a `asideRect.width + 8`, fechaveis via `Escape` ou clique externo).
+- No mobile (`< 1024px`), o drawer renderiza sempre expandido (`effectiveCollapsed = collapsed && isDesktop`), oculta o botao `<<` e exibe botao de fechar `X`.
+- Placeholders `EM BREVE` (`/grupos`, `/integracoes` e subitens `Louvor`/`Infantil`/`Midia`) nao sao listados na sidebar (embora suas paginas legadas e `ComingSoon` permaneçam intactas em disco).
+- O rodape compacto (~62px expandido / pilha de 3 icones no colapsado) reune o card clicavel do usuario para `/meu-perfil` (eliminando duplicidade na lista), o seletor compacto de idioma (popover `w-52` abrindo para cima no expandido e a direita no colapsado, fechavel via `Escape`) e o botao iconico de sair (`#logout-button`, com spinner durante `loggingOut`).
+- A lista usa `.sidebar-scroll` (scrollbar escura/translucida agnostica de tema) e labels de roles/navegacao sao 100% internacionalizados (`pt-BR`, `pt-PT`, `en-US`), preservando a grafia oficial `One Elo`.
+- Governanca de planos (`FT-025` — implementado): `sidebar.tsx` deriva `lockedRoutes` (`/financeiro`, `/configuracoes/site`, `/documentos`) a partir de `user?.tenant?.planCapabilities` e entrega a `buildSidebarGroups`. `lockedRoutes` tem precedencia antes de `financePermission`/`financeCanBootstrap`: para `ADMIN`, renderiza link direto sem filhos com `lockedByPlan: true` e icone de cadeado abrindo `<PlanUpgradeGate />`; para `STAFF`/`BASIC`, omite o item da sidebar (incluindo `/minhas-contribuicoes` quando `/financeiro` estiver bloqueado) e, em acesso direto por URL (`/financeiro/*`, `/configuracoes/site`, `/documentos`), renderiza `<PlanRestrictedNotice />` neutro sem disparar fetches bloqueados nem CTA comercial.
 
-Menu BASIC comum:
-
-```txt
-Painel Pessoal
-Minhas Escalas
-Agenda
-Meu Perfil
-```
-
-Menu BASIC lider/co-lider:
+Menu BASIC comum (sem lideranca nem financeiro — sem cabecalho redundante):
 
 ```txt
 Painel Pessoal
-Minhas Escalas
-Ministerios
-  Gerenciar
-  Visualizacao
-Escalas
-  Gerenciar
-  Visualizacao
-Agenda
-Meu Perfil
+Minhas Escalas (se houver)
+Escalas (/escalas/visualizacao, se houver)
+Agenda (/agenda/visualizacao)
+Contribuições (se pixEnabled)
+[Rodapé: Card do Usuário -> /meu-perfil | Idioma | Sair]
 ```
 
-Menu ADMIN/STAFF:
+Menu BASIC lider/co-lider (com `usaEscalas = true`):
+
+```txt
+MEU ESPAÇO
+  Painel Pessoal
+  Minhas Escalas (se houver)
+  Contribuições (se pixEnabled)
+GESTÃO
+  Membros (/membros/visualizacao)
+  Ministérios (Gerenciar, Visualização)
+  Escalas (Gerenciar, Visualização)   # omitido se usaEscalas = false em todos os ministérios liderados
+  Agenda (Gerenciar, Visualização)
+  Financeiro (Visão geral|Gerenciar, Visualização, Exportação)  # se financePermission
+COMUNICAÇÃO
+  Notificações
+[Rodapé: Card do Usuário -> /meu-perfil | Idioma | Sair]
+```
+
+Menu ADMIN / STAFF:
 
 ```txt
 Dashboard
-Membros
-  Gerenciar
-  Visualizacao
-  Exportacao
-Ministerios
-  Gerenciar
-  Visualizacao
-  Exportacao
-Escalas
-  Gerenciar
-  Visualizacao
-  Exportacao
-Agenda
-  Gerenciar
-  Visualizacao
-  Exportacao
-Grupos
-Financeiro
-Integracoes
-Meu Perfil
-Configuracoes (ADMIN)
+GESTÃO
+  Membros (Gerenciar, Visualização, Exportação)
+  Ministérios (Gerenciar, Visualização, Exportação)
+  Escalas (Gerenciar, Visualização, Exportação)
+  Agenda (Gerenciar, Visualização, Exportação)
+  Financeiro (Visão geral|Gerenciar, Visualização, Exportação)  # ou lockedByPlan (ADMIN)
+  Documentos
+ADMINISTRAÇÃO
+  Notificações
+  Site da Comunidade
+  Configurações (exclusivo ADMIN)
+MEU ESPAÇO (somente se membro vinculado)
+  Painel Pessoal
+  Minhas Escalas (se houver)
+  Contribuições (se pixEnabled)
+[Rodapé: Card do Usuário -> /meu-perfil | Idioma | Sair]
 ```
 
 ---

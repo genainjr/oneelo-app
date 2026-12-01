@@ -1,7 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DocumentJobsService } from './document-jobs.service';
-import { FormatoDocumento, StatusDocumentJob, TipoDocumento } from '@prisma/client';
+import { FormatoDocumento, Plano, StatusDocumentJob, TipoDocumento } from '@prisma/client';
 
 describe('DocumentJobsService', () => {
   let service: DocumentJobsService;
@@ -284,6 +285,59 @@ describe('DocumentJobsService', () => {
       expect(result.items).toHaveLength(2);
       expect(result.items.map((i: any) => i.id)).toEqual(['job-latest-pdf', 'job-png']);
       expect(result.total).toBe(2);
+    });
+  });
+
+  describe('Enforcement de plano (FT-025)', () => {
+    it('deve bloquear listJobs, carteirinha individual e lote A4 no plano GRATUITO e permitir individual no BASICO', async () => {
+      const tenantFindUnique = jest.fn().mockResolvedValue({ id: tenantId, plano: Plano.GRATUITO });
+      const prismaWithTenant = {
+        ...prismaMock,
+        tenant: { findUnique: tenantFindUnique },
+      };
+      const planEnforcement = new PlanEnforcementService(prismaWithTenant as unknown as PrismaService);
+      const enforcedService = new DocumentJobsService(
+        prismaWithTenant as unknown as PrismaService,
+        planEnforcement,
+      );
+
+      await expect(enforcedService.listJobs(tenantId, {})).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        enforcedService.createJob(tenantId, userId, {
+          tipoDocumento: TipoDocumento.CARTEIRINHA_INDIVIDUAL,
+          formato: FormatoDocumento.PDF,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      // Em BASICO, individual libera, mas lote A4 continua bloqueado
+      tenantFindUnique.mockResolvedValue({ id: tenantId, plano: Plano.BASICO });
+      prismaMock.client.documentJob.create.mockResolvedValue({ id: 'job-basico-ind' });
+
+      const indResult = await enforcedService.createJob(tenantId, userId, {
+        tipoDocumento: TipoDocumento.CARTEIRINHA_INDIVIDUAL,
+        formato: FormatoDocumento.PDF,
+      });
+      expect(indResult).toEqual({ id: 'job-basico-ind' });
+
+      await expect(
+        enforcedService.createJob(tenantId, userId, {
+          tipoDocumento: TipoDocumento.CARTEIRINHAS_LOTE,
+          formato: FormatoDocumento.PDF,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      // Em GRATUITO, getJobById (usado por getJob/download/retry) bloqueia job de carteirinha após downgrade
+      tenantFindUnique.mockResolvedValue({ id: tenantId, plano: Plano.GRATUITO });
+      prismaMock.client.documentJob.findFirst.mockResolvedValue({
+        id: 'job-old-card',
+        tenantId,
+        tipoDocumento: TipoDocumento.CARTEIRINHA_INDIVIDUAL,
+        status: StatusDocumentJob.COMPLETED,
+      });
+
+      await expect(enforcedService.getJobById(tenantId, 'job-old-card')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
   });
 });
