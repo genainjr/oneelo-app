@@ -6,62 +6,63 @@ import { LandingPricing } from '@/components/landing/landing-pricing';
 import { LandingFaqAndLead } from '@/components/landing/landing-faq-and-lead';
 import { LandingFooter } from '@/components/landing/landing-footer';
 import { DEFAULT_WHATSAPP_TEMPLATE } from '@/lib/plans-catalog';
+import { resolveRequestOrigin } from '@/lib/request-origin';
 import type { PlatformContact } from '@/types';
 
-const SITE_ORIGIN = (
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  'https://oneelo.vercel.app'
-).replace(/\/+$/, '');
+export async function generateMetadata(): Promise<Metadata> {
+  const origin = await resolveRequestOrigin();
+  const ogImageUrl = `${origin}/og/oneelo`;
 
-export const metadata: Metadata = {
-  metadataBase: new URL(SITE_ORIGIN),
-  title:
-    'One Elo — Gestão para Comunidades e Igrejas | Escalas, Financeiro PIX e App PWA',
-  description:
-    'Plataforma completa de gestão para comunidades e igrejas: secretaria, membros, ministérios, escalas em PDF/PNG, financeiro com dízimos PIX (0% taxa), App PWA e site da comunidade. Comece grátis até 50 membros.',
-  keywords: [
-    'gestão para comunidades e igrejas',
-    'gestão de comunidades',
-    'sistema para igrejas',
-    'gestão de igrejas',
-    'escala de ministérios',
-    'financeiro para igrejas',
-    'dízimos pix sem taxa',
-    'app para igreja pwa',
-    'One Elo',
-    'Lookup Labs',
-  ],
-  alternates: {
-    canonical: '/',
-  },
-  openGraph: {
-    type: 'website',
-    locale: 'pt_BR',
-    url: SITE_ORIGIN,
-    siteName: 'One Elo',
+  return {
+    metadataBase: new URL(origin),
     title:
-      'One Elo — Gestão completa para comunidades e igrejas, da secretaria ao dízimo PIX',
+      'One Elo — Gestão para Comunidades e Igrejas | Escalas, Financeiro PIX e App PWA',
     description:
-      'Comece grátis até 50 membros ativos. Escalas, agenda, financeiro com PIX 0% taxa, carteirinha digital, app PWA e site da comunidade sem fidelidade.',
-    images: [
-      {
-        url: '/og/oneelo',
-        width: 1200,
-        height: 630,
-        type: 'image/png',
-        alt: 'One Elo — Gestão para Comunidades e Igrejas',
-      },
+      'Plataforma completa de gestão para comunidades e igrejas: secretaria, membros, ministérios, escalas em PDF/PNG, financeiro com dízimos PIX (0% taxa), App PWA e site da comunidade. Comece grátis até 50 membros.',
+    keywords: [
+      'gestão para comunidades e igrejas',
+      'gestão de comunidades',
+      'sistema para igrejas',
+      'gestão de igrejas',
+      'escala de ministérios',
+      'financeiro para igrejas',
+      'dízimos pix sem taxa',
+      'app para igreja pwa',
+      'One Elo',
+      'Lookup Labs',
     ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'One Elo — Gestão para Comunidades e Igrejas',
-    description:
-      'Grátis até 50 membros ativos · PIX 0% taxa · Escalas PDF/PNG · App PWA e Site da Comunidade.',
-    images: ['/og/oneelo'],
-  },
-};
+    alternates: {
+      canonical: '/',
+    },
+    openGraph: {
+      type: 'website',
+      locale: 'pt_BR',
+      url: origin,
+      siteName: 'One Elo',
+      title:
+        'One Elo — Gestão completa para comunidades e igrejas, da secretaria ao dízimo PIX',
+      description:
+        'Comece grátis até 50 membros ativos. Escalas, agenda, financeiro com PIX 0% taxa, carteirinha digital, app PWA e site da comunidade sem fidelidade.',
+      images: [
+        {
+          url: ogImageUrl,
+          secureUrl: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: 'image/png',
+          alt: 'One Elo — Gestão para Comunidades e Igrejas',
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: 'One Elo — Gestão para Comunidades e Igrejas',
+      description:
+        'Grátis até 50 membros ativos · PIX 0% taxa · Escalas PDF/PNG · App PWA e Site da Comunidade.',
+      images: [ogImageUrl],
+    },
+  };
+}
 
 const FALLBACK_CONTACT: PlatformContact = {
   commercialWhatsapp: null,
@@ -100,7 +101,10 @@ async function fetchPlatformContact(): Promise<PlatformContact> {
 }
 
 export default async function HomePage() {
-  const contact = await fetchPlatformContact();
+  const [contact, origin] = await Promise.all([
+    fetchPlatformContact(),
+    resolveRequestOrigin(),
+  ]);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -110,7 +114,7 @@ export default async function HomePage() {
     operatingSystem: 'Web, iOS (PWA), Android (PWA)',
     description:
       'Sistema completo de gestão para comunidades e igrejas: secretaria, membros, escalas em PDF/PNG, agenda, financeiro com PIX 0% taxa, carteirinha digital e site da comunidade.',
-    url: SITE_ORIGIN,
+    url: origin,
     offers: {
       '@type': 'AggregateOffer',
       priceCurrency: 'BRL',
