@@ -36,7 +36,7 @@ Pode acessar a experiencia administrativa e pessoal do tenant (destino padrao po
 - Topo: `/dashboard` (1º item em qualquer caso, com KPIs institucionais da igreja)
 - Grupo `GESTÃO`: `/membros`, `/ministerios` (sem placeholders `comingSoon`), `/escalas`, `/agenda`, `/financeiro` (quando `financePermission || financeCanBootstrap`, ou link direto com cadeado `lockedByPlan` na futura `FT-025`), `/documentos`
 - Grupo `ADMINISTRAÇÃO`: `/configuracoes/notificacoes`, `/configuracoes/site`, `/configuracoes`
-- Grupo `MEU ESPAÇO` (exibido somente quando `Boolean(user?.membro?.id)`): `/personal-panel` (com dados pessoais e de lideranca escopados via `?scope=personal`; contas sem membro vinculado sao redirecionadas para `/dashboard`), `/minhas-escalas` (quando `minhasEscalas.length > 0`), `/minhas-contribuicoes` (quando `pixEnabled` e `/financeiro` nao bloqueado pelo plano)
+- Grupo `MEU ESPAÇO` (exibido somente quando `Boolean(user?.membro?.id)`): `/personal-panel` (com dados pessoais e de lideranca escopados via `?scope=personal`; contas sem membro vinculado sao redirecionadas para `/dashboard`), `/minhas-escalas` (quando `minhasEscalas.length > 0`), `/minhas-contribuicoes` (sempre que o modulo financeiro estiver liberado no plano, independente de o PIX estar ativo ou nao)
 - Rodape clicavel: `/meu-perfil` (card do usuario com avatar, nome e papel traduzido — nao duplicado na lista de navegacao).
 
 ### STAFF
@@ -46,7 +46,7 @@ Pode acessar a operacao global e pessoal do tenant (destino padrao pos-login e a
 - Topo: `/dashboard`
 - Grupo `GESTÃO`: `/membros`, `/ministerios`, `/escalas`, `/agenda`, `/financeiro` (somente se possuir `financePermission` ativa e nao bloqueado pelo plano; `financeCanBootstrap` e exclusivo de `ADMIN`), `/documentos`
 - Grupo `ADMINISTRAÇÃO`: `/configuracoes/notificacoes`, `/configuracoes/site` (`Configurações` `/configuracoes` sempre oculto)
-- Grupo `MEU ESPAÇO` (exibido somente quando `Boolean(user?.membro?.id)`): `/personal-panel`, `/minhas-escalas` (quando `minhasEscalas.length > 0`), `/minhas-contribuicoes` (quando `pixEnabled` e `/financeiro` nao bloqueado)
+- Grupo `MEU ESPAÇO` (exibido somente quando `Boolean(user?.membro?.id)`): `/personal-panel`, `/minhas-escalas` (quando `minhasEscalas.length > 0`), `/minhas-contribuicoes` (quando `/financeiro` nao bloqueado pelo plano, independente de `pixEnabled`)
 - Rodape clicavel: `/meu-perfil`.
 
 Nao deve acessar areas exclusivas de `ADMIN`, como configuracoes sensiveis quando assim definido.
@@ -59,7 +59,7 @@ Fluxo principal:
 - pode acessar `/personal-panel` (icone padronizado `personalPanel` em todos os perfis);
 - pode acessar `/minhas-escalas` (quando possuir escalas atribuidas) e `/escalas/visualizacao` (quando participar de ministerio com escalas);
 - pode acessar `/agenda/visualizacao`;
-- pode acessar `/minhas-contribuicoes` (quando `pixEnabled` e `/financeiro` nao bloqueado);
+- pode acessar `/minhas-contribuicoes` (quando `/financeiro` nao bloqueado pelo plano, mesmo que a igreja nao utilize PIX);
 - pode acessar `/meu-perfil` (pelo card clicavel do rodape) e alterar a propria senha;
 - quando possuir apenas o bloco pessoal (sem lideranca ministerial nem `financePermission`), o cabecalho redundante `MEU ESPAÇO` e omitido no topo da sidebar;
 - quando possuir `financePermission` ativa, recebe o grupo `GESTÃO` separado com `Financeiro` (rotulando `/financeiro` como `Visão geral` na sidebar e `Visão Geral Financeira` no `Header` para `FINANCE_VIEWER`, ou `Gerenciar` / `Gerenciamento Financeiro` nos demais papeis financeiros).

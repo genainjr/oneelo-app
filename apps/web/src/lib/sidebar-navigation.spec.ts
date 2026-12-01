@@ -196,7 +196,7 @@ describe('sidebar-navigation — ADMIN, STAFF e SUPER_ADMIN', () => {
     assert.equal(findItem(findGroup(groupsWithFin, 'admin'), '/configuracoes'), undefined);
     assert.deepEqual(
       findGroup(groupsWithFin, 'personal')?.items.map((i) => i.href),
-      ['/personal-panel'],
+      ['/personal-panel', '/minhas-contribuicoes'],
     );
   });
 });
@@ -233,12 +233,13 @@ describe('sidebar-navigation — BASIC (todas as variações)', () => {
       ],
     );
 
-    // Painel Pessoal padronizado com iconKey 'personalPanel'; sem /escalas/visualizacao duplicado em MEU ESPAÇO
+    // Painel Pessoal padronizado com iconKey 'personalPanel'; /minhas-contribuicoes aparece mesmo com pixEnabled=false quando plano permite financeiro
     assert.deepEqual(
       findGroup(groups, 'personal')?.items.map((i) => ({ href: i.href, iconKey: i.iconKey })),
       [
         { href: '/personal-panel', iconKey: 'personalPanel' },
         { href: '/minhas-escalas', iconKey: 'schedules' },
+        { href: '/minhas-contribuicoes', iconKey: 'contributions' },
       ],
     );
 
@@ -399,7 +400,7 @@ describe('sidebar-navigation — BASIC (todas as variações)', () => {
     assert.equal(noMinGroups[0].labelKey, undefined);
     assert.deepEqual(
       noMinGroups[0].items.map((i) => i.href),
-      ['/personal-panel', '/agenda/visualizacao'],
+      ['/personal-panel', '/agenda/visualizacao', '/minhas-contribuicoes'],
     );
   });
 });
