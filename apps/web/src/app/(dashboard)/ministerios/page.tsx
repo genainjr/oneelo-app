@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMinisterios } from '@/hooks/use-ministerios';
 import { useTranslations } from 'next-intl';
 
@@ -42,6 +42,7 @@ export default function MinisteriosPage() {
     loading,
     error,
     refetch,
+    syncMinisterio,
     createMinisterio,
     updateMinisterio,
     deleteMinisterio,
@@ -99,17 +100,33 @@ export default function MinisteriosPage() {
   const [pendingDeleteFuncao, setPendingDeleteFuncao] = useState<string | null>(null);
   const [deletingFuncaoLoading, setDeletingFuncaoLoading] = useState(false);
 
+  const loadedTenantMembrosRef = useRef(false);
+  const loadedSegmentsRef = useRef(false);
+
+  async function refreshMinisterioDetails(id: string) {
+    const data = await api.get<any>(`/api/ministerios/${id}`);
+    setDetailedInfo(data);
+    syncMinisterio(data);
+    return data;
+  }
+
   async function fetchDetails(id: string) {
     setLoadingDetails(true);
     try {
       const [data, fConfigs, segs] = await Promise.all([
         api.get<any>(`/api/ministerios/${id}`),
         api.get<MinisterioFuncaoConfig[]>(`/api/escalas/configuracao/funcoes?ministerioId=${id}`).catch(() => []),
-        api.get<SegmentoCulto[]>('/api/escalas/configuracao/segmentos').catch(() => []),
+        loadedSegmentsRef.current
+          ? Promise.resolve(null)
+          : api.get<SegmentoCulto[]>('/api/escalas/configuracao/segmentos').catch(() => []),
       ]);
       setDetailedInfo(data);
+      syncMinisterio(data);
       setFuncoesConfig(Array.isArray(fConfigs) ? fConfigs : []);
-      setChurchSegments(Array.isArray(segs) ? segs : []);
+      if (segs !== null) {
+        loadedSegmentsRef.current = true;
+        setChurchSegments(Array.isArray(segs) ? segs : []);
+      }
     } catch (e) {
       console.error('Erro ao buscar detalhes:', e);
     } finally {
@@ -161,20 +178,30 @@ export default function MinisteriosPage() {
       return;
     }
 
+    if (canManage && loadedTenantMembrosRef.current) {
+      return;
+    }
+
     try {
       const url = canManage
         ? '/api/membros?status=ATIVO'
         : `/api/ministerios/${ministerioId}/membros-disponiveis`;
       const membrosData = await api.get<Membro[]>(url);
       setAllMembros(Array.isArray(membrosData) ? membrosData : []);
+      if (canManage) {
+        loadedTenantMembrosRef.current = true;
+      }
     } catch (e) {
       console.error('Erro ao carregar opções para ministérios:', e);
     }
   }
 
+  const selectedMinisterioId = selectedMinisterio?.id;
+  const currentUserRole = currentUser?.role;
+
   useEffect(() => {
     if (isModalOpen) {
-      if (canManage || (currentUser?.role === 'BASIC' && selectedMinisterio)) {
+      if (canManage || (currentUserRole === 'BASIC' && selectedMinisterio)) {
         loadOptions(selectedMinisterio?.id);
       } else {
         setAllMembros([]);
@@ -194,7 +221,8 @@ export default function MinisteriosPage() {
         setDetailedInfo(null);
       }
     }
-  }, [isModalOpen, selectedMinisterio, currentUser]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isModalOpen, selectedMinisterioId, currentUserRole]);
 
   useEffect(() => {
     if (detailedInfo?.funcoes) {
@@ -218,11 +246,15 @@ export default function MinisteriosPage() {
     setFeedback(null);
     try {
       if (selectedMinisterio) {
+        const usaEscalasChanged = usaEscalas !== selectedMinisterio.usaEscalas;
         await updateMinisterio(selectedMinisterio.id, { nome, descricao, usaEscalas });
+        if (usaEscalasChanged) {
+          void refreshUser();
+        }
       } else {
         await createMinisterio({ nome, descricao, funcoes: funcoes.filter(Boolean), usaEscalas });
+        void refreshUser();
       }
-      void refreshUser();
       setIsModalOpen(false);
       setSelectedMinisterio(null);
     } catch (err: any) {
@@ -245,7 +277,6 @@ export default function MinisteriosPage() {
     setFeedback(null);
     try {
       await updateMinisterio(selectedMinisterio.id, { funcoes: funcoes.filter(Boolean) });
-      await fetchDetails(selectedMinisterio.id);
       setIsModalOpen(false);
       setSelectedMinisterio(null);
     } catch (err: any) {
@@ -273,10 +304,17 @@ export default function MinisteriosPage() {
     setDeletingFuncaoLoading(true);
     setFeedback(null);
     try {
-      await updateMinisterio(selectedMinisterio.id, { funcoes: nextFuncoes.filter(Boolean) });
-      setFuncoes(nextFuncoes);
+      const updated = await updateMinisterio(selectedMinisterio.id, {
+        funcoes: nextFuncoes.filter(Boolean),
+      });
+      setDetailedInfo(updated);
       setPendingDeleteFuncao(null);
-      await fetchDetails(selectedMinisterio.id);
+      if (updated.funcoes?.some((f) => f.nome === funcaoNome)) {
+        setFeedback({
+          type: 'error',
+          message: 'Esta função está vinculada a escalas existentes e foi mantida.',
+        });
+      }
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || t('functions.errorSave') });
     } finally {
@@ -305,6 +343,7 @@ export default function MinisteriosPage() {
 
   async function handleAddMembro() {
     if (!selectedMembroToAdd || !selectedMinisterio) return;
+    const addedMembroId = selectedMembroToAdd;
     setFeedback(null);
     try {
       const roleToAdd = canManage || selectedRoleToAdd !== 'LEADER'
@@ -313,17 +352,22 @@ export default function MinisteriosPage() {
 
       await addMembro(
         selectedMinisterio.id,
-        selectedMembroToAdd,
+        addedMembroId,
         roleToAdd,
         detailedInfo?.usaEscalas ? podeSerEscaladoToAdd : true,
+        { refetch: false },
       );
       setSelectedMembroToAdd('');
       setMembroSearchToAdd('');
       setSelectedRoleToAdd('MEMBER');
       setPodeSerEscaladoToAdd(true);
-      await fetchDetails(selectedMinisterio.id);
-      await loadOptions(selectedMinisterio.id);
-      void refreshUser();
+      await refreshMinisterioDetails(selectedMinisterio.id);
+      if (!canManage) {
+        setAllMembros((prev) => prev.filter((m) => m.id !== addedMembroId));
+      }
+      if (addedMembroId === currentUser?.membro?.id) {
+        void refreshUser();
+      }
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || t('members.errorAdd') });
     }
@@ -331,11 +375,22 @@ export default function MinisteriosPage() {
 
   async function handleRemoveMembro(membroId: string) {
     if (!selectedMinisterio) return;
+    const removedItem = detailedInfo?.membros?.find((m: any) => m.membroId === membroId);
     setFeedback(null);
     try {
-      await removeMembro(selectedMinisterio.id, membroId);
-      fetchDetails(selectedMinisterio.id);
-      void refreshUser();
+      await removeMembro(selectedMinisterio.id, membroId, { refetch: false });
+      await refreshMinisterioDetails(selectedMinisterio.id);
+      if (!canManage && removedItem?.membro) {
+        setAllMembros((prev) => {
+          if (prev.some((m) => m.id === removedItem.membro.id)) return prev;
+          return [...prev, removedItem.membro].sort((a, b) =>
+            (a.nome ?? '').localeCompare(b.nome ?? '', 'pt-BR'),
+          );
+        });
+      }
+      if (membroId === currentUser?.membro?.id) {
+        void refreshUser();
+      }
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || t('members.errorRemove') });
     }
@@ -345,9 +400,13 @@ export default function MinisteriosPage() {
     if (!selectedMinisterio) return;
     setFeedback(null);
     try {
-      await updateMembroRole(selectedMinisterio.id, membroId, role, undefined);
-      fetchDetails(selectedMinisterio.id);
-      void refreshUser();
+      await updateMembroRole(selectedMinisterio.id, membroId, role, undefined, undefined, {
+        refetch: false,
+      });
+      await refreshMinisterioDetails(selectedMinisterio.id);
+      if (membroId === currentUser?.membro?.id) {
+        void refreshUser();
+      }
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || t('members.errorChangeRole') });
     }
@@ -355,6 +414,8 @@ export default function MinisteriosPage() {
 
   async function handleSaveFuncoesMembro(membroId: string) {
     if (!selectedMinisterio) return;
+    const nextFuncaoIds = funcoesPorMembro[membroId] ?? [];
+    const nextEligible = elegibilidadePorMembro[membroId];
     setSavingFuncoesMembro(membroId);
     setFeedback(null);
     try {
@@ -362,10 +423,33 @@ export default function MinisteriosPage() {
         selectedMinisterio.id,
         membroId,
         undefined,
-        funcoesPorMembro[membroId] ?? [],
-        elegibilidadePorMembro[membroId],
+        nextFuncaoIds,
+        nextEligible,
+        { refetch: false },
       );
-      await fetchDetails(selectedMinisterio.id);
+      setDetailedInfo((prev: any) => {
+        if (!prev?.membros) return prev;
+        return {
+          ...prev,
+          membros: prev.membros.map((m: any) =>
+            m.membroId === membroId
+              ? {
+                  ...m,
+                  ...(nextEligible !== undefined ? { podeSerEscalado: nextEligible } : {}),
+                  funcoesDisponiveis: nextFuncaoIds.map((funcaoId) => {
+                    const funcaoObj = prev.funcoes?.find((f: any) => f.id === funcaoId);
+                    return {
+                      funcaoId,
+                      ...(funcaoObj
+                        ? { funcao: { id: funcaoObj.id, nome: funcaoObj.nome } }
+                        : {}),
+                    };
+                  }),
+                }
+              : m,
+          ),
+        };
+      });
       setExpandedMembro(null);
     } catch (err: any) {
       setFeedback({ type: 'error', message: err.message || t('members.errorSaveFunctions') });

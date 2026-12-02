@@ -76,6 +76,7 @@ export default function EscalasPage() {
   const [ministerios, setMinisterios] = useState<Ministerio[]>([]);
   const [selectedEscala, setSelectedEscala] = useState<Escala | null>(null);
   const [detailedEscala, setDetailedEscala] = useState<Escala | null>(null);
+  const [initialEventosElegiveis, setInitialEventosElegiveis] = useState<EventoElegivelEscala[] | undefined>(undefined);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [ministryMembers, setMinistryMembers] = useState<MinisterioMembro[]>([]);
 
@@ -188,14 +189,33 @@ export default function EscalasPage() {
   async function fetchDetail(escala: Escala) {
     setLoadingDetail(true);
     setDetailedEscala(null);
+    setInitialEventosElegiveis(undefined);
     setSelectedEscala(escala);
+    const canManageEscala =
+      canManageTenant ||
+      (currentUser?.role === 'BASIC' &&
+        !!escala.ministerioId &&
+        ledMinisterioIds.has(escala.ministerioId));
+    const shouldLoadEventos =
+      canManageEscala && escala.status !== 'ENCERRADA' && !!escala.ministerioId;
+
     try {
-      const data = await api.get<Escala>(`/api/escalas/${escala.id}`);
+      const [data, min, eventos] = await Promise.all([
+        api.get<Escala>(`/api/escalas/${escala.id}`),
+        escala.ministerioId
+          ? api.get<Ministerio>(`/api/ministerios/${escala.ministerioId}`)
+          : Promise.resolve(null),
+        shouldLoadEventos
+          ? getEventosElegiveis({
+              ministerioId: escala.ministerioId,
+              mes: escala.mes,
+              ano: escala.ano,
+            }).catch(() => undefined)
+          : Promise.resolve(undefined),
+      ]);
+      setInitialEventosElegiveis(Array.isArray(eventos) ? eventos : undefined);
       setDetailedEscala(data);
-      if (data.ministerioId) {
-        const min = await api.get<Ministerio>(`/api/ministerios/${data.ministerioId}`);
-        setMinistryMembers(min.membros || []);
-      }
+      setMinistryMembers(min?.membros || []);
     } catch {
       showToast(t('errorLoadDetail'), 'error');
     } finally {
@@ -252,9 +272,9 @@ export default function EscalasPage() {
     if (!selectedEscala) return;
     setConfirmLoading(true);
     try {
-      await updateEscala(selectedEscala.id, { status });
-      await refreshDetail();
-      refetch();
+      const updated = await updateEscala(selectedEscala.id, { status });
+      setDetailedEscala((prev) => (prev ? { ...prev, status: updated.status } : updated));
+      setSelectedEscala((prev) => (prev ? { ...prev, status: updated.status } : updated));
       setPendingStatusEscala(null);
       showToast('Status atualizado!');
     } catch (err: unknown) {
@@ -678,6 +698,7 @@ export default function EscalasPage() {
               <EscalaGrid
                 escala={detailedEscala}
                 ministryMembers={ministryMembers}
+                initialEventosElegiveis={initialEventosElegiveis}
                 canManage={canEditSelectedEscala}
                 tGrid={tGrid}
                 onToggleCelula={handleToggleCelula}
