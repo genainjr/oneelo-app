@@ -9,6 +9,10 @@ import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SkeletonList } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
 import { EntityCard } from '@/components/app/entity-card';
+import { FilterActions, FilterShell } from '@/components/app/filter-shell';
+import { FilterInput, FilterSelect } from '@/components/app/filter-field';
+import { useFilterState } from '@/hooks/use-filter-state';
+import { includesNormalizedText } from '@/lib/utils';
 import { MembroSearchCombobox, MembroOption } from '@/components/app/membro-search-combobox';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { ModalShell, ModalError, ModalFooter } from '@/components/app/modal-shell';
@@ -73,6 +77,39 @@ export default function MinisteriosPage() {
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
   const [usaEscalas, setUsaEscalas] = useState(true);
+
+  type MinisterioFilterState = {
+    search: string;
+    status: '' | 'ATIVO' | 'ARQUIVADO';
+    escalas: '' | 'SIM' | 'NAO';
+  };
+  const EMPTY_MINISTERIO_FILTERS: MinisterioFilterState = {
+    search: '',
+    status: '',
+    escalas: '',
+  };
+  const [appliedFilters, setAppliedFilters] = useState<MinisterioFilterState>(
+    EMPTY_MINISTERIO_FILTERS,
+  );
+  const { formState: filterForm, setFormState: setFilterForm, handleClear: handleClearFilters } =
+    useFilterState<MinisterioFilterState>({
+      initialState: EMPTY_MINISTERIO_FILTERS,
+      onApply: setAppliedFilters,
+      debounceFields: ['search'],
+    });
+
+  const filteredMinisterios = ministerios.filter((m) => {
+    if (appliedFilters.status === 'ATIVO' && !m.ativo) return false;
+    if (appliedFilters.status === 'ARQUIVADO' && m.ativo) return false;
+    if (appliedFilters.escalas === 'SIM' && !m.usaEscalas) return false;
+    if (appliedFilters.escalas === 'NAO' && m.usaEscalas) return false;
+    if (appliedFilters.search.trim()) {
+      const matchNome = includesNormalizedText(m.nome, appliedFilters.search);
+      const matchDesc = includesNormalizedText(m.descricao ?? '', appliedFilters.search);
+      if (!matchNome && !matchDesc) return false;
+    }
+    return true;
+  });
   const [modalTab, setModalTab] = useState<'info' | 'membros' | 'funcoes'>('info');
 
   const [funcoes, setFuncoes] = useState<string[]>([]);
@@ -497,6 +534,55 @@ export default function MinisteriosPage() {
         }
       />
 
+      <FilterShell
+        actions={
+          <FilterActions
+            onClear={handleClearFilters}
+            onReload={() => void refetch()}
+            loading={loading}
+          />
+        }
+      >
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-3 items-end">
+          <FilterInput
+            label="Buscar"
+            value={filterForm.search}
+            onChange={(e) =>
+              setFilterForm((prev) => ({ ...prev, search: e.target.value }))
+            }
+            placeholder="Buscar por nome ou descrição..."
+          />
+          <FilterSelect
+            label="Status"
+            value={filterForm.status}
+            onChange={(e) =>
+              setFilterForm((prev) => ({
+                ...prev,
+                status: e.target.value as MinisterioFilterState['status'],
+              }))
+            }
+          >
+            <option value="">Todos os status</option>
+            <option value="ATIVO">Ativo</option>
+            <option value="ARQUIVADO">Arquivado</option>
+          </FilterSelect>
+          <FilterSelect
+            label="Escalas"
+            value={filterForm.escalas}
+            onChange={(e) =>
+              setFilterForm((prev) => ({
+                ...prev,
+                escalas: e.target.value as MinisterioFilterState['escalas'],
+              }))
+            }
+          >
+            <option value="">Todos</option>
+            <option value="SIM">Usa escalas</option>
+            <option value="NAO">Sem escalas</option>
+          </FilterSelect>
+        </div>
+      </FilterShell>
+
       {error && (
         <div className="p-4 text-sm text-red-700 bg-red-50 border border-red-100 rounded-2xl flex items-center justify-between">
           <span>{t('errorLoading')}</span>
@@ -523,11 +609,11 @@ export default function MinisteriosPage() {
             <EntityCard key={i} loading />
           ))}
         </div>
-      ) : ministerios.length === 0 ? (
+      ) : filteredMinisterios.length === 0 ? (
         <EmptyState title={t('noMinistries')} description={t('noMinistriesDesc')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {ministerios.map((m) => {
+          {filteredMinisterios.map((m) => {
             const numMembros = m._count?.membros ?? 0;
             const isAtivo = m.ativo;
             const cardLeaders = (m.membros ?? [])
