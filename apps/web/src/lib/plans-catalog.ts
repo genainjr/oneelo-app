@@ -171,7 +171,8 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
       { text: 'Dízimos e Ofertas PIX (0% taxa) no App, Site e Telão QR' },
       { text: 'Site Institucional da igreja + notícias + paletas curadas' },
       { text: 'Central de Documentos + Carteirinha Digital individual + importação' },
-      { text: 'Exportação Excel (.xlsx) e Grupos/Kids', comingSoon: true },
+      { text: 'Exportação de dados em Excel (.xlsx) e CSV' },
+      { text: 'Grupos/Células e Ministério Kids', comingSoon: true },
     ],
     capabilities: getDefaultPlanCapabilities('BASICO'),
   },
@@ -297,11 +298,10 @@ export const PLAN_COMPARISON_SECTIONS: PlanComparisonSection[] = [
       },
       {
         feature: 'Exportação Excel (.xlsx)',
-        comingSoon: true,
         values: {
           GRATUITO: { label: '—', included: false },
-          BASICO: { label: 'Em breve', included: true, comingSoon: true },
-          PROFISSIONAL: { label: 'Em breve', included: true, comingSoon: true },
+          BASICO: { label: 'Incluso', included: true },
+          PROFISSIONAL: { label: 'Incluso', included: true },
         },
       },
     ],
@@ -505,8 +505,13 @@ export const PLAN_FEATURE_GATE_COPY: Record<PlanFeatureKey, UpgradeGateMetadata>
   exportXlsx: {
     requiredPlan: 'BASICO',
     title: 'Exportação em Excel (.xlsx)',
-    description: 'Recurso disponível a partir do plano Essencial.',
-    highlights: [],
+    description:
+      'Gere planilhas profissionais em Excel (.xlsx) com colunas tipadas, valores em moeda prontos para soma, datas nativas e filtro automático.',
+    highlights: [
+      'Valores financeiros em moeda (R$ #,##0.00) prontos para fórmulas e gráficos',
+      'Datas civis e horários nativos com AutoFilter e cabeçalho congelado',
+      'Disponível em Membros, Ministérios, Escalas, Agenda e Financeiro',
+    ],
   },
 };
 

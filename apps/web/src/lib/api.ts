@@ -120,6 +120,10 @@ export const api = {
     return requestFile(path, { ...options, method: 'GET' });
   },
 
+  postFile(path: string, body?: unknown, options?: RequestOptions) {
+    return requestFile(path, { ...options, method: 'POST', body });
+  },
+
   post<T>(path: string, body?: unknown, options?: RequestOptions) {
     return request<T>(path, { ...options, method: 'POST', body });
   },

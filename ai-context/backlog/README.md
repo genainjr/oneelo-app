@@ -6,6 +6,15 @@ Os documentos abaixo estão ordenados pela data em que foram adicionados ao repo
 
 ---
 
+## Dezembro de 2026
+
+| Criação | Documento | Assunto | Status no Código |
+|---|---|---|---|
+| 01/12/2026 | [checklist-primeiros-passos-dashboard.md](checklist-primeiros-passos-dashboard.md) | **FT-029: Checklist Guiado de Primeiros Passos da Igreja no `/dashboard`** | ⚪ **Pendente** (Quick win pós-`/signup`: barra de progresso automática 4 passos p/ `ADMIN` — Logo, Link/QR Code `/join/[slug]` em 1 clique, 1º Ministério e 1º Culto — oculta automaticamente em igrejas ativas) |
+| 01/12/2026 | [pequenos-grupos-celulas.md](pequenos-grupos-celulas.md) | **FT-028: Módulo de Grupos de Crescimento / Pequenos Grupos / Células (`/grupos`)** | ⚪ **Pendente** (MVP enxuto: `GRUPOS_CRESCIMENTO` como preset padrão + opção PG/Células, chamada mobile em 30s, visitantes no encontro, alertas de faltas/relatórios pendentes, exclusivo Essencial/Profissional + Fase 2 mapeada) |
+
+---
+
 ## Novembro de 2026
 
 | Criação | Documento | Assunto | Status no Código |
@@ -14,7 +23,7 @@ Os documentos abaixo estão ordenados pela data em que foram adicionados ao repo
 | 29/11/2026 | [redesign-landing-page-comercial.md](redesign-landing-page-comercial.md) | **FT-027: Redesign Completo da Landing Page Comercial e Vitrine de Planos** | ✅ **Implementado** (Server Component SEO + Data Cache `platform-contact` + `sitemap.ts`/`robots.ts` na identidade Azul oficial One Elo, catálogo único `plans-catalog.ts`, vitrine interativa 4 áreas, toggle Mensal × Anual com matriz comparativa e badges *Em breve*, FAQ e CTA integrado ao WhatsApp configurável / Lead — plano unificado [go-to-market-planos-cadastro-landing-plan.md](../plans/go-to-market-planos-cadastro-landing-plan.md)) |
 | 29/11/2026 | [auto-cadastro-igreja-gratuito.md](auto-cadastro-igreja-gratuito.md) | **FT-026: Auto-Cadastro Self-Service de Novas Igrejas no Plano Gratuito (`/comecar`)** | ✅ **Implementado** (Rotas dedicadas `public/signup`, provisionamento atômico `Tenant` `GRATUITO` + `ADMIN` + `Membro` + `FINANCE_MANAGER` + `P2002` handling, Turnstile fail-closed em produção, `/termos` e `/privacidade` LGPD, cookies reutilizados em `auth-cookie.util.ts` e origem `SELF_SERVICE` no `/admin` — plano unificado [go-to-market-planos-cadastro-landing-plan.md](../plans/go-to-market-planos-cadastro-landing-plan.md)) |
 | 29/11/2026 | [governanca-planos-precos.md](governanca-planos-precos.md) | **FT-025: Matriz Oficial de Planos, Preços, Feature Flags e WhatsApp Comercial Configurável** | ✅ **Implementado** (Gratuito R$ 0 / 50 membros ativos + visitantes ilimitados c/ logo e PDF/PNG síncrono de Escalas e Agenda sem Storage órfão, Essencial R$ 89 / 200 membros, Profissional R$ 149 / ilimitado; `PlanCapabilities` + `PlanEnforcementService` inclusive no Super Admin; `<PlanUpgradeGate />` + `<PlanRestrictedNotice />` + `lockedRoutes`; soft-lock preservando tema/QR já emitidos; `PlatformConfig` + revalidação `SUPER_ADMIN` e gestão de Leads no `/admin` — plano unificado [go-to-market-planos-cadastro-landing-plan.md](../plans/go-to-market-planos-cadastro-landing-plan.md)) |
-| 19/11/2026 | [exportacao-excel-xlsx.md](exportacao-excel-xlsx.md) | **FT-024: Exportação para Excel (`.xlsx`) além de CSV** | ⚪ **Pendente** (Habilitar seletor `XLSX` já previsto no `ExportShell` com formatação nativa via `exceljs` nos 5 módulos) |
+| 19/11/2026 | [exportacao-excel-xlsx.md](exportacao-excel-xlsx.md) | **FT-024: Exportação para Excel (`.xlsx`) além de CSV** | ✅ **Implementado** (Geração server-side em streaming via `exceljs` com payload posicional + body `5mb` isolado + gate `exportXlsx` da `FT-025`, padrão `Excel` nos planos pagos, data/hora na Agenda, 15 campos pós-`FT-021` no Financeiro, anti-Formula Injection e remoção de `"Em breve"` na Landing — plano em [exportacao-excel-xlsx-plan.md](../plans/exportacao-excel-xlsx-plan.md)) |
 | 19/11/2026 | [importacao-extrato-bancario.md](importacao-extrato-bancario.md) | **FT-023: Importação de Extratos Bancários (OFX / CSV / XLSX)** | ⚪ **Pendente** (Parser bancário, preview *dry-run*, anti-duplicidade `FITID`/hash, baixa em pendências e conciliação) |
 | 18/11/2026 | [tema-personalizado-tenant.md](tema-personalizado-tenant.md) | **FT-022: Personalização de Cores e Identidade Visual da Igreja** | ✅ **Implementado** (7 presets curados + color picker HEX com contraste WCAG AA, preview em tempo real e sincronização em portal/login/dashboard/OG) |
 | 18/11/2026 | [dizimos-ofertas-pix-comprovantes.md](dizimos-ofertas-pix-comprovantes.md) | **FT-021: Dízimos e Ofertas Digitais (PIX, Comprovantes e Conciliação)** | ✅ **Implementado** (PIX BRCode EMVCo nos 3 canais — app `/minhas-contribuicoes`, Telão PNG e site público c/ toggle — categorias curadas, storage privado LGPD com Signed URL inline, conciliação assistida e notificações) |

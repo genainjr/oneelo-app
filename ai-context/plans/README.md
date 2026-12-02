@@ -13,6 +13,13 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 - Cada etapa deve conter seu checklist (`- [ ]`) com itens verificáveis, sub-itens também com `- [ ]` (proibido usar bullets simples `- ` sem caixa de marcação), desmembramento granular por arquivo/módulo (proibido condensar múltiplos arquivos num único checkbox) e o `- [ ] Critério de validação da etapa: ...`. Os `Critérios de Aceite Gerais` ao final do plano também devem usar `- [ ]`.
 - Não é permitido substituir a estrutura de etapas por agrupamentos genéricos que impeçam o workflow de parada para autorização do usuário entre etapas.
 
+## Dezembro de 2026
+
+| Criação | Documento | Assunto |
+|---|---|---|
+| 01/12/2026 | [escalas-ministerios-performance-plan.md](escalas-ministerios-performance-plan.md) | Otimização de performance no gerenciamento de Escalas e Ministérios |
+| 01/12/2026 | [exportacao-excel-xlsx-plan.md](exportacao-excel-xlsx-plan.md) | Exportação para Excel (`.xlsx`) além de CSV nos 5 Módulos (FT-024 — Concluído) |
+
 ## Novembro de 2026
 
 | Criação | Documento | Assunto |

@@ -61,9 +61,16 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
   it('sinaliza itens de roadmap explicitamente com comingSoon na matriz comparativa', () => {
     const allRows = PLAN_COMPARISON_SECTIONS.flatMap((s) => s.rows);
     const comingSoonRows = allRows.filter((r) => r.comingSoon);
-    assert.ok(comingSoonRows.length >= 3);
+    assert.ok(comingSoonRows.length >= 2);
     assert.ok(comingSoonRows.some((r) => r.feature.includes('OFX')));
-    assert.ok(comingSoonRows.some((r) => r.feature.includes('Excel')));
+    assert.equal(
+      comingSoonRows.some((r) => r.feature.includes('Excel')),
+      false,
+    );
+    const excelRow = allRows.find((r) => r.feature.includes('Excel'));
+    assert.ok(excelRow);
+    assert.equal(excelRow.values.BASICO.included, true);
+    assert.equal(excelRow.values.BASICO.label, 'Incluso');
   });
 
   it('monta URL de WhatsApp comercial interpolando plano, ciclo e igreja', () => {
