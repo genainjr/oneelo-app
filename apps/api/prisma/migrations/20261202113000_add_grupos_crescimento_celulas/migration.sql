@@ -20,31 +20,31 @@ CREATE TYPE "StatusPresencaGrupo" AS ENUM ('PRESENT', 'ABSENT', 'EXCUSED');
 ALTER TABLE "tb_tenant" ADD COLUMN     "group_terminology" "GroupTerminology" NOT NULL DEFAULT 'GROWTH_GROUPS';
 
 -- DropEnum
-DROP TYPE "AcaoAuditoria";
+DROP TYPE IF EXISTS "AcaoAuditoria";
 
 -- DropEnum
-DROP TYPE "MinistryRole";
+DROP TYPE IF EXISTS "MinistryRole";
 
 -- DropEnum
-DROP TYPE "Plano";
+DROP TYPE IF EXISTS "Plano";
 
 -- DropEnum
-DROP TYPE "Role";
+DROP TYPE IF EXISTS "Role";
 
 -- DropEnum
-DROP TYPE "StatusAssinatura";
+DROP TYPE IF EXISTS "StatusAssinatura";
 
 -- DropEnum
-DROP TYPE "StatusConfirmacao";
+DROP TYPE IF EXISTS "StatusConfirmacao";
 
 -- DropEnum
-DROP TYPE "StatusEscala";
+DROP TYPE IF EXISTS "StatusEscala";
 
 -- DropEnum
-DROP TYPE "StatusEvento";
+DROP TYPE IF EXISTS "StatusEvento";
 
 -- DropEnum
-DROP TYPE "StatusMembro";
+DROP TYPE IF EXISTS "StatusMembro";
 
 -- CreateTable
 CREATE TABLE "tb_group" (
