@@ -310,6 +310,7 @@ export default function GruposVisualizacaoPage() {
             const isParticipant = myGroupIds.has(grupo.id);
             const canViewHistory =
               isAdminOrStaff || myLeaderGroupIds.has(grupo.id);
+            const canViewMembers = isAdminOrStaff || isParticipant;
             const members = grupo.membros ?? [];
             const membersCount = grupo.activeMembersCount ?? members.length;
             const leaders = members.filter(
@@ -406,30 +407,34 @@ export default function GruposVisualizacaoPage() {
                 </div>
 
                 {/* Ações inline padrão Gerenciar */}
-                <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-3">
-                  {canViewHistory && (
-                    <button
-                      type="button"
-                      onClick={() => void toggleHistory(grupo.id)}
-                      aria-expanded={isHistoryOpen}
-                      className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 shadow-xs transition hover:bg-gray-50"
-                    >
-                      {isHistoryOpen ? 'Minimizar histórico' : 'Mostrar histórico'}
-                    </button>
-                  )}
+                {(canViewHistory || canViewMembers) && (
+                  <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-3">
+                    {canViewHistory && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleHistory(grupo.id)}
+                        aria-expanded={isHistoryOpen}
+                        className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 shadow-xs transition hover:bg-gray-50"
+                      >
+                        {isHistoryOpen ? 'Minimizar histórico' : 'Mostrar histórico'}
+                      </button>
+                    )}
 
-                  <button
-                    type="button"
-                    onClick={() => toggleMembers(grupo.id)}
-                    aria-expanded={isMembersOpen}
-                    className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 shadow-xs transition hover:bg-gray-50"
-                  >
-                    {isMembersOpen ? 'Minimizar membros' : 'Mostrar membros'}
-                  </button>
-                </div>
+                    {canViewMembers && (
+                      <button
+                        type="button"
+                        onClick={() => toggleMembers(grupo.id)}
+                        aria-expanded={isMembersOpen}
+                        className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 shadow-xs transition hover:bg-gray-50"
+                      >
+                        {isMembersOpen ? 'Minimizar membros' : 'Mostrar membros'}
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {/* Painel expansível: Membros */}
-                {isMembersOpen && (
+                {canViewMembers && isMembersOpen && (
                   <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 p-3">
                     {members.length === 0 ? (
                       <p className="text-xs text-gray-500">

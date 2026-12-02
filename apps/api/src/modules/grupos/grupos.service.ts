@@ -204,13 +204,20 @@ export class GruposService {
     });
 
     return grupos.map((g) => {
-      const canSeePrivateAddress =
+      const canSeePrivateDetails =
         canSeeAllAddresses || activeParticipantGroupIds.has(g.id);
       return {
         ...g,
-        endereco: canSeePrivateAddress ? g.endereco : null,
-        complemento: canSeePrivateAddress ? g.complemento : null,
-        linkOnline: canSeePrivateAddress ? g.linkOnline : null,
+        endereco: canSeePrivateDetails ? g.endereco : null,
+        complemento: canSeePrivateDetails ? g.complemento : null,
+        linkOnline: canSeePrivateDetails ? g.linkOnline : null,
+        membros: canSeePrivateDetails
+          ? g.membros
+          : g.membros.filter(
+              (m) =>
+                m.role === GrupoMembroRole.LEADER ||
+                m.role === GrupoMembroRole.CO_LEADER,
+            ),
         activeMembersCount: g.membros.length,
       };
     });
