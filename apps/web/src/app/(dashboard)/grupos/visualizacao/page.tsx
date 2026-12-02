@@ -246,7 +246,12 @@ export default function GruposVisualizacaoPage() {
       >
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 items-end">
           <FilterInput
-            label="Buscar"
+            type="search"
+            label={
+              groupLabels.singular === 'Célula'
+                ? 'Nome da célula'
+                : `Nome do ${groupLabels.singular.toLowerCase()}`
+            }
             value={formState.search}
             onChange={(e) =>
               setFormState((prev) => ({ ...prev, search: e.target.value }))

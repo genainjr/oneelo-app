@@ -545,7 +545,8 @@ export default function MinisteriosPage() {
       >
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-3 items-end">
           <FilterInput
-            label="Buscar"
+            type="search"
+            label={t('view.filter.nameLabel')}
             value={filterForm.search}
             onChange={(e) =>
               setFilterForm((prev) => ({ ...prev, search: e.target.value }))
