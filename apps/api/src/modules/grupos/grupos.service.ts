@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import {
   GrupoMembroRole,
+  PerfilGrupo,
   Prisma,
   Role,
   StatusEncontroGrupo,
@@ -27,6 +28,16 @@ import {
   parseCivilDateToUtcDate,
 } from './grupos-health.helper';
 
+function normalizePerfis(
+  perfis?: PerfilGrupo[],
+  fallbackPerfil?: PerfilGrupo,
+): PerfilGrupo[] {
+  const source = perfis && perfis.length > 0 ? perfis : fallbackPerfil ? [fallbackPerfil] : [];
+  const unique = Array.from(new Set(source));
+  const specific = unique.filter((p) => p !== PerfilGrupo.MISTO);
+  return specific.length > 0 ? specific : [PerfilGrupo.MISTO];
+}
+
 @Injectable()
 export class GruposService {
   constructor(
@@ -40,7 +51,7 @@ export class GruposService {
         tenantId,
         nome: dto.nome.trim(),
         descricao: dto.descricao?.trim() || null,
-        perfil: dto.perfil,
+        perfis: normalizePerfis(dto.perfis, dto.perfil),
         modalidade: dto.modalidade,
         frequencia: dto.frequencia,
         diaSemana: dto.diaSemana ?? null,
@@ -66,7 +77,7 @@ export class GruposService {
     }
 
     if (filters.status) where.status = filters.status;
-    if (filters.perfil) where.perfil = filters.perfil;
+    if (filters.perfil) where.perfis = { has: filters.perfil };
     if (filters.modalidade) where.modalidade = filters.modalidade;
     if (filters.diaSemana !== undefined) where.diaSemana = filters.diaSemana;
     if (filters.bairro?.trim()) {
@@ -259,7 +270,9 @@ export class GruposService {
       data: {
         ...(dto.nome !== undefined ? { nome: dto.nome.trim() } : {}),
         ...(dto.descricao !== undefined ? { descricao: dto.descricao?.trim() || null } : {}),
-        ...(dto.perfil !== undefined ? { perfil: dto.perfil } : {}),
+        ...(dto.perfis !== undefined || dto.perfil !== undefined
+          ? { perfis: normalizePerfis(dto.perfis, dto.perfil) }
+          : {}),
         ...(dto.modalidade !== undefined ? { modalidade: dto.modalidade } : {}),
         ...(dto.frequencia !== undefined ? { frequencia: dto.frequencia } : {}),
         ...(dto.diaSemana !== undefined ? { diaSemana: dto.diaSemana } : {}),
@@ -311,38 +324,64 @@ export class GruposService {
   ) {
     await this.authorization.assertCanManageGroup(user, grupoId);
 
-    const [grupo, membro] = await Promise.all([
+    const ids = Array.from(
+      new Set([
+        ...(dto.membroIds ?? []),
+        ...(dto.membroId ? [dto.membroId] : []),
+      ]),
+    );
+    if (ids.length === 0) {
+      throw new BadRequestException('Selecione ao menos um membro.');
+    }
+
+    const [grupo, membros] = await Promise.all([
       this.prisma.grupo.findFirst({ where: { id: grupoId, tenantId }, select: { id: true } }),
-      this.prisma.client.membro.findFirst({
-        where: { id: dto.membroId, tenantId },
+      this.prisma.client.membro.findMany({
+        where: { id: { in: ids }, tenantId },
         select: { id: true },
       }),
     ]);
 
     if (!grupo) throw new NotFoundException('Grupo não encontrado.');
-    if (!membro) throw new NotFoundException('Membro não encontrado neste tenant.');
+    if (membros.length !== ids.length) {
+      throw new NotFoundException('Um ou mais membros não foram encontrados neste tenant.');
+    }
 
-    return this.prisma.grupoMembro.upsert({
-      where: {
-        grupoId_membroId: { grupoId, membroId: dto.membroId },
-      },
-      create: {
-        tenantId,
-        grupoId,
-        membroId: dto.membroId,
-        role: dto.role ?? GrupoMembroRole.MEMBER,
-        isHost: dto.isHost ?? false,
-        ativo: true,
-        entrouEm: new Date(),
-      },
-      update: {
-        ativo: true,
-        saiuEm: null,
-        entrouEm: new Date(),
-        ...(dto.role !== undefined ? { role: dto.role } : {}),
-        ...(dto.isHost !== undefined ? { isHost: dto.isHost } : {}),
-      },
-    });
+    const now = new Date();
+    const results = await this.prisma.$transaction(
+      ids.map((membroId) =>
+        this.prisma.grupoMembro.upsert({
+          where: {
+            grupoId_membroId: { grupoId, membroId },
+          },
+          create: {
+            tenantId,
+            grupoId,
+            membroId,
+            role: dto.role ?? GrupoMembroRole.MEMBER,
+            isHost: dto.isHost ?? false,
+            ativo: true,
+            entrouEm: now,
+          },
+          update: {
+            ativo: true,
+            saiuEm: null,
+            entrouEm: now,
+            ...(dto.role !== undefined ? { role: dto.role } : {}),
+            ...(dto.isHost !== undefined ? { isHost: dto.isHost } : {}),
+          },
+        }),
+      ),
+    );
+
+    if (ids.length === 1 && dto.membroId && !dto.membroIds) {
+      return results[0];
+    }
+
+    return {
+      addedCount: results.length,
+      items: results,
+    };
   }
 
   async updateMembro(
@@ -830,7 +869,7 @@ export class GruposService {
             id: true,
             nome: true,
             descricao: true,
-            perfil: true,
+            perfis: true,
             modalidade: true,
             diaSemana: true,
             horario: true,

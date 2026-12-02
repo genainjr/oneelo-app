@@ -879,7 +879,7 @@ export interface Grupo {
   tenantId: string;
   nome: string;
   descricao?: string | null;
-  perfil: PerfilGrupo;
+  perfis: PerfilGrupo[];
   modalidade: 'PRESENCIAL' | 'ONLINE' | 'HIBRIDO';
   diaSemana?: number | null;
   horario?: string | null;

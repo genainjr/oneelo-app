@@ -155,7 +155,7 @@ export default function GruposVisualizacaoPage() {
   }
 
   const items = rawItems.filter((g) => {
-    if (appliedFilters.perfil && g.perfil !== appliedFilters.perfil) return false;
+    if (appliedFilters.perfil && !(g.perfis ?? ['MISTO']).includes(appliedFilters.perfil)) return false;
     if (appliedFilters.search.trim()) {
       const q = appliedFilters.search.trim().toLowerCase();
       const hay = `${g.nome} ${g.bairro ?? ''} ${g.cidade ?? ''}`.toLowerCase();
@@ -340,11 +340,14 @@ export default function GruposVisualizacaoPage() {
                         >
                           {grupo.status === 'ATIVO' ? 'Ativo' : 'Em pausa'}
                         </span>
-                        {grupo.perfil !== 'MISTO' && (
-                          <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
-                            {PERFIL_LABELS[grupo.perfil]}
+                        {(grupo.perfis ?? []).filter((p) => p !== 'MISTO').map((p) => (
+                          <span
+                            key={p}
+                            className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600"
+                          >
+                            {PERFIL_LABELS[p]}
                           </span>
-                        )}
+                        ))}
                         <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
                           {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
                         </span>

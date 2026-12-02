@@ -241,6 +241,7 @@ describe('sidebar-navigation — BASIC (todas as variações)', () => {
       [
         { href: '/personal-panel', iconKey: 'personalPanel' },
         { href: '/minhas-escalas', iconKey: 'schedules' },
+        { href: '/grupos/visualizacao', iconKey: 'groups' },
         { href: '/minhas-contribuicoes', iconKey: 'contributions' },
       ],
     );
@@ -388,6 +389,7 @@ describe('sidebar-navigation — BASIC (todas as variações)', () => {
         { href: '/minhas-escalas', iconKey: 'schedules' },
         { href: '/escalas/visualizacao', iconKey: 'schedules' },
         { href: '/agenda/visualizacao', iconKey: 'agenda' },
+        { href: '/grupos/visualizacao', iconKey: 'groups' },
         { href: '/minhas-contribuicoes', iconKey: 'contributions' },
       ],
     );
@@ -402,7 +404,7 @@ describe('sidebar-navigation — BASIC (todas as variações)', () => {
     assert.equal(noMinGroups[0].labelKey, undefined);
     assert.deepEqual(
       noMinGroups[0].items.map((i) => i.href),
-      ['/personal-panel', '/agenda/visualizacao', '/minhas-contribuicoes'],
+      ['/personal-panel', '/agenda/visualizacao', '/grupos/visualizacao', '/minhas-contribuicoes'],
     );
   });
 });
@@ -539,7 +541,26 @@ describe('sidebar-navigation — isNavHrefActive e isNavSectionActive', () => {
     assert.equal(isNavSectionActive('/configuracoes/site', configItem), false);
   });
 
-  it('oculta /grupos para BASIC sem participação, exibe visualização para participante e gestão para líder', () => {
+  it('exibe /grupos/visualizacao para BASIC mesmo sem participação e gestão para líder', () => {
+    const basicWithoutGroup = makeUser({
+      role: 'BASIC',
+      membro: {
+        id: 'm-0',
+        nome: 'Visitante/Membro',
+        status: 'ATIVO',
+        grupos: [],
+      },
+    });
+    const noGroupSidebar = buildSidebarGroups({
+      user: basicWithoutGroup,
+      hasMySchedules: false,
+      hasSchedulesView: false,
+    });
+    assert.ok(
+      findItem(findGroup(noGroupSidebar, 'personal'), '/grupos/visualizacao'),
+    );
+    assert.equal(findGroup(noGroupSidebar, 'management'), undefined);
+
     const basicMember = makeUser({
       role: 'BASIC',
       membro: {

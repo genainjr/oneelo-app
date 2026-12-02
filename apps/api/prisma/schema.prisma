@@ -1248,7 +1248,7 @@ model Grupo {
   tenantId    String          @map("tenant_id")
   nome        String          @map("name")
   descricao   String?         @map("description")
-  perfil      PerfilGrupo     @default(MISTO) @map("profile")
+  perfis      PerfilGrupo[]   @default([MISTO]) @map("profiles")
   modalidade  ModalidadeCulto @default(PRESENCIAL) @map("modality")
   frequencia  FrequenciaGrupo @default(SEMANAL) @map("frequency")
   diaSemana   Int?            @map("weekday")
