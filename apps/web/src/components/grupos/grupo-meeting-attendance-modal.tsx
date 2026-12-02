@@ -110,7 +110,7 @@ export function GrupoMeetingAttendanceModal({
         .catch((err) => {
           if (cancelled) return;
           setError(
-            err instanceof Error ? err.message : 'Erro ao carregar participantes.',
+            err instanceof Error ? err.message : 'Erro ao carregar membros.',
           );
         })
         .finally(() => {
@@ -280,7 +280,7 @@ export function GrupoMeetingAttendanceModal({
               <div>
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-gray-600">
-                    Participantes ({presentCount}/{detail?.membros.length ?? 0} presentes)
+                    Membros ({presentCount}/{detail?.membros.length ?? 0} presentes)
                   </span>
                 </div>
 
@@ -290,7 +290,7 @@ export function GrupoMeetingAttendanceModal({
                   </div>
                 ) : (detail?.membros.length ?? 0) === 0 ? (
                   <p className="rounded-xl border border-dashed border-gray-200 py-5 text-center text-xs text-gray-500">
-                    Nenhum participante fixo vinculado. Você ainda pode registrar visitantes abaixo.
+                    Nenhum membro fixo vinculado. Você ainda pode registrar visitantes abaixo.
                   </p>
                 ) : (
                   <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">

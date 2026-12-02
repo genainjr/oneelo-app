@@ -575,7 +575,7 @@ export default function PersonalPanelPage() {
                         ? 'Líder'
                         : gm.role === 'CO_LEADER'
                           ? 'Co-líder'
-                          : 'Participante'}
+                          : 'Membro'}
                       {gm.isHost ? ' · Anfitrião' : ''}
                     </p>
                   </div>

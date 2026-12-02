@@ -947,11 +947,11 @@
     "backToDashboard": "Voltar ao Dashboard"
   },
   "groups": {
-    "subtitle": "Acompanhe grupos, participantes, frequência e registos de encontros",
+    "subtitle": "Acompanhe grupos, membros, frequência e registos de encontros",
     "newGroup": "Novo Grupo",
     "editGroup": "Editar Grupo",
     "recordAttendance": "Registar Encontro",
-    "manageMembers": "Gerir Participantes",
+    "manageMembers": "Gerir Membros",
     "searchPlaceholder": "Procurar por nome ou zona...",
     "allStatuses": "Todos os estados",
     "allDays": "Todos os dias",
