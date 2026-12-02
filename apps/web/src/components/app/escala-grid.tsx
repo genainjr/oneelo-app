@@ -46,6 +46,7 @@ function getEscalaDiaDateKey(dia: EscalaDia) {
 interface EscalaGridProps {
   escala: Escala;
   ministryMembers: MinisterioMembro[];
+  initialEventosElegiveis?: EventoElegivelEscala[];
   canManage: boolean;
   onAddMembro: (diaId: string, membroId: string, funcaoId: string) => Promise<void>;
   onRemoveMembro: (itemId: string) => Promise<void>;
@@ -141,6 +142,7 @@ function DayEventContext({
 export function EscalaGrid({
   escala,
   ministryMembers,
+  initialEventosElegiveis,
   canManage,
   onAddMembro,
   onRemoveMembro,
@@ -160,11 +162,53 @@ export function EscalaGrid({
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const dragIdRef = useRef<string | null>(null);
   const [orderedDiaIds, setOrderedDiaIds] = useState<string[] | null>(null);
-  const [eventosElegiveis, setEventosElegiveis] = useState<EventoElegivelEscala[]>([]);
+  const [fetchedEventosElegiveis, setFetchedEventosElegiveis] = useState<EventoElegivelEscala[]>(
+    () => initialEventosElegiveis ?? [],
+  );
   const [loadingEventos, setLoadingEventos] = useState(false);
   const [eventosError, setEventosError] = useState(false);
   const [eventosRetry, setEventosRetry] = useState(0);
+  const eventosElegiveis =
+    eventosRetry === 0 && initialEventosElegiveis !== undefined
+      ? initialEventosElegiveis
+      : fetchedEventosElegiveis;
   const [diasMinimizados, setDiasMinimizados] = useState<Set<string>>(() => new Set());
+  const [removingItemIds, setRemovingItemIds] = useState<Set<string>>(() => new Set());
+
+  const eligibleMembersByFuncao = useMemo(() => {
+    const sortedMembers = ministryMembers
+      .filter((m) => m.podeSerEscalado)
+      .slice()
+      .sort((a, b) => (a.membro?.nome ?? '').localeCompare(b.membro?.nome ?? '', 'pt-BR'));
+
+    const map = new Map<string, MinisterioMembro[]>();
+    for (const funcao of funcoes) {
+      map.set(
+        funcao.id,
+        sortedMembers.filter(
+          (m) =>
+            !m.funcoesDisponiveis?.length ||
+            m.funcoesDisponiveis.some((fd) => fd.funcaoId === funcao.id),
+        ),
+      );
+    }
+    return map;
+  }, [ministryMembers, funcoes]);
+
+  async function handleRemoveMembroClick(itemId: string) {
+    if (removingItemIds.has(itemId)) return;
+    setRemovingItemIds((prev) => new Set(prev).add(itemId));
+    try {
+      await onRemoveMembro(itemId);
+    } finally {
+      setRemovingItemIds((prev) => {
+        const next = new Set(prev);
+        next.delete(itemId);
+        return next;
+      });
+    }
+  }
+
   const baseDias = useMemo(() => getDias(escala), [escala]);
   const dias = useMemo(() => {
     if (!orderedDiaIds) return baseDias;
@@ -181,6 +225,10 @@ export function EscalaGrid({
       return;
     }
 
+    if (initialEventosElegiveis !== undefined && eventosRetry === 0) {
+      return;
+    }
+
     let active = true;
     Promise.resolve().then(() => {
       if (active) {
@@ -194,7 +242,7 @@ export function EscalaGrid({
       ano: escala.ano,
     })
       .then((eventos) => {
-        if (active) setEventosElegiveis(Array.isArray(eventos) ? eventos : []);
+        if (active) setFetchedEventosElegiveis(Array.isArray(eventos) ? eventos : []);
       })
       .catch(() => {
         if (active) setEventosError(true);
@@ -206,7 +254,7 @@ export function EscalaGrid({
     return () => {
       active = false;
     };
-  }, [canManage, escala.ano, escala.mes, escala.ministerioId, escala.status, eventosRetry, getEventosElegiveis]);
+  }, [canManage, escala.ano, escala.mes, escala.ministerioId, escala.status, eventosRetry, getEventosElegiveis, initialEventosElegiveis]);
 
   if (funcoes.length === 0) {
     return (
@@ -389,8 +437,9 @@ export function EscalaGrid({
                                   {canManage && (
                                     <button
                                       type="button"
-                                      onClick={() => onRemoveMembro(item.id)}
-                                      className="rounded-lg border border-red-100 p-1.5 text-red-400 transition-colors hover:bg-red-50"
+                                      disabled={removingItemIds.has(item.id)}
+                                      onClick={() => handleRemoveMembroClick(item.id)}
+                                      className="rounded-lg border border-red-100 p-1.5 text-red-400 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                                     >
                                       <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -407,7 +456,7 @@ export function EscalaGrid({
                             <CellMemberSelect
                               diaId={dia.id}
                               funcaoId={funcao.id}
-                              membros={ministryMembers}
+                              eligibleMembers={eligibleMembersByFuncao.get(funcao.id) ?? []}
                               cellAssigned={cellItems.map((item) => item.membroId)}
                               dayAssigned={dayAssignedMemberIds}
                               onAdd={onAddMembro}
@@ -603,8 +652,9 @@ export function EscalaGrid({
                                 {canManage && (
                                   <button
                                     type="button"
-                                    onClick={() => onRemoveMembro(item.id)}
-                                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-red-100 bg-white text-red-300 opacity-70 transition-all hover:bg-red-50 hover:text-red-600 hover:opacity-100 group-hover/item:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200"
+                                    disabled={removingItemIds.has(item.id)}
+                                    onClick={() => handleRemoveMembroClick(item.id)}
+                                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-red-100 bg-white text-red-300 opacity-70 transition-all hover:bg-red-50 hover:text-red-600 hover:opacity-100 group-hover/item:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-40"
                                   >
                                     <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -617,7 +667,7 @@ export function EscalaGrid({
                               <CellMemberSelect
                                 diaId={dia.id}
                                 funcaoId={funcao.id}
-                                membros={ministryMembers}
+                                eligibleMembers={eligibleMembersByFuncao.get(funcao.id) ?? []}
                                 cellAssigned={cellItems.map((item) => item.membroId)}
                                 dayAssigned={dayAssignedMemberIds}
                                 onAdd={onAddMembro}
@@ -729,7 +779,7 @@ function AddDayControls({
 interface CellMemberSelectProps {
   diaId: string;
   funcaoId: string;
-  membros: MinisterioMembro[];
+  eligibleMembers: MinisterioMembro[];
   cellAssigned: string[];
   dayAssigned?: string[];
   onAdd: (diaId: string, membroId: string, funcaoId: string) => Promise<void>;
@@ -739,7 +789,7 @@ interface CellMemberSelectProps {
 function CellMemberSelect({
   diaId,
   funcaoId,
-  membros,
+  eligibleMembers,
   cellAssigned,
   dayAssigned,
   onAdd,
@@ -748,15 +798,11 @@ function CellMemberSelect({
   const [value, setValue] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const options = membros
-    .filter((ministerioMembro) => {
-      // Bloqueia apenas se o membro já estiver atribuído a esta mesma função no dia
-      if (cellAssigned.includes(ministerioMembro.membroId)) return false;
-      if (!ministerioMembro.podeSerEscalado) return false;
-      if (!ministerioMembro.funcoesDisponiveis?.length) return true;
-      return ministerioMembro.funcoesDisponiveis.some((funcao) => funcao.funcaoId === funcaoId);
-    })
-    .sort((a, b) => (a.membro?.nome ?? '').localeCompare(b.membro?.nome ?? '', 'pt-BR'));
+  const assignedSet = useMemo(() => new Set(cellAssigned), [cellAssigned]);
+  const options = useMemo(
+    () => eligibleMembers.filter((m) => !assignedSet.has(m.membroId)),
+    [eligibleMembers, assignedSet],
+  );
 
   async function handleChange(event: React.ChangeEvent<HTMLSelectElement>) {
     const membroId = event.target.value;

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import {
   EventoTipo,
   Prisma,
@@ -713,6 +713,40 @@ describe('EscalasService - criação baseada em eventos', () => {
     expect(result).toBeDefined();
     expect(prisma.escalaItem.upsert).toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('bloqueia BASIC sem lideranca com 403 mesmo quando escala estiver ENCERRADA', async () => {
+    const { service, prisma, escalaDiaId, membroId, funcaoId } = createAssignmentContext(true);
+    prisma.escalaDia.findUnique.mockResolvedValue({
+      id: escalaDiaId,
+      data: new Date('2026-04-12T03:00:00.000Z'),
+      evento: null,
+      escala: {
+        id: 'escala-1',
+        tenantId,
+        ministerioId: 'min-1',
+        status: StatusEscala.ENCERRADA,
+        ministerio: { id: 'min-1', nome: 'Louvor' },
+      },
+    });
+    prisma.ministerioMembro.findFirst = jest.fn().mockResolvedValue(null);
+
+    const basicSemAcesso: JwtPayload = {
+      sub: 'user-basic-1',
+      email: 'basic@igreja.com',
+      role: Role.BASIC,
+      tenantId,
+      memberId: 'membro-sem-acesso',
+    };
+
+    await expect(
+      service.addMembro(
+        tenantId,
+        escalaDiaId,
+        { escalaDiaId, membroId, ministerioFuncaoId: funcaoId },
+        basicSemAcesso,
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 });
 

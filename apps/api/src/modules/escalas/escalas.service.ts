@@ -1542,52 +1542,117 @@ export class EscalasService {
       throw new NotFoundException('Dia não encontrado.');
     }
 
-    if (user.role === Role.BASIC) {
-      await this.checkMinistryAccess(escala.ministerioId, user.memberId);
-    }
+    const { start, end } = this.getDateRangeForScheduleDay(dia.data);
 
-    this.assertEscalaAbertaParaEdicao(escala.status);
-
-    const [funcao, vinculoMinisterial] = await Promise.all([
-      this.prisma.ministerioFuncao.findFirst({
-        where: {
-          id: dto.ministerioFuncaoId,
-          ministerioId: escala.ministerioId,
-        },
-        select: {
-          id: true,
-          nome: true,
-          localAtuacao: true,
-          segmentos: {
-            include: {
-              segmento: {
-                select: { id: true, nome: true, ordem: true },
+    const [accessError, funcao, vinculoMinisterial, itensExistentesNoDia] =
+      await Promise.all([
+        user.role === Role.BASIC
+          ? this.checkMinistryAccess(escala.ministerioId, user.memberId)
+              .then(() => null)
+              .catch((err: unknown) => err)
+          : Promise.resolve(null),
+        this.prisma.ministerioFuncao.findFirst({
+          where: {
+            id: dto.ministerioFuncaoId,
+            ministerioId: escala.ministerioId,
+          },
+          select: {
+            id: true,
+            nome: true,
+            localAtuacao: true,
+            segmentos: {
+              select: {
+                segmento: {
+                  select: { id: true, nome: true, ordem: true },
+                },
               },
             },
           },
-        },
-      }),
-      this.prisma.ministerioMembro.findUnique({
-        where: {
-          ministerioId_membroId: {
-            ministerioId: escala.ministerioId,
-            membroId: dto.membroId,
-          },
-        },
-        include: {
-          membro: {
-            select: {
-              tenantId: true,
-              status: true,
-              deletedAt: true,
-              nome: true,
-              nomeExibicao: true,
+        }),
+        this.prisma.ministerioMembro.findUnique({
+          where: {
+            ministerioId_membroId: {
+              ministerioId: escala.ministerioId,
+              membroId: dto.membroId,
             },
           },
-          funcoesDisponiveis: { select: { funcaoId: true } },
-        },
-      }),
-    ]);
+          select: {
+            podeSerEscalado: true,
+            membro: {
+              select: {
+                tenantId: true,
+                status: true,
+                deletedAt: true,
+                nome: true,
+                nomeExibicao: true,
+              },
+            },
+            funcoesDisponiveis: { select: { funcaoId: true } },
+          },
+        }),
+        this.prisma.escalaItem.findMany({
+          where: {
+            membroId: dto.membroId,
+            NOT: {
+              escalaDiaId: diaId,
+              ministerioFuncaoId: dto.ministerioFuncaoId,
+            },
+            escalaDia: {
+              data: {
+                gte: start,
+                lte: end,
+              },
+              escala: {
+                tenantId,
+              },
+            },
+          },
+          select: {
+            id: true,
+            membroId: true,
+            funcao: {
+              select: {
+                id: true,
+                nome: true,
+                localAtuacao: true,
+                ministerio: { select: { nome: true } },
+                segmentos: {
+                  select: {
+                    segmento: {
+                      select: { id: true, nome: true, ordem: true },
+                    },
+                  },
+                },
+              },
+            },
+            escalaDia: {
+              select: {
+                id: true,
+                data: true,
+                evento: {
+                  select: {
+                    id: true,
+                    titulo: true,
+                    dataInicio: true,
+                    dataFim: true,
+                  },
+                },
+                escala: {
+                  select: {
+                    ministerio: { select: { nome: true } },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ]);
+
+    if (accessError) {
+      throw accessError;
+    }
+
+    this.assertEscalaAbertaParaEdicao(escala.status);
 
     if (!funcao)
       throw new BadRequestException(
@@ -1618,62 +1683,6 @@ export class EscalasService {
         'O membro selecionado não está disponível para esta função.',
       );
     }
-
-    const { start, end } = this.getDateRangeForScheduleDay(dia.data);
-    const itensExistentesNoDia = await this.prisma.escalaItem.findMany({
-      where: {
-        membroId: dto.membroId,
-        NOT: {
-          escalaDiaId: diaId,
-          ministerioFuncaoId: dto.ministerioFuncaoId,
-        },
-        escalaDia: {
-          data: {
-            gte: start,
-            lte: end,
-          },
-          escala: {
-            tenantId,
-          },
-        },
-      },
-      include: {
-        funcao: {
-          select: {
-            id: true,
-            nome: true,
-            localAtuacao: true,
-            ministerio: { select: { nome: true } },
-            segmentos: {
-              include: {
-                segmento: {
-                  select: { id: true, nome: true, ordem: true },
-                },
-              },
-            },
-          },
-        },
-        escalaDia: {
-          select: {
-            id: true,
-            data: true,
-            evento: {
-              select: {
-                id: true,
-                titulo: true,
-                dataInicio: true,
-                dataFim: true,
-              },
-            },
-            escala: {
-              select: {
-                ministerio: { select: { nome: true } },
-              },
-            },
-          },
-        },
-      },
-    });
 
     let avisosConfirmadosParaAuditoria: any = null;
 
