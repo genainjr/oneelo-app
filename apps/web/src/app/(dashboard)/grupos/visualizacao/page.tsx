@@ -1,9 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Calendar, Clock, Loader2, MapPin, UserCheck, Users } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import {
+  Calendar,
+  ChevronDown,
+  Clock,
+  History,
+  Home,
+  Loader2,
+  MapPin,
+  Sparkles,
+  UserCheck,
+  Users,
+  Users2,
+} from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PageHeader } from '@/components/app/page-header';
+import { StatCard } from '@/components/app/stat-card';
+import { EntityCard } from '@/components/app/entity-card';
 import { EmptyState } from '@/components/app/empty-state';
 import { PlanRestrictedNotice } from '@/components/app/plan-upgrade-gate';
 import { FilterActions, FilterShell } from '@/components/app/filter-shell';
@@ -13,11 +27,10 @@ import { useAuthUser } from '@/contexts/auth-user-context';
 import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 import {
   getGrupoEncontros,
-  useGrupos,
   useGruposVisualizacao,
   type GrupoEncontroItem,
 } from '@/hooks/use-grupos';
-import type { FrequenciaGrupo, PerfilGrupo } from '@/types';
+import type { FrequenciaGrupo, GrupoMembroRole, PerfilGrupo } from '@/types';
 
 const WEEKDAY_NAMES: Record<number, string> = {
   0: 'Domingo',
@@ -32,7 +45,7 @@ const WEEKDAY_NAMES: Record<number, string> = {
 const PERFIL_LABELS: Record<PerfilGrupo, string> = {
   MISTO: 'Geral',
   CASAIS: 'Casais',
-  JOVENS: 'Jovens (18+)',
+  JOVENS: 'Jovens',
   ADOLESCENTES: 'Adolescentes (12–17)',
   MULHERES: 'Mulheres',
   HOMENS: 'Homens',
@@ -44,6 +57,12 @@ const FREQUENCIA_LABELS: Record<FrequenciaGrupo, string> = {
   QUINZENAL: 'Quinzenal',
   MENSAL: 'Mensal',
   SOB_DEMANDA: 'Sob demanda',
+};
+
+const ROLE_LABELS: Record<GrupoMembroRole, string> = {
+  LEADER: 'Líder',
+  CO_LEADER: 'Co-líder',
+  MEMBER: 'Participante',
 };
 
 interface ViewFilters {
@@ -73,14 +92,12 @@ export default function GruposVisualizacaoPage() {
     locale,
   );
   const isAdminOrStaff = user?.role === 'ADMIN' || user?.role === 'STAFF';
-  const isGroupLeader = Boolean(
-    (user?.membro?.grupos ?? []).some(
-      (g) => g.role === 'LEADER' || g.role === 'CO_LEADER',
-    ),
+  const myLeaderGroupIds = new Set(
+    (user?.membro?.grupos ?? [])
+      .filter((g) => g.role === 'LEADER' || g.role === 'CO_LEADER')
+      .map((g) => g.grupoId),
   );
-  const canViewMeetingsHistory = isAdminOrStaff || isGroupLeader;
 
-  const [activeTab, setActiveTab] = useState<'diretorio' | 'encontros'>('diretorio');
   const [appliedFilters, setAppliedFilters] = useState<ViewFilters>(EMPTY_VIEW_FILTERS);
   const { formState, setFormState, handleClear } = useFilterState<ViewFilters>({
     initialState: EMPTY_VIEW_FILTERS,
@@ -89,41 +106,44 @@ export default function GruposVisualizacaoPage() {
   });
   const [onlyMyGroups, setOnlyMyGroups] = useState(false);
 
-  const { items: rawItems, loading, error } = useGruposVisualizacao(isPlanEnabled);
-  const { items: managedGroups } = useGrupos(
-    {},
-    isPlanEnabled && canViewMeetingsHistory,
+  const [expandedMembersId, setExpandedMembersId] = useState<string | null>(null);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [historyById, setHistoryById] = useState<Record<string, GrupoEncontroItem[]>>({});
+  const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
+  const [historyErrorId, setHistoryErrorId] = useState<string | null>(null);
+
+  const { items: rawItems, loading, error, refetch } =
+    useGruposVisualizacao(isPlanEnabled);
+
+  const toggleMembers = useCallback((grupoId: string) => {
+    setExpandedMembersId((current) => (current === grupoId ? null : grupoId));
+  }, []);
+
+  const toggleHistory = useCallback(
+    async (grupoId: string) => {
+      if (expandedHistoryId === grupoId) {
+        setExpandedHistoryId(null);
+        return;
+      }
+      setExpandedHistoryId(grupoId);
+      setHistoryErrorId(null);
+      if (historyById[grupoId]) return;
+
+      setLoadingHistoryId(grupoId);
+      try {
+        const data = await getGrupoEncontros(grupoId);
+        setHistoryById((current) => ({
+          ...current,
+          [grupoId]: Array.isArray(data) ? data : [],
+        }));
+      } catch {
+        setHistoryErrorId(grupoId);
+      } finally {
+        setLoadingHistoryId(null);
+      }
+    },
+    [expandedHistoryId, historyById],
   );
-
-  const [selectedGrupoId, setSelectedGrupoId] = useState<string>('');
-  const [encontros, setEncontros] = useState<GrupoEncontroItem[]>([]);
-  const [loadingEncontros, setLoadingEncontros] = useState(false);
-
-  const effectiveGrupoId = selectedGrupoId || managedGroups[0]?.id || '';
-
-  useEffect(() => {
-    if (!canViewMeetingsHistory || activeTab !== 'encontros' || !effectiveGrupoId) {
-      return;
-    }
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      setLoadingEncontros(true);
-      getGrupoEncontros(effectiveGrupoId)
-        .then((res) => {
-          if (!cancelled) setEncontros(Array.isArray(res) ? res : []);
-        })
-        .catch(() => {
-          if (!cancelled) setEncontros([]);
-        })
-        .finally(() => {
-          if (!cancelled) setLoadingEncontros(false);
-        });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [canViewMeetingsHistory, activeTab, effectiveGrupoId]);
 
   if (!isPlanEnabled) {
     return (
@@ -152,13 +172,28 @@ export default function GruposVisualizacaoPage() {
     ? items.filter((g) => myGroupIds.has(g.id))
     : items;
 
+  const totalParticipantes = rawItems.reduce(
+    (acc, g) => acc + (g.activeMembersCount ?? g.membros?.length ?? 0),
+    0,
+  );
+  const totalLideres = new Set(
+    rawItems.flatMap((g) =>
+      (g.membros ?? [])
+        .filter((m) => m.role === 'LEADER' || m.role === 'CO_LEADER')
+        .map((m) => m.membroId),
+    ),
+  ).size;
+  const totalSemanais = rawItems.filter(
+    (g) => (g.frequencia ?? 'SEMANAL') === 'SEMANAL',
+  ).length;
+
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader
         title={groupLabels.viewTitle}
         description={t('subtitle')}
         action={
-          activeTab === 'diretorio' && myGroupIds.size > 0 ? (
+          myGroupIds.size > 0 ? (
             <button
               type="button"
               onClick={() => setOnlyMyGroups((v) => !v)}
@@ -174,278 +209,331 @@ export default function GruposVisualizacaoPage() {
         }
       />
 
-      {canViewMeetingsHistory && (
-        <div className="flex items-center gap-2 border-b border-gray-200">
-          <button
-            type="button"
-            onClick={() => setActiveTab('diretorio')}
-            className={`border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-              activeTab === 'diretorio'
-                ? 'border-brand text-brand'
-                : 'border-transparent text-gray-500 hover:text-gray-800'
-            }`}
+      {/* Resumo no topo seguindo padrão de Ministérios Visualização */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          title={groupLabels.shortPlural}
+          value={rawItems.length}
+          icon={<Users2 className="h-5 w-5" />}
+          color="brand"
+        />
+        <StatCard
+          title="Participantes"
+          value={totalParticipantes}
+          icon={<Users className="h-5 w-5" />}
+          color="blue"
+        />
+        <StatCard
+          title="Encontros Semanais"
+          value={totalSemanais}
+          icon={<Calendar className="h-5 w-5" />}
+          color="emerald"
+        />
+        <StatCard
+          title="Líderes e Co-líderes"
+          value={totalLideres}
+          icon={<Sparkles className="h-5 w-5" />}
+          color="amber"
+        />
+      </div>
+
+      <FilterShell
+        actions={
+          <FilterActions
+            onClear={handleClear}
+            onReload={() => void refetch()}
+            loading={loading}
+          />
+        }
+      >
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 items-end">
+          <FilterInput
+            label="Buscar"
+            value={formState.search}
+            onChange={(e) =>
+              setFormState((prev) => ({ ...prev, search: e.target.value }))
+            }
+            placeholder={t('searchPlaceholder')}
+          />
+          <FilterSelect
+            label="Perfil"
+            value={formState.perfil}
+            onChange={(e) =>
+              setFormState((prev) => ({
+                ...prev,
+                perfil: e.target.value as '' | PerfilGrupo,
+              }))
+            }
           >
-            Diretório da Comunidade
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('encontros')}
-            className={`border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-              activeTab === 'encontros'
-                ? 'border-brand text-brand'
-                : 'border-transparent text-gray-500 hover:text-gray-800'
-            }`}
-          >
-            Histórico de Encontros
-          </button>
+            <option value="">{t('allProfiles')}</option>
+            {Object.entries(PERFIL_LABELS).map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
+          </FilterSelect>
+        </div>
+      </FilterShell>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
         </div>
       )}
 
-      {activeTab === 'diretorio' ? (
-        <>
-          <FilterShell>
-            <FilterInput
-              label="Buscar"
-              value={formState.search}
-              onChange={(e) =>
-                setFormState((prev) => ({ ...prev, search: e.target.value }))
-              }
-              placeholder={t('searchPlaceholder')}
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-44 rounded-2xl border border-gray-200 bg-white p-5 animate-pulse"
             />
-            <FilterSelect
-              label="Perfil"
-              value={formState.perfil}
-              onChange={(e) =>
-                setFormState((prev) => ({
-                  ...prev,
-                  perfil: e.target.value as '' | PerfilGrupo,
-                }))
-              }
-            >
-              <option value="">{t('allProfiles')}</option>
-              {Object.entries(PERFIL_LABELS).map(([val, label]) => (
-                <option key={val} value={val}>
-                  {label}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterActions onClear={handleClear} />
-          </FilterShell>
+          ))}
+        </div>
+      ) : displayed.length === 0 ? (
+        <EmptyState
+          title={t('emptyTitle')}
+          description="Nenhum grupo ativo encontrado com os filtros informados."
+        />
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 items-start">
+          {displayed.map((grupo) => {
+            const scheduleLabel =
+              grupo.diaSemana !== null && grupo.diaSemana !== undefined
+                ? `${WEEKDAY_NAMES[grupo.diaSemana] ?? ''}${grupo.horario ? ` às ${grupo.horario}` : ''}`
+                : grupo.horario || 'Horário flexível';
+            const locationLabel = [grupo.bairro, grupo.cidade]
+              .filter(Boolean)
+              .join(' · ');
+            const isParticipant = myGroupIds.has(grupo.id);
+            const canViewHistory =
+              isAdminOrStaff || myLeaderGroupIds.has(grupo.id);
+            const members = grupo.membros ?? [];
+            const membersCount = grupo.activeMembersCount ?? members.length;
+            const isMembersOpen = expandedMembersId === grupo.id;
+            const isHistoryOpen = expandedHistoryId === grupo.id;
+            const encontros = historyById[grupo.id] ?? [];
 
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
-            </div>
-          )}
-
-          {loading ? (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-44 rounded-2xl border border-gray-200 bg-white p-5 animate-pulse"
-                />
-              ))}
-            </div>
-          ) : displayed.length === 0 ? (
-            <EmptyState
-              title={t('emptyTitle')}
-              description="Nenhum grupo ativo encontrado com os filtros informados."
-            />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {displayed.map((grupo) => {
-                const scheduleLabel =
-                  grupo.diaSemana !== null && grupo.diaSemana !== undefined
-                    ? `${WEEKDAY_NAMES[grupo.diaSemana] ?? ''}${grupo.horario ? ` às ${grupo.horario}` : ''}`
-                    : grupo.horario || 'Horário flexível';
-                const locationLabel = [grupo.bairro, grupo.cidade]
-                  .filter(Boolean)
-                  .join(' · ');
-                const isParticipant = myGroupIds.has(grupo.id);
-
-                return (
-                  <div
-                    key={grupo.id}
-                    className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-base font-semibold text-gray-900">
-                          {grupo.nome}
-                        </h3>
-                        <div className="mt-1 flex flex-wrap gap-1.5">
-                          {grupo.perfil !== 'MISTO' && (
-                            <span className="inline-block rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
-                              {PERFIL_LABELS[grupo.perfil]}
-                            </span>
-                          )}
-                          <span className="inline-block rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
-                            {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
-                          </span>
-                        </div>
-                      </div>
-                      {isParticipant && (
-                        <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
-                          Participante
+            return (
+              <EntityCard
+                key={grupo.id}
+                className="flex flex-col p-5 justify-between relative overflow-hidden"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-semibold text-gray-900">
+                      {grupo.nome}
+                    </h3>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {grupo.perfil !== 'MISTO' && (
+                        <span className="inline-block rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                          {PERFIL_LABELS[grupo.perfil]}
                         </span>
                       )}
+                      <span className="inline-block rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                        {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
+                      </span>
                     </div>
-
-                    <div className="mt-4 space-y-1.5 text-xs text-gray-600">
-                      <p className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-gray-400" />
-                        {scheduleLabel}
-                      </p>
-                      {locationLabel && (
-                        <p className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 text-gray-400" />
-                          {locationLabel}
-                        </p>
-                      )}
-                      {isParticipant && grupo.endereco && (
-                        <p className="text-xs font-medium text-gray-700">
-                          Endereço: {grupo.endereco}
-                        </p>
-                      )}
-                      <p className="flex items-center gap-1.5">
-                        <Users className="h-3.5 w-3.5 text-gray-400" />
-                        {grupo.activeMembersCount ?? grupo.membros?.length ?? 0}{' '}
-                        participantes
-                      </p>
-                    </div>
-
-                    {(() => {
-                      const lideres = (grupo.membros ?? []).filter(
-                        (m) => m.role === 'LEADER' || m.role === 'CO_LEADER',
-                      );
-                      if (lideres.length === 0) return null;
-                      return (
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                          {lideres.map((l) => (
-                            <span
-                              key={l.id}
-                              className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700"
-                            >
-                              {l.role === 'LEADER' ? 'Líder: ' : 'Co-líder: '}
-                              {l.membro.nomeExibicao || l.membro.nome}
-                            </span>
-                          ))}
-                        </div>
-                      );
-                    })()}
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="space-y-4">
-          {managedGroups.length === 0 ? (
-            <EmptyState
-              title="Nenhum grupo disponível"
-              description="Cadastre um grupo para acompanhar o histórico de encontros."
-            />
-          ) : (
-            <>
-              <div className="max-w-sm">
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Selecionar {groupLabels.singular}
-                </label>
-                <select
-                  value={effectiveGrupoId}
-                  onChange={(e) => setSelectedGrupoId(e.target.value)}
-                  className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
-                >
-                  {managedGroups.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {loadingEncontros ? (
-                <div className="flex items-center justify-center py-10 text-gray-400">
-                  <Loader2 className="h-5 w-5 animate-spin" />
+                  {isParticipant && (
+                    <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                      Participante
+                    </span>
+                  )}
                 </div>
-              ) : encontros.length === 0 ? (
-                <EmptyState
-                  title="Nenhum encontro registrado"
-                  description="Este grupo ainda não possui chamadas registradas."
-                />
-              ) : (
-                <div className="space-y-3">
-                  {encontros.map((enc) => {
-                    const memberPresences = enc.presencas.filter((p) => !p.isVisitor);
-                    const visitors = enc.presencas.filter((p) => p.isVisitor);
-                    const presentCount = memberPresences.filter(
-                      (p) => p.status === 'PRESENTE',
-                    ).length;
-                    const absentCount = memberPresences.filter(
-                      (p) => p.status === 'AUSENTE',
-                    ).length;
 
-                    return (
-                      <div
-                        key={enc.id}
-                        className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900">
-                            <Calendar className="h-4 w-4 text-brand" />
-                            {formatDateBr(enc.dataEncontro)}
-                          </span>
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
-                              enc.status === 'REALIZADO'
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-gray-200 bg-gray-100 text-gray-600'
-                            }`}
+                <div className="mt-4 space-y-1.5 text-xs text-gray-600">
+                  <p className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-gray-400" />
+                    {scheduleLabel}
+                  </p>
+                  {locationLabel && (
+                    <p className="flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 text-gray-400" />
+                      {locationLabel}
+                    </p>
+                  )}
+                  {isParticipant && grupo.endereco && (
+                    <p className="text-xs font-medium text-gray-700">
+                      Endereço: {grupo.endereco}
+                    </p>
+                  )}
+                </div>
+
+                {/* Ações inline padrão Ministérios Visualização */}
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleMembers(grupo.id)}
+                    aria-expanded={isMembersOpen}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                      isMembersOpen
+                        ? 'border-brand bg-brand/10 text-brand'
+                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    {isMembersOpen
+                      ? `Minimizar membros (${membersCount})`
+                      : `Mostrar membros (${membersCount})`}
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 transition-transform ${
+                        isMembersOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {canViewHistory && (
+                    <button
+                      type="button"
+                      onClick={() => void toggleHistory(grupo.id)}
+                      aria-expanded={isHistoryOpen}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
+                        isHistoryOpen
+                          ? 'border-brand bg-brand/10 text-brand'
+                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                      }`}
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      {isHistoryOpen ? 'Minimizar histórico' : 'Mostrar histórico'}
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 transition-transform ${
+                          isHistoryOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
+                </div>
+
+                {/* Painel expansível: Participantes */}
+                {isMembersOpen && (
+                  <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                    {members.length === 0 ? (
+                      <p className="text-xs text-gray-500">
+                        Nenhum participante vinculado ainda.
+                      </p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {members.map((gm) => (
+                          <li
+                            key={gm.id}
+                            className="flex items-center justify-between gap-2 text-xs"
                           >
-                            {enc.status === 'REALIZADO' ? 'Realizado' : 'Cancelado'}
-                          </span>
-                          {enc.tema && (
-                            <span className="text-xs font-medium text-gray-700">
-                              · {enc.tema}
+                            <span className="truncate font-medium text-gray-800">
+                              {gm.membro.nomeExibicao || gm.membro.nome}
                             </span>
-                          )}
-                        </div>
-
-                        {enc.status === 'REALIZADO' && (
-                          <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs text-gray-600">
-                            <span>
-                              <strong className="text-emerald-700">{presentCount}</strong> presentes
-                            </span>
-                            <span>
-                              <strong className="text-red-600">{absentCount}</strong> ausentes
-                            </span>
-                            {visitors.length > 0 && (
-                              <span className="inline-flex items-center gap-1 text-indigo-700">
-                                <UserCheck className="h-3.5 w-3.5" />
-                                <strong>{visitors.length}</strong>{' '}
-                                {visitors.length === 1 ? 'visitante' : 'visitantes'}:{' '}
-                                {visitors
-                                  .map((v) => v.visitanteNome || v.membro?.nome || 'Visitante')
-                                  .join(', ')}
+                            <div className="flex items-center gap-1 flex-shrink-0">
+                              {gm.isHost && (
+                                <span className="inline-flex items-center gap-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 border border-amber-200">
+                                  <Home className="h-2.5 w-2.5" />
+                                  Anfitrião
+                                </span>
+                              )}
+                              <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-gray-600 border border-gray-200">
+                                {ROLE_LABELS[gm.role]}
                               </span>
-                            )}
-                          </div>
-                        )}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
 
-                        {enc.anotacoesPastorais && (
-                          <p className="mt-2.5 rounded-lg border border-amber-200/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
-                            <strong>Anotações pastorais:</strong> {enc.anotacoesPastorais}
-                          </p>
-                        )}
+                {/* Painel expansível: Histórico */}
+                {isHistoryOpen && (
+                  <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 p-3">
+                    {loadingHistoryId === grupo.id ? (
+                      <div className="flex items-center justify-center py-4 text-gray-400">
+                        <Loader2 className="h-4 w-4 animate-spin" />
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )}
+                    ) : historyErrorId === grupo.id ? (
+                      <p className="text-xs text-red-600">
+                        Não foi possível carregar o histórico de encontros.
+                      </p>
+                    ) : encontros.length === 0 ? (
+                      <p className="text-xs text-gray-500">
+                        Nenhum encontro registrado ainda.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {encontros.map((enc) => {
+                          const memberPresences = enc.presencas.filter(
+                            (p) => !p.isVisitor,
+                          );
+                          const visitors = enc.presencas.filter(
+                            (p) => p.isVisitor,
+                          );
+                          const presentCount = memberPresences.filter(
+                            (p) => p.status === 'PRESENTE',
+                          ).length;
+                          const absentCount = memberPresences.filter(
+                            (p) => p.status === 'AUSENTE',
+                          ).length;
+
+                          return (
+                            <div
+                              key={enc.id}
+                              className="rounded-lg border border-gray-200 bg-white p-2.5 text-xs"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="inline-flex items-center gap-1 font-semibold text-gray-900">
+                                  <Calendar className="h-3.5 w-3.5 text-brand" />
+                                  {formatDateBr(enc.dataEncontro)}
+                                </span>
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                                    enc.status === 'REALIZADO'
+                                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                      : 'border-gray-200 bg-gray-100 text-gray-600'
+                                  }`}
+                                >
+                                  {enc.status === 'REALIZADO'
+                                    ? 'Realizado'
+                                    : 'Cancelado'}
+                                </span>
+                              </div>
+                              {enc.tema && (
+                                <p className="mt-1 font-medium text-gray-700">
+                                  {enc.tema}
+                                </p>
+                              )}
+                              {enc.status === 'REALIZADO' && (
+                                <p className="mt-1 text-gray-600">
+                                  <strong className="text-emerald-700">
+                                    {presentCount}
+                                  </strong>{' '}
+                                  presentes ·{' '}
+                                  <strong className="text-red-600">
+                                    {absentCount}
+                                  </strong>{' '}
+                                  ausentes
+                                  {visitors.length > 0 && (
+                                    <span className="ml-1.5 inline-flex items-center gap-0.5 text-indigo-700">
+                                      · <UserCheck className="h-3 w-3" />
+                                      {visitors.length}{' '}
+                                      {visitors.length === 1
+                                        ? 'visitante'
+                                        : 'visitantes'}
+                                    </span>
+                                  )}
+                                </p>
+                              )}
+                              {enc.anotacoesPastorais && (
+                                <p className="mt-1.5 rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-900 border border-amber-200/70">
+                                  {enc.anotacoesPastorais}
+                                </p>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </EntityCard>
+            );
+          })}
         </div>
       )}
     </div>

@@ -4,20 +4,16 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   CalendarCheck2,
-  ClipboardCheck,
   Clock,
   History,
   MapPin,
   Pencil,
   Plus,
   Trash2,
-  UserPlus,
   Users,
-  Users2,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 import { PageHeader } from '@/components/app/page-header';
-import { StatCard } from '@/components/app/stat-card';
 import { EmptyState } from '@/components/app/empty-state';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { PlanRestrictedNotice } from '@/components/app/plan-upgrade-gate';
@@ -71,7 +67,7 @@ const WEEKDAY_NAMES: Record<number, string> = {
 const PERFIL_LABELS: Record<PerfilGrupo, string> = {
   MISTO: 'Geral',
   CASAIS: 'Casais',
-  JOVENS: 'Jovens (18+)',
+  JOVENS: 'Jovens',
   ADOLESCENTES: 'Adolescentes (12–17)',
   MULHERES: 'Mulheres',
   HOMENS: 'Homens',
@@ -229,50 +225,6 @@ export default function GruposPage() {
         }
       />
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard
-          title={t('kpiActiveGroups')}
-          value={metrics?.gruposAtivos ?? 0}
-          icon={<Users2 className="h-5 w-5" />}
-          color="brand"
-          compact
-        />
-        <StatCard
-          title={t('kpiAvgAttendance')}
-          value={
-            metrics?.mediaPresencaSemana !== null &&
-            metrics?.mediaPresencaSemana !== undefined
-              ? `${metrics.mediaPresencaSemana}%`
-              : '—'
-          }
-          icon={<ClipboardCheck className="h-5 w-5" />}
-          color="emerald"
-          compact
-        />
-        <StatCard
-          title={t('kpiVisitorsWeek')}
-          value={metrics?.visitantesSemana ?? 0}
-          icon={<UserPlus className="h-5 w-5" />}
-          color="indigo"
-          compact
-        />
-        <StatCard
-          title={t('kpiPendingReports')}
-          value={metrics?.relatoriosPendentes ?? 0}
-          icon={<Clock className="h-5 w-5" />}
-          color="amber"
-          compact
-        />
-        <StatCard
-          title={t('kpiUnassignedMembers')}
-          value={metrics?.membrosSemGrupo ?? 0}
-          icon={<Users className="h-5 w-5" />}
-          color="blue"
-          compact
-        />
-      </div>
-
       {/* Alertas de Cuidado Pastoral (3+ faltas seguidas) */}
       {(metrics?.alertasAusencia.length ?? 0) > 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
@@ -314,54 +266,57 @@ export default function GruposPage() {
       )}
 
       {/* Filtros */}
-      <FilterShell>
-        <FilterInput
-          label="Buscar"
-          value={formState.search}
-          onChange={(e) => setFormState((prev) => ({ ...prev, search: e.target.value }))}
-          placeholder={t('searchPlaceholder')}
-        />
-        <FilterSelect
-          label="Status"
-          value={formState.status}
-          onChange={(e) =>
-            setFormState((prev) => ({ ...prev, status: e.target.value as '' | StatusGrupo }))
-          }
-        >
-          <option value="">{t('allStatuses')}</option>
-          <option value="ATIVO">Ativo</option>
-          <option value="EM_PAUSA">Em pausa</option>
-          <option value="ENCERRADO">Encerrado</option>
-        </FilterSelect>
-        <FilterSelect
-          label="Dia da semana"
-          value={formState.diaSemana}
-          onChange={(e) =>
-            setFormState((prev) => ({ ...prev, diaSemana: e.target.value }))
-          }
-        >
-          <option value="">{t('allDays')}</option>
-          {Object.entries(WEEKDAY_NAMES).map(([val, label]) => (
-            <option key={val} value={val}>
-              {label}
-            </option>
-          ))}
-        </FilterSelect>
-        <FilterSelect
-          label="Perfil"
-          value={formState.perfil}
-          onChange={(e) =>
-            setFormState((prev) => ({ ...prev, perfil: e.target.value as '' | PerfilGrupo }))
-          }
-        >
-          <option value="">{t('allProfiles')}</option>
-          {Object.entries(PERFIL_LABELS).map(([val, label]) => (
-            <option key={val} value={val}>
-              {label}
-            </option>
-          ))}
-        </FilterSelect>
-        <FilterActions onClear={handleClear} />
+      <FilterShell
+        actions={<FilterActions onClear={handleClear} onReload={refreshAll} loading={loading} />}
+      >
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-end">
+          <FilterInput
+            label="Buscar"
+            value={formState.search}
+            onChange={(e) => setFormState((prev) => ({ ...prev, search: e.target.value }))}
+            placeholder={t('searchPlaceholder')}
+          />
+          <FilterSelect
+            label="Status"
+            value={formState.status}
+            onChange={(e) =>
+              setFormState((prev) => ({ ...prev, status: e.target.value as '' | StatusGrupo }))
+            }
+          >
+            <option value="">{t('allStatuses')}</option>
+            <option value="ATIVO">Ativo</option>
+            <option value="EM_PAUSA">Em pausa</option>
+            <option value="ENCERRADO">Encerrado</option>
+          </FilterSelect>
+          <FilterSelect
+            label="Dia da semana"
+            value={formState.diaSemana}
+            onChange={(e) =>
+              setFormState((prev) => ({ ...prev, diaSemana: e.target.value }))
+            }
+          >
+            <option value="">{t('allDays')}</option>
+            {Object.entries(WEEKDAY_NAMES).map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            label="Perfil"
+            value={formState.perfil}
+            onChange={(e) =>
+              setFormState((prev) => ({ ...prev, perfil: e.target.value as '' | PerfilGrupo }))
+            }
+          >
+            <option value="">{t('allProfiles')}</option>
+            {Object.entries(PERFIL_LABELS).map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
+          </FilterSelect>
+        </div>
       </FilterShell>
 
       {error && (
@@ -533,20 +488,20 @@ export default function GruposPage() {
                         setFormOpen(true);
                       }}
                       title={t('editGroup')}
-                      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                      className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
                       aria-label={`Editar ${grupo.nome}`}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="w-4 h-4 text-blue-600" />
                     </button>
                     {isAdminOrStaff && (
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(grupo)}
                         title="Excluir"
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                        className="p-2 border border-gray-200 hover:border-red-200 rounded-xl bg-white hover:bg-red-50 text-red-500 transition-all flex items-center justify-center"
                         aria-label={`Excluir ${grupo.nome}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="w-4 h-4 text-red-500" />
                       </button>
                     )}
                   </div>
