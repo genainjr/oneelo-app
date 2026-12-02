@@ -10,6 +10,7 @@ declare global {
         options: {
           sitekey: string;
           theme?: 'light' | 'dark' | 'auto';
+          appearance?: 'always' | 'execute' | 'interaction-only';
           callback: (token: string) => void;
           'expired-callback'?: () => void;
           'error-callback'?: (errorCode?: string) => boolean | void;
@@ -56,21 +57,22 @@ export function TurnstileWidget({
     if (!siteKey) return;
 
     let cancelled = false;
+    let poll: number | undefined;
 
     const mountWidget = () => {
       if (cancelled || !containerRef.current || !window.turnstile) return;
       if (widgetIdRef.current) {
-        try {
-          window.turnstile.remove(widgetIdRef.current);
-        } catch {
-          // ignore cleanup failure
-        }
-        widgetIdRef.current = null;
+        return;
+      }
+      if (poll !== undefined) {
+        window.clearInterval(poll);
+        poll = undefined;
       }
 
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         theme: 'light',
+        appearance: 'always',
         callback: (token: string) => callbacksRef.current.onVerify(token),
         'expired-callback': () => callbacksRef.current.onExpire?.(),
         'error-callback': (errorCode?: string) => {
@@ -104,16 +106,17 @@ export function TurnstileWidget({
       };
       script.addEventListener('load', handleLoad);
       script.addEventListener('error', handleScriptError);
-      const poll = window.setInterval(() => {
+      poll = window.setInterval(() => {
         if (window.turnstile) {
-          window.clearInterval(poll);
           mountWidget();
         }
       }, 250);
 
       return () => {
         cancelled = true;
-        window.clearInterval(poll);
+        if (poll !== undefined) {
+          window.clearInterval(poll);
+        }
         script?.removeEventListener('load', handleLoad);
         script?.removeEventListener('error', handleScriptError);
         if (widgetIdRef.current && window.turnstile) {
