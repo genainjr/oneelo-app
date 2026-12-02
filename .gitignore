@@ -20,3 +20,9 @@ crash.*.log
 /PRISMA_DOCKER_PRATICO.md
 /PRISMA_DOCKER.md
 /README_DOCKER.md
+
+# Playwright E2E
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/e2e/.e2e-session.json
+

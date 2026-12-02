@@ -8,7 +8,16 @@
   "scripts": {
     "dev": "concurrently \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
     "db:migrate": "npm run prisma:migrate -w apps/api",
-    "db:seed": "npm run prisma:seed -w apps/api"
+    "db:seed": "npm run prisma:seed -w apps/api",
+    "test:i18n": "node scripts/check-i18n.cjs",
+    "test:typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "test:lint:changed": "node scripts/lint-changed.mjs",
+    "test:unit": "npm run test:unit -w apps/api && npm run test:unit -w apps/web",
+    "test:e2e:api": "npm run test:e2e -w apps/api",
+    "test:e2e:web": "npm run test:e2e -w apps/web",
+    "test:branch": "node scripts/test-branch.mjs",
+    "test:predeploy": "node scripts/test-predeploy.mjs",
+    "test:regression": "node scripts/test-predeploy.mjs"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

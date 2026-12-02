@@ -65,7 +65,9 @@ describe('AuthController tenant PWA routes', () => {
   });
 
   it('usa o tenant da sessao no upload e na remocao', async () => {
-    const file = { originalname: 'icon.png' } as Express.Multer.File;
+    const file = {
+      originalname: 'icon.png',
+    } as Parameters<AuthController['updateTenantPwaIcon']>[1];
     authService.updateTenantPwaIcon.mockResolvedValue({});
     authService.removeTenantPwaIcon.mockResolvedValue({});
 

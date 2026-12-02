@@ -166,7 +166,11 @@ export class DocumentWorkerService implements OnModuleInit, OnModuleDestroy {
 
   @Interval(4000)
   async pollAndProcess() {
-    if (this.isProcessing || this.isShuttingDown) {
+    if (
+      process.env.DISABLE_BACKGROUND_WORKERS === 'true' ||
+      this.isProcessing ||
+      this.isShuttingDown
+    ) {
       return;
     }
 
