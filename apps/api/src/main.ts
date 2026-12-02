@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { json, urlencoded } from 'express';
 import sharp from 'sharp';
 
 async function bootstrap() {
@@ -11,7 +12,13 @@ async function bootstrap() {
   sharp.cache(false);
   sharp.concurrency(1);
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+
+  // Limite de body ampliado (5 MB) isolado apenas na rota de exportação Excel,
+  // mantendo o teto global padrão de 100 KB nas demais rotas da API.
+  app.use('/api/export/xlsx', json({ limit: '5mb' }));
+  app.use(json({ limit: '100kb' }));
+  app.use(urlencoded({ extended: true, limit: '100kb' }));
 
   // Necessario para detectar HTTPS corretamente atras de proxy/load balancer.
   app.getHttpAdapter().getInstance().set('trust proxy', 1);

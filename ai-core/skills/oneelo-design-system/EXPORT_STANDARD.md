@@ -2,25 +2,28 @@
 
 ## Objetivo
 
-Definir o padrao unico para paginas de exportacao do OneElo, consolidando as quatro paginas existentes:
+Definir o padrao unico para paginas de exportacao tabular do One Elo, consolidando as cinco paginas existentes:
 
 - `/membros/exportacao`
 - `/ministerios/exportacao`
 - `/escalas/exportacao`
 - `/agenda/exportacao`
+- `/financeiro/exportacao`
 
-O padrao escolhido e a estrutura comum ja existente: `PageHeader`, card central, formato, selecao de campos, resumo e botao de exportar CSV usando `downloadCsv`.
+O padrao escolhido e a estrutura comum ja existente: `ExportShell`, `useExport`, selecao de campos, seletor de formato (**Excel `.xlsx`** via `api.postFile('/api/export/xlsx')` e **CSV** via `downloadCsv` com protecao anti-Formula Injection) e integracao com governanca de planos (`FT-025`: `exportXlsx`).
 
 ## Estrutura padrao
 
-1. `PageHeader` com titulo "Exportacao de <Modulo>" e descricao.
-2. Card central com largura contida.
-3. Secao "Formato".
-4. Secao "Campos".
+1. `PageHeader` com titulo "Exportacao de <Modulo>" e descricao `"Selecione os campos e baixe ... em CSV ou Excel (.xlsx)."`.
+2. Card central com largura contida (`ExportShell`).
+3. Secao "Formato":
+   - Planos `Essencial` (`BASICO`) e `Profissional` (`exportXlsx: true`): inicia em **Excel (`.xlsx`)** com alternancia para **CSV**.
+   - Plano `Gratuito` (`exportXlsx: false`): inicia em **CSV**; para `ADMIN`, exibe `Excel (.xlsx)` com cadeado + selo `Essencial` abrindo `<PlanUpgradeGate variant="modal" feature="exportXlsx" />`; para `STAFF`/`BASIC`, oculta `XLSX`.
+4. Secao "Campos" com `ExportFieldType` (`'text' | 'number' | 'currency' | 'date' | 'datetime' | 'phone'`).
 5. Acoes "Selecionar todos" e "Limpar".
 6. Resumo com quantidade de registros e campos selecionados.
-7. Botao principal "Exportar CSV".
-8. `downloadCsv(filename, headers, rows)` para gerar o arquivo.
+7. Botao principal dinamico (`"Exportar Excel (.xlsx)"` / `"Exportar CSV"` / `"Gerando Excel..."` com spinner `Loader2`).
+8. Normalizacao civil via `@/lib/export-formatters` (`toExportDateValue` com `getCivilDateKey` e `toExportDateTimeValue` no fuso local).
 
 ## Componentes obrigatorios
 
