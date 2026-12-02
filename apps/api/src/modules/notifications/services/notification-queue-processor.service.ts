@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Cron, CronExpression } from '@nestjs/schedule';
+import { Cron } from '@nestjs/schedule';
 import {
   Prisma,
   NotificationStatus,
@@ -52,6 +52,9 @@ export class NotificationQueueProcessorService {
    * Não bloqueia a requisição HTTP do chamador (executado via setImmediate).
    */
   triggerImmediateProcessing(): void {
+    if (process.env.DISABLE_BACKGROUND_WORKERS === 'true') {
+      return;
+    }
     if (this.isProcessing) {
       this.hasPendingTrigger = true;
       return;
@@ -67,6 +70,9 @@ export class NotificationQueueProcessorService {
    */
   @Cron('0 */5 * * * *')
   async handleCron() {
+    if (process.env.DISABLE_BACKGROUND_WORKERS === 'true') {
+      return;
+    }
     if (this.isProcessing) {
       this.hasPendingTrigger = true;
       return;
@@ -337,6 +343,9 @@ export class NotificationQueueProcessorService {
     timeZone: 'America/Sao_Paulo',
   })
   async cleanupOldNotifications(days = 60) {
+    if (process.env.DISABLE_BACKGROUND_WORKERS === 'true') {
+      return;
+    }
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - days);
 

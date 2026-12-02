@@ -361,7 +361,7 @@ describe('NotificationDispatchService', () => {
       });
       prisma.notification.update.mockResolvedValue({ id: 'notif-1', status: NotificationStatus.SCHEDULED });
 
-      const newDate = new Date('2026-12-01T10:00:00Z');
+      const newDate = new Date(Date.now() + 24 * 60 * 60 * 1000);
       await service.rescheduleNotification('notif-1', 'tenant-1', newDate);
 
       expect(prisma.notification.update).toHaveBeenCalledWith({
@@ -490,7 +490,7 @@ describe('NotificationDispatchService', () => {
       await service.listNotifications(
         'tenant-1',
         { page: 1, limit: 10 },
-        { sub: 'user-leader-1', role: Role.BASIC, tenantId: 'tenant-1' },
+        { sub: 'user-leader-1', email: 'leader@teste.com', role: Role.BASIC, tenantId: 'tenant-1' },
       );
 
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
@@ -509,7 +509,7 @@ describe('NotificationDispatchService', () => {
       const result = await service.listNotifications(
         'tenant-1',
         {},
-        { sub: 'user-basic-sem-lideranca', role: Role.BASIC, tenantId: 'tenant-1' },
+        { sub: 'user-basic-sem-lideranca', email: 'basic@teste.com', role: Role.BASIC, tenantId: 'tenant-1' },
       );
 
       expect(result.data).toEqual([]);
@@ -582,7 +582,7 @@ describe('NotificationDispatchService', () => {
           'tenant-1',
           'notif-1',
           {},
-          { sub: 'user-lider', role: Role.BASIC, tenantId: 'tenant-1' },
+          { sub: 'user-lider', email: 'lider@teste.com', role: Role.BASIC, tenantId: 'tenant-1' },
         ),
       ).rejects.toThrow(ForbiddenException);
     });

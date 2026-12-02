@@ -430,7 +430,7 @@ describe('ConfiguracaoEscalasService', () => {
           funcaoBId: 'func-b',
         },
       });
-      expect(result.message).toContain('bloqueio padrão');
+      expect((result as { message: string }).message).toContain('bloqueio padrão');
     });
 
     it('deleteCompatibilidade: remove regra por ID', async () => {

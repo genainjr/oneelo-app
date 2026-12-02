@@ -458,7 +458,7 @@ describe('EscalasService - criação baseada em eventos', () => {
 
   it('bloqueia alteracao do vinculo em escala encerrada', async () => {
     const { service, prisma, escala } = createMaintenanceContext(
-      StatusEscala.ENCERRADA,
+      StatusEscala.ENCERRADA as any,
     );
     prisma.escalaDia.findFirst.mockResolvedValue({
       id: 'dia-1',
@@ -729,7 +729,7 @@ describe('EscalasService - criação baseada em eventos', () => {
         ministerio: { id: 'min-1', nome: 'Louvor' },
       },
     });
-    prisma.ministerioMembro.findFirst = jest.fn().mockResolvedValue(null);
+    (prisma.ministerioMembro as any).findFirst = jest.fn().mockResolvedValue(null);
 
     const basicSemAcesso: JwtPayload = {
       sub: 'user-basic-1',
