@@ -3,9 +3,7 @@
 import { useCallback, useState } from 'react';
 import {
   Calendar,
-  ChevronDown,
   Clock,
-  History,
   Home,
   Loader2,
   MapPin,
@@ -335,11 +333,16 @@ export default function GruposVisualizacaoPage() {
                       </span>
                     </div>
                   </div>
-                  {isParticipant && (
-                    <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
-                      Participante
+                  <div className="flex flex-col items-end gap-1.5">
+                    {isParticipant && (
+                      <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                        Participante
+                      </span>
+                    )}
+                    <span className="inline-flex items-center rounded-lg border border-gray-100 bg-gray-50 px-2 py-1 text-[11px] font-semibold text-gray-600">
+                      {membersCount} {membersCount === 1 ? 'membro' : 'membros'}
                     </span>
-                  )}
+                  </div>
                 </div>
 
                 <div className="mt-4 space-y-1.5 text-xs text-gray-600">
@@ -361,48 +364,26 @@ export default function GruposVisualizacaoPage() {
                 </div>
 
                 {/* Ações inline padrão Ministérios Visualização */}
-                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => toggleMembers(grupo.id)}
-                    aria-expanded={isMembersOpen}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                      isMembersOpen
-                        ? 'border-brand bg-brand/10 text-brand'
-                        : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Users className="h-3.5 w-3.5" />
-                    {isMembersOpen
-                      ? `Minimizar membros (${membersCount})`
-                      : `Mostrar membros (${membersCount})`}
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform ${
-                        isMembersOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
+                <div className="mt-4 flex flex-wrap justify-end gap-2">
                   {canViewHistory && (
                     <button
                       type="button"
                       onClick={() => void toggleHistory(grupo.id)}
                       aria-expanded={isHistoryOpen}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                        isHistoryOpen
-                          ? 'border-brand bg-brand/10 text-brand'
-                          : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-                      }`}
+                      className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 shadow-xs transition hover:bg-gray-50"
                     >
-                      <History className="h-3.5 w-3.5" />
                       {isHistoryOpen ? 'Minimizar histórico' : 'Mostrar histórico'}
-                      <ChevronDown
-                        className={`h-3.5 w-3.5 transition-transform ${
-                          isHistoryOpen ? 'rotate-180' : ''
-                        }`}
-                      />
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => toggleMembers(grupo.id)}
+                    aria-expanded={isMembersOpen}
+                    className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-gray-600 shadow-xs transition hover:bg-gray-50"
+                  >
+                    {isMembersOpen ? 'Minimizar membros' : 'Mostrar membros'}
+                  </button>
                 </div>
 
                 {/* Painel expansível: Participantes */}
