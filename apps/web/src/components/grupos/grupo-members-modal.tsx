@@ -151,7 +151,7 @@ export function GrupoMembersModal({
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
             <h2 id="grupo-members-modal-title" className="text-base font-semibold text-gray-900">
-              Participantes {grupoNome ? `— ${grupoNome}` : ''}
+              Gerenciar Participantes e Líderes {grupoNome ? `— ${grupoNome}` : ''}
             </h2>
             <p className="text-xs text-gray-500">
               Defina líderes, co-líderes, anfitriões e participantes do grupo.

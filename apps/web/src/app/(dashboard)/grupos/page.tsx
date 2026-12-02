@@ -476,10 +476,10 @@ export default function GruposPage() {
                     <button
                       type="button"
                       onClick={() => setMembersTarget(grupo)}
-                      title={t('manageMembers')}
+                      title="Gerenciar participantes e líderes"
                       className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
                     >
-                      Participantes
+                      Gerenciar
                     </button>
                     <button
                       type="button"
