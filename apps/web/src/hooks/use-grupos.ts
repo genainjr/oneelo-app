@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api, buildQuery } from '@/lib/api';
 import type {
+  FrequenciaGrupo,
   GrupoMembroRole,
   GroupTerminology,
   PerfilGrupo,
@@ -31,6 +32,7 @@ export interface GrupoListItem {
   nome: string;
   descricao?: string | null;
   perfil: PerfilGrupo;
+  frequencia?: FrequenciaGrupo;
   status: StatusGrupo;
   diaSemana?: number | null;
   horario?: string | null;
@@ -130,6 +132,7 @@ export interface SaveGrupoPayload {
   nome: string;
   descricao?: string | null;
   perfil?: PerfilGrupo;
+  frequencia?: FrequenciaGrupo;
   status?: StatusGrupo;
   diaSemana?: number | null;
   horario?: string | null;

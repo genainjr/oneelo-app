@@ -1,4 +1,4 @@
-import { StatusGrupo, StatusPresencaGrupo } from '@prisma/client';
+import { FrequenciaGrupo, StatusGrupo, StatusPresencaGrupo } from '@prisma/client';
 import { WeeklyReportStatus } from './dto/filter-grupos.dto';
 
 export interface SaoPauloNowParts {
@@ -84,12 +84,17 @@ function parseHorarioMinutes(horario?: string | null): number {
 
 export function classifyWeeklyReportStatus(input: {
   status: StatusGrupo;
+  frequencia?: FrequenciaGrupo;
   diaSemana?: number | null;
   horario?: string | null;
   hasReportThisWeek: boolean;
+  lastMeetingDate?: Date | null;
   now?: Date;
 }): WeeklyReportStatus {
   if (input.status !== StatusGrupo.ATIVO) {
+    return 'NAO_APLICAVEL';
+  }
+  if (input.frequencia === FrequenciaGrupo.SOB_DEMANDA) {
     return 'NAO_APLICAVEL';
   }
   if (input.hasReportThisWeek) {
@@ -97,6 +102,29 @@ export function classifyWeeklyReportStatus(input: {
   }
 
   const parts = getSaoPauloNowParts(input.now);
+
+  if (input.frequencia === FrequenciaGrupo.QUINZENAL && input.lastMeetingDate) {
+    const todayUtc = Date.UTC(parts.year, parts.month - 1, parts.day);
+    const lastUtc = Date.UTC(
+      input.lastMeetingDate.getUTCFullYear(),
+      input.lastMeetingDate.getUTCMonth(),
+      input.lastMeetingDate.getUTCDate(),
+    );
+    const diffDays = Math.floor((todayUtc - lastUtc) / (1000 * 60 * 60 * 24));
+    if (diffDays <= 14) {
+      return 'ENTREGUE';
+    }
+  }
+
+  if (input.frequencia === FrequenciaGrupo.MENSAL) {
+    if (input.lastMeetingDate) {
+      const sameMonth =
+        input.lastMeetingDate.getUTCFullYear() === parts.year &&
+        input.lastMeetingDate.getUTCMonth() + 1 === parts.month;
+      if (sameMonth) return 'ENTREGUE';
+    }
+    return parts.day <= 20 ? 'AGUARDANDO_DIA' : 'PENDENTE';
+  }
   const currentMonIdx = (parts.weekday + 6) % 7;
 
   if (input.diaSemana === null || input.diaSemana === undefined) {

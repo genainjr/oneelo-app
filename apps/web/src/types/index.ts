@@ -74,6 +74,7 @@ export type PerfilGrupo =
   | 'SENIOR';
 
 export type StatusGrupo = 'ATIVO' | 'EM_PAUSA' | 'ENCERRADO';
+export type FrequenciaGrupo = 'SEMANAL' | 'QUINZENAL' | 'MENSAL' | 'SOB_DEMANDA';
 export type GrupoMembroRole = 'LEADER' | 'CO_LEADER' | 'MEMBER';
 export type StatusEncontroGrupo = 'REALIZADO' | 'CANCELADO';
 export type StatusPresencaGrupo = 'PRESENTE' | 'AUSENTE' | 'JUSTIFICADO';

@@ -8,16 +8,23 @@ import {
   type GrupoListItem,
   type SaveGrupoPayload,
 } from '@/hooks/use-grupos';
-import type { PerfilGrupo, StatusGrupo } from '@/types';
+import type { FrequenciaGrupo, PerfilGrupo, StatusGrupo } from '@/types';
 
 const PERFIL_OPTIONS: Array<{ value: PerfilGrupo; label: string }> = [
-  { value: 'MISTO', label: 'Misto' },
+  { value: 'MISTO', label: 'Geral (sem público específico)' },
   { value: 'CASAIS', label: 'Casais' },
-  { value: 'JOVENS', label: 'Jovens' },
-  { value: 'ADOLESCENTES', label: 'Adolescentes' },
+  { value: 'JOVENS', label: 'Jovens (18+)' },
+  { value: 'ADOLESCENTES', label: 'Adolescentes (12–17)' },
   { value: 'MULHERES', label: 'Mulheres' },
   { value: 'HOMENS', label: 'Homens' },
-  { value: 'SENIOR', label: 'Sênior' },
+  { value: 'SENIOR', label: 'Idosos (60+)' },
+];
+
+const FREQUENCIA_OPTIONS: Array<{ value: FrequenciaGrupo; label: string }> = [
+  { value: 'SEMANAL', label: 'Semanal' },
+  { value: 'QUINZENAL', label: 'Quinzenal' },
+  { value: 'MENSAL', label: 'Mensal' },
+  { value: 'SOB_DEMANDA', label: 'Sob demanda (sem cobrança)' },
 ];
 
 const STATUS_OPTIONS: Array<{ value: StatusGrupo; label: string }> = [
@@ -57,6 +64,7 @@ export function GrupoFormModal({
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
   const [perfil, setPerfil] = useState<PerfilGrupo>('MISTO');
+  const [frequencia, setFrequencia] = useState<FrequenciaGrupo>('SEMANAL');
   const [status, setStatus] = useState<StatusGrupo>('ATIVO');
   const [diaSemana, setDiaSemana] = useState<string>('3');
   const [horario, setHorario] = useState('20:00');
@@ -73,6 +81,7 @@ export function GrupoFormModal({
         setNome(grupo.nome ?? '');
         setDescricao(grupo.descricao ?? '');
         setPerfil(grupo.perfil ?? 'MISTO');
+        setFrequencia(grupo.frequencia ?? 'SEMANAL');
         setStatus(grupo.status ?? 'ATIVO');
         setDiaSemana(
           grupo.diaSemana !== null && grupo.diaSemana !== undefined
@@ -87,6 +96,7 @@ export function GrupoFormModal({
         setNome('');
         setDescricao('');
         setPerfil('MISTO');
+        setFrequencia('SEMANAL');
         setStatus('ATIVO');
         setDiaSemana('3');
         setHorario('20:00');
@@ -113,6 +123,7 @@ export function GrupoFormModal({
       nome: nome.trim(),
       descricao: descricao.trim() || null,
       perfil,
+      frequencia,
       status,
       diaSemana: diaSemana === '' ? null : Number(diaSemana),
       horario: horario.trim() || null,
@@ -181,10 +192,10 @@ export function GrupoFormModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">
-                Perfil
+                Perfil (opcional)
               </label>
               <select
                 value={perfil}
@@ -192,6 +203,23 @@ export function GrupoFormModal({
                 className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               >
                 {PERFIL_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium text-gray-700">
+                Frequência
+              </label>
+              <select
+                value={frequencia}
+                onChange={(e) => setFrequencia(e.target.value as FrequenciaGrupo)}
+                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+              >
+                {FREQUENCIA_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>

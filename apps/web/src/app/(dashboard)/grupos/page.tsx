@@ -1,13 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import {
   AlertTriangle,
   CalendarCheck2,
   ClipboardCheck,
   Clock,
-  Eye,
+  History,
   MapPin,
   Pencil,
   Plus,
@@ -31,12 +30,15 @@ import {
   deleteGrupo,
   useGrupos,
   useGruposMetrics,
+  type GrupoEncontroItem,
   type GrupoListItem,
 } from '@/hooks/use-grupos';
 import { GrupoFormModal } from '@/components/grupos/grupo-form-modal';
 import { GrupoMembersModal } from '@/components/grupos/grupo-members-modal';
 import { GrupoMeetingAttendanceModal } from '@/components/grupos/grupo-meeting-attendance-modal';
+import { GrupoHistoryModal } from '@/components/grupos/grupo-history-modal';
 import type {
+  FrequenciaGrupo,
   PerfilGrupo,
   StatusGrupo,
   StatusRelatorioSemanalGrupo,
@@ -67,14 +69,29 @@ const WEEKDAY_NAMES: Record<number, string> = {
 };
 
 const PERFIL_LABELS: Record<PerfilGrupo, string> = {
-  MISTO: 'Misto',
+  MISTO: 'Geral',
   CASAIS: 'Casais',
-  JOVENS: 'Jovens',
-  ADOLESCENTES: 'Adolescentes',
+  JOVENS: 'Jovens (18+)',
+  ADOLESCENTES: 'Adolescentes (12–17)',
   MULHERES: 'Mulheres',
   HOMENS: 'Homens',
-  SENIOR: 'Sênior',
+  SENIOR: 'Idosos (60+)',
 };
+
+const FREQUENCIA_LABELS: Record<FrequenciaGrupo, string> = {
+  SEMANAL: 'Semanal',
+  QUINZENAL: 'Quinzenal',
+  MENSAL: 'Mensal',
+  SOB_DEMANDA: 'Sob demanda',
+};
+
+function formatLastMeeting(iso?: string | null): string | null {
+  if (!iso) return null;
+  const key = iso.slice(0, 10);
+  const [y, m, d] = key.split('-');
+  if (!y || !m || !d) return null;
+  return `${d}/${m}/${y}`;
+}
 
 const STATUS_BADGE: Record<StatusGrupo, { label: string; cls: string }> = {
   ATIVO: {
@@ -153,6 +170,8 @@ export default function GruposPage() {
   const [editingGrupo, setEditingGrupo] = useState<GrupoListItem | null>(null);
   const [membersTarget, setMembersTarget] = useState<GrupoListItem | null>(null);
   const [attendanceTarget, setAttendanceTarget] = useState<GrupoListItem | null>(null);
+  const [editingEncontro, setEditingEncontro] = useState<GrupoEncontroItem | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<GrupoListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<GrupoListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -194,28 +213,19 @@ export default function GruposPage() {
         title={groupLabels.manageTitle}
         description={t('subtitle')}
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/grupos/visualizacao"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition"
+          isAdminOrStaff ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingGrupo(null);
+                setFormOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 transition"
             >
-              <Eye className="h-4 w-4" />
-              Visualização
-            </Link>
-            {isAdminOrStaff && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingGrupo(null);
-                  setFormOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 transition"
-              >
-                <Plus className="h-4 w-4" />
-                Novo {groupLabels.singular}
-              </button>
-            )}
-          </div>
+              <Plus className="h-4 w-4" />
+              Novo {groupLabels.singular}
+            </button>
+          ) : undefined
         }
       />
 
@@ -420,8 +430,13 @@ export default function GruposPage() {
                         >
                           {st.label}
                         </span>
-                        <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
-                          {PERFIL_LABELS[grupo.perfil]}
+                        {grupo.perfil !== 'MISTO' && (
+                          <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                            {PERFIL_LABELS[grupo.perfil]}
+                          </span>
+                        )}
+                        <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                          {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
                         </span>
                       </div>
                     </div>
@@ -451,6 +466,12 @@ export default function GruposPage() {
                         ? 'participante'
                         : 'participantes'}
                     </p>
+                    {formatLastMeeting(grupo.lastMeetingDate) && (
+                      <p className="flex items-center gap-1.5 text-gray-500">
+                        <History className="h-3.5 w-3.5 text-gray-400" />
+                        Último encontro: {formatLastMeeting(grupo.lastMeetingDate)}
+                      </p>
+                    )}
                   </div>
 
                   {(() => {
@@ -477,7 +498,10 @@ export default function GruposPage() {
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
                   <button
                     type="button"
-                    onClick={() => setAttendanceTarget(grupo)}
+                    onClick={() => {
+                      setEditingEncontro(null);
+                      setAttendanceTarget(grupo);
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground hover:opacity-95 transition"
                   >
                     <CalendarCheck2 className="h-3.5 w-3.5" />
@@ -485,6 +509,15 @@ export default function GruposPage() {
                   </button>
 
                   <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setHistoryTarget(grupo)}
+                      title="Histórico de encontros"
+                      className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      Histórico
+                    </button>
                     <button
                       type="button"
                       onClick={() => setMembersTarget(grupo)}
@@ -544,8 +577,26 @@ export default function GruposPage() {
         open={Boolean(attendanceTarget)}
         grupoId={attendanceTarget?.id ?? null}
         grupoNome={attendanceTarget?.nome}
-        onClose={() => setAttendanceTarget(null)}
+        initialEncontro={editingEncontro}
+        onClose={() => {
+          setAttendanceTarget(null);
+          setEditingEncontro(null);
+        }}
         onSaved={refreshAll}
+      />
+
+      <GrupoHistoryModal
+        open={Boolean(historyTarget)}
+        grupoId={historyTarget?.id ?? null}
+        grupoNome={historyTarget?.nome}
+        onClose={() => setHistoryTarget(null)}
+        onEditEncontro={(enc) => {
+          const target = historyTarget;
+          setHistoryTarget(null);
+          setEditingEncontro(enc);
+          setAttendanceTarget(target);
+        }}
+        onChanged={refreshAll}
       />
 
       <ConfirmDialog
