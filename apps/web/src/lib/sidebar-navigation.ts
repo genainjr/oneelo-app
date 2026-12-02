@@ -5,6 +5,7 @@ export type NavIconKey =
   | 'personalPanel'
   | 'members'
   | 'ministries'
+  | 'groups'
   | 'schedules'
   | 'agenda'
   | 'documents'
@@ -24,6 +25,7 @@ export type NavLabelKey =
   | 'members'
   | 'membersView'
   | 'ministries'
+  | 'groups'
   | 'schedules'
   | 'mySchedules'
   | 'agenda'
@@ -75,6 +77,8 @@ export interface BasicLeadershipFlags {
   basicHasLeadership: boolean;
   basicHasScheduleLeadership: boolean;
   hasActiveMinistry: boolean;
+  basicHasGroupLeadership: boolean;
+  hasActiveGroup: boolean;
 }
 
 export interface BuildSidebarInput {
@@ -93,6 +97,7 @@ export const SIDEBAR_EXACT_ROOTS: ReadonlySet<string> = new Set([
   '/personal-panel',
   '/membros',
   '/ministerios',
+  '/grupos',
   '/escalas',
   '/agenda',
   '/financeiro',
@@ -139,18 +144,26 @@ export function getBasicLeadershipFlags(
 ): BasicLeadershipFlags {
   const memberships = user?.membro?.ministerios ?? [];
   const hasActiveMinistry = memberships.length > 0;
+  const groupMemberships = user?.membro?.grupos ?? [];
+  const hasActiveGroup = groupMemberships.length > 0;
 
   if (user?.role !== 'BASIC') {
     return {
       basicHasLeadership: false,
       basicHasScheduleLeadership: false,
       hasActiveMinistry,
+      basicHasGroupLeadership: false,
+      hasActiveGroup,
     };
   }
 
   const leadershipMemberships = memberships.filter(
     (membership) =>
       membership.role === 'LEADER' || membership.role === 'ASSISTANT_LEADER',
+  );
+  const groupLeadershipMemberships = groupMemberships.filter(
+    (membership) =>
+      membership.role === 'LEADER' || membership.role === 'CO_LEADER',
   );
 
   return {
@@ -159,6 +172,8 @@ export function getBasicLeadershipFlags(
       Boolean(membership.ministerio?.usaEscalas),
     ),
     hasActiveMinistry,
+    basicHasGroupLeadership: groupLeadershipMemberships.length > 0,
+    hasActiveGroup,
   };
 }
 
@@ -250,8 +265,12 @@ export function buildSidebarGroups({
   );
 
   if (user.role === 'BASIC') {
-    const { basicHasLeadership, basicHasScheduleLeadership } =
-      getBasicLeadershipFlags(user);
+    const {
+      basicHasLeadership,
+      basicHasScheduleLeadership,
+      basicHasGroupLeadership,
+      hasActiveGroup,
+    } = getBasicLeadershipFlags(user);
 
     const personalItems: NavItemSpec[] = [
       {
@@ -282,6 +301,14 @@ export function buildSidebarGroups({
         href: '/agenda/visualizacao',
         labelKey: 'agenda',
         iconKey: 'agenda',
+      });
+    }
+
+    if (!basicHasGroupLeadership && hasActiveGroup && !lockedRoutes?.has('/grupos')) {
+      personalItems.push({
+        href: '/grupos/visualizacao',
+        labelKey: 'groups',
+        iconKey: 'groups',
       });
     }
 
@@ -375,6 +402,29 @@ export function buildSidebarGroups({
     }
 
     pushIfPresent(managementItems, buildFinanceItem(user, lockedRoutes));
+
+    if (basicHasGroupLeadership) {
+      pushIfPresent(
+        managementItems,
+        applyPlanLock(
+          {
+            href: '/grupos',
+            labelKey: 'groups',
+            iconKey: 'groups',
+            children: [
+              { href: '/grupos', labelKey: 'manage', iconKey: 'manage' },
+              {
+                href: '/grupos/visualizacao',
+                labelKey: 'view',
+                iconKey: 'view',
+              },
+            ],
+          },
+          user.role,
+          lockedRoutes,
+        ),
+      );
+    }
 
     const communicationItems: NavItemSpec[] = [];
     if (basicHasLeadership) {
@@ -499,6 +549,23 @@ export function buildSidebarGroups({
           { href: '/agenda', labelKey: 'manage', iconKey: 'manage' },
           { href: '/agenda/visualizacao', labelKey: 'view', iconKey: 'view' },
           { href: '/agenda/exportacao', labelKey: 'export', iconKey: 'export' },
+        ],
+      },
+      user.role,
+      lockedRoutes,
+    ),
+  );
+  pushIfPresent(
+    managementItems,
+    applyPlanLock(
+      {
+        href: '/grupos',
+        labelKey: 'groups',
+        iconKey: 'groups',
+        children: [
+          { href: '/grupos', labelKey: 'manage', iconKey: 'manage' },
+          { href: '/grupos/visualizacao', labelKey: 'view', iconKey: 'view' },
+          { href: '/grupos/exportacao', labelKey: 'export', iconKey: 'export' },
         ],
       },
       user.role,

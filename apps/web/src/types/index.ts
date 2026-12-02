@@ -31,7 +31,8 @@ export type PlanFeatureKey =
   | 'memberImportSpreadsheet'
   | 'memberCardIndividual'
   | 'memberCardBatchA4'
-  | 'documentCenter';
+  | 'documentCenter'
+  | 'gruposCrescimento';
 
 export type PlanLimitKey =
   | 'maxActiveMembers'
@@ -55,7 +56,32 @@ export interface PlanCapabilities {
   memberCardIndividual: boolean;
   memberCardBatchA4: boolean;
   documentCenter: boolean;
+  gruposCrescimento: boolean;
 }
+
+export type GroupTerminology =
+  | 'GRUPOS_CRESCIMENTO'
+  | 'PEQUENOS_GRUPOS'
+  | 'CELULAS';
+
+export type PerfilGrupo =
+  | 'MISTO'
+  | 'CASAIS'
+  | 'JOVENS'
+  | 'ADOLESCENTES'
+  | 'MULHERES'
+  | 'HOMENS'
+  | 'SENIOR';
+
+export type StatusGrupo = 'ATIVO' | 'EM_PAUSA' | 'ENCERRADO';
+export type GrupoMembroRole = 'LEADER' | 'CO_LEADER' | 'MEMBER';
+export type StatusEncontroGrupo = 'REALIZADO' | 'CANCELADO';
+export type StatusPresencaGrupo = 'PRESENTE' | 'AUSENTE' | 'JUSTIFICADO';
+export type StatusRelatorioSemanalGrupo =
+  | 'ENTREGUE'
+  | 'AGUARDANDO_DIA'
+  | 'PENDENTE'
+  | 'NAO_APLICAVEL';
 
 export interface PlatformContact {
   commercialWhatsapp: string | null;
@@ -165,6 +191,7 @@ export interface AuthUser {
     themePalette?: string | null;
     primaryColor?: string | null;
     pixEnabled?: boolean;
+    groupTerminology?: GroupTerminology;
     planCapabilities?: PlanCapabilities;
   };
   membro?: {
@@ -187,6 +214,12 @@ export interface AuthUser {
     ministerios?: {
       role: MinistryRole;
       ministerio: { id: string; nome: string; usaEscalas: boolean };
+    }[];
+    grupos?: {
+      grupoId: string;
+      role: GrupoMembroRole;
+      isHost: boolean;
+      grupo: { id: string; nome: string; status: StatusGrupo };
     }[];
   } | null;
 }
@@ -254,7 +287,7 @@ export interface DocumentJob {
   tipoDocumento: TipoDocumento;
   formato: FormatoDocumento;
   status: StatusDocumentJob;
-  parametros?: Record<string, any>;
+  parametros?: Record<string, unknown>;
   versionHash?: string | null;
   storageKey?: string | null;
   fileName?: string | null;
@@ -532,6 +565,7 @@ export interface DashboardStats {
   eventosDoMes: number;
   ministeriosAtivos: number;
   pendenciasConfirmacao: number;
+  gruposAtivos?: number;
 }
 
 // ─── Paginação ────────────────────────────────────────────────────────────────
@@ -783,4 +817,106 @@ export interface UserNotificationPreference {
   notifyBirthdays: boolean;
   notifyEvents: boolean;
   notifySchedules: boolean;
+}
+
+// ─── Grupos de Crescimento / Pequenos Grupos / Células (FT-028) ────────────────
+
+export interface GrupoMembro {
+  id: string;
+  grupoId: string;
+  membroId: string;
+  role: GrupoMembroRole;
+  isHost: boolean;
+  ativo: boolean;
+  entrouEm: string;
+  saiuEm?: string | null;
+  membro?: {
+    id: string;
+    nome: string;
+    nomeExibicao?: string | null;
+    email?: string | null;
+    whatsapp?: string | null;
+    fotoUrl?: string | null;
+    status: StatusMembro;
+  };
+}
+
+export interface GrupoEncontroPresenca {
+  id: string;
+  encontroId: string;
+  membroId?: string | null;
+  status: StatusPresencaGrupo;
+  isVisitor: boolean;
+  visitanteNome?: string | null;
+  visitanteWhatsapp?: string | null;
+  observacao?: string | null;
+  membro?: {
+    id: string;
+    nome: string;
+    nomeExibicao?: string | null;
+    whatsapp?: string | null;
+    status: StatusMembro;
+  } | null;
+}
+
+export interface GrupoEncontro {
+  id: string;
+  grupoId: string;
+  dataEncontro: string;
+  status: StatusEncontroGrupo;
+  tema?: string | null;
+  anotacoesPastorais?: string | null;
+  registradoPorUserId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  presencas?: GrupoEncontroPresenca[];
+  _count?: { presencas: number };
+}
+
+export interface Grupo {
+  id: string;
+  tenantId: string;
+  nome: string;
+  descricao?: string | null;
+  perfil: PerfilGrupo;
+  modalidade: 'PRESENCIAL' | 'ONLINE' | 'HIBRIDO';
+  diaSemana?: number | null;
+  horario?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
+  endereco?: string | null;
+  complemento?: string | null;
+  linkOnline?: string | null;
+  status: StatusGrupo;
+  createdAt: string;
+  updatedAt: string;
+  membros?: GrupoMembro[];
+  encontros?: GrupoEncontro[];
+  weeklyReportStatus?: StatusRelatorioSemanalGrupo;
+  activeMembersCount?: number;
+  lastMeetingDate?: string | null;
+  lastAttendanceRate?: number | null;
+  _count?: { membros: number; encontros: number };
+}
+
+export interface GrupoAlertaAusencia {
+  grupoId: string;
+  grupoNome: string;
+  membroId: string;
+  membroNome: string;
+  membroWhatsapp?: string | null;
+  liderNome?: string | null;
+  liderWhatsapp?: string | null;
+  faltasSeguidas: number;
+  ultimoEncontro?: string | null;
+}
+
+export interface GrupoResumoSaude {
+  gruposAtivos: number;
+  mediaPresencaSemana: number | null;
+  visitantesSemana: number;
+  relatoriosPendentes: number;
+  membrosSemGrupo: number;
+  alertasAusencia: GrupoAlertaAusencia[];
 }

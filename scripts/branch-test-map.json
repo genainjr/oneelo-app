@@ -59,6 +59,10 @@
     "signup": {
       "unitPattern": "signup",
       "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+    },
+    "grupos": {
+      "unitPattern": "grupos",
+      "e2eFiles": ["test/grupos.e2e-spec.ts"]
     }
   },
   "apiCommon": {
@@ -177,6 +181,12 @@
       "i18n": true,
       "unitFilters": ["plans-catalog.spec.ts"],
       "playwrightTags": ["@public"]
+    },
+    {
+      "prefix": "apps/web/src/lib/group-terminology",
+      "i18n": false,
+      "unitFilters": ["group-terminology.spec.ts"],
+      "playwrightTags": []
     }
   ]
 }

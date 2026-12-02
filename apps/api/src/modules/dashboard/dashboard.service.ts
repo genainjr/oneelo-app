@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { StatusMembro, StatusConfirmacao, StatusEscala } from '@prisma/client';
+import { getPlanCapabilities } from '../../common/utils/tenant-plan';
+import { StatusMembro, StatusConfirmacao, StatusEscala, StatusGrupo } from '@prisma/client';
 
 @Injectable()
 export class DashboardService {
@@ -102,6 +103,22 @@ export class DashboardService {
       (aniversariantesMes[0] as any)?.count ?? 0,
     );
 
+    let gruposAtivos: number | undefined;
+    if (typeof (this.prisma as any).tenant?.findUnique === 'function') {
+      const tenantPlan = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenantPlan &&
+        getPlanCapabilities(tenantPlan.plano, tenantPlan.limiteMembros).gruposCrescimento
+      ) {
+        gruposAtivos = await this.prisma.grupo.count({
+          where: { tenantId, status: StatusGrupo.ATIVO },
+        });
+      }
+    }
+
     return {
       totalMembrosAtivos,
       ministeriosAtivos,
@@ -112,6 +129,7 @@ export class DashboardService {
       pendenciasConfirmacao,
       aniversariantesMes: totalAniversariantesMes,
       aniversariantesDoMes: totalAniversariantesMes,
+      ...(gruposAtivos !== undefined ? { gruposAtivos } : {}),
     };
   }
 }

@@ -1,0 +1,217 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  GrupoMembroRole,
+  Role,
+  StatusEncontroGrupo,
+  StatusGrupo,
+  StatusPresencaGrupo,
+} from '@prisma/client';
+import { AuthorizationService } from '../../common/authorization/authorization.service';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { GruposService } from './grupos.service';
+
+describe('GruposService', () => {
+  const tenantId = '11111111-1111-4111-8111-111111111111';
+  const grupoId = '22222222-2222-4222-8222-222222222222';
+  const membroId = '33333333-3333-4333-8333-333333333333';
+  const admin: JwtPayload = {
+    sub: 'admin-1',
+    email: 'admin@igreja.com',
+    role: Role.ADMIN,
+    tenantId,
+  };
+  const basicMember: JwtPayload = {
+    sub: 'basic-1',
+    email: 'membro@igreja.com',
+    role: Role.BASIC,
+    tenantId,
+    memberId: membroId,
+  };
+
+  it('bloqueia BASIC sem lideranca em findOne e filtra findAll para apenas grupos liderados', async () => {
+    const prisma = {
+      grupo: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const authorization = {
+      assertCanManageGroup: jest.fn().mockRejectedValue(new ForbiddenException()),
+      getManagedGroupIds: jest.fn().mockResolvedValue([]),
+      canManageTenant: jest.fn().mockReturnValue(false),
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await expect(service.findOne(tenantId, grupoId, basicMember)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    const list = await service.findAll(tenantId, {}, basicMember);
+    expect(list).toEqual([]);
+    expect(prisma.grupo.findMany).not.toHaveBeenCalled();
+  });
+
+  it('saveEncontro cria visitante sem sobrescrever membro ATIVO existente e faz deleteMany+createMany idempotente', async () => {
+    const tx = {
+      grupoEncontro: {
+        upsert: jest.fn().mockResolvedValue({ id: 'enc-1' }),
+        findUnique: jest.fn().mockResolvedValue({ id: 'enc-1', presencas: [] }),
+      },
+      grupoEncontroPresenca: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+      membro: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'membro-existente-1' }),
+        create: jest.fn(),
+      },
+    };
+    const prisma = {
+      grupo: { findFirst: jest.fn().mockResolvedValue({ id: grupoId }) },
+      client: {
+        membro: { findMany: jest.fn().mockResolvedValue([{ id: membroId }]) },
+      },
+      $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+    };
+    const authorization = {
+      assertCanManageGroup: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await service.saveEncontro(
+      tenantId,
+      grupoId,
+      {
+        dataEncontro: '2026-12-02',
+        status: StatusEncontroGrupo.REALIZADO,
+        presencas: [{ membroId, status: StatusPresencaGrupo.PRESENTE }],
+        visitantes: [
+          {
+            nome: 'Visitante Com Telefone Já Existente',
+            whatsapp: '(11) 99999-8888',
+            cadastrarComoVisitante: true,
+          },
+        ],
+      },
+      admin,
+    );
+
+    expect(tx.membro.create).not.toHaveBeenCalled();
+    expect(tx.grupoEncontroPresenca.deleteMany).toHaveBeenCalledWith({
+      where: { encontroId: 'enc-1' },
+    });
+    expect(tx.grupoEncontroPresenca.createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining([
+        expect.objectContaining({ membroId, isVisitor: false, status: StatusPresencaGrupo.PRESENTE }),
+        expect.objectContaining({
+          membroId: 'membro-existente-1',
+          isVisitor: true,
+          visitanteNome: 'Visitante Com Telefone Já Existente',
+        }),
+      ]),
+    });
+  });
+
+  it('saveEncontro rejeita membroId de outro tenant antes da transacao', async () => {
+    const prisma = {
+      grupo: { findFirst: jest.fn().mockResolvedValue({ id: grupoId }) },
+      client: {
+        membro: { findMany: jest.fn().mockResolvedValue([]) },
+      },
+      $transaction: jest.fn(),
+    };
+    const authorization = {
+      assertCanManageGroup: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await expect(
+      service.saveEncontro(
+        tenantId,
+        grupoId,
+        {
+          dataEncontro: '2026-12-02',
+          presencas: [{ membroId: 'membro-outro-tenant', status: StatusPresencaGrupo.PRESENTE }],
+        },
+        admin,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('findMyGroups oculta anotacoesPastorais e presencas para BASIC participante (LGPD)', async () => {
+    const prisma = {
+      grupoMembro: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            role: GrupoMembroRole.MEMBER,
+            isHost: false,
+            grupo: {
+              id: grupoId,
+              nome: 'Célula Esperança',
+              status: StatusGrupo.ATIVO,
+              membros: [],
+            },
+          },
+        ]),
+      },
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      {} as AuthorizationService,
+    );
+
+    const res = await service.findMyGroups(tenantId, basicMember);
+    expect(res).toHaveLength(1);
+    const selectArg = prisma.grupoMembro.findMany.mock.calls[0][0].select.grupo.select;
+    expect(selectArg.encontros).toBeUndefined();
+    expect(selectArg.anotacoesPastorais).toBeUndefined();
+  });
+
+  it('findAllVisualizacao mascara endereco completo para nao participantes (LGPD)', async () => {
+    const prisma = {
+      grupoMembro: {
+        findMany: jest.fn().mockResolvedValue([{ grupoId: 'grupo-meu' }]),
+      },
+      grupo: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'grupo-meu',
+            nome: 'Meu Grupo',
+            endereco: 'Rua A, 123',
+            complemento: 'Apto 1',
+            linkOnline: 'https://meet.test/1',
+            membros: [],
+          },
+          {
+            id: 'grupo-outro',
+            nome: 'Outro Grupo',
+            endereco: 'Rua B, 456',
+            complemento: 'Casa',
+            linkOnline: 'https://meet.test/2',
+            membros: [],
+          },
+        ]),
+      },
+    };
+    const authorization = {
+      canManageTenant: jest.fn().mockReturnValue(false),
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    const result = await service.findAllVisualizacao(tenantId, basicMember);
+    expect(result[0].endereco).toBe('Rua A, 123');
+    expect(result[1].endereco).toBeNull();
+    expect(result[1].complemento).toBeNull();
+    expect(result[1].linkOnline).toBeNull();
+  });
+});

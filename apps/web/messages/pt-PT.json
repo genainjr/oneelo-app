@@ -92,7 +92,7 @@
     "expandModules": "Expandir módulos",
     "view": "Visualização",
     "export": "Exportação",
-    "groups": "Grupo de Crescimento",
+    "groups": "Grupos",
     "finance": "Financeiro",
     "overview": "Visão geral",
     "documents": "Documentos",
@@ -945,5 +945,29 @@
     "defaultTitle": "Funcionalidade em desenvolvimento",
     "defaultDescription": "Esta funcionalidade estará disponível em breve.",
     "backToDashboard": "Voltar ao Dashboard"
+  },
+  "groups": {
+    "subtitle": "Gestão pastoral, encontros semanais e chamada em 30s",
+    "newGroup": "Novo Grupo",
+    "editGroup": "Editar Grupo",
+    "recordAttendance": "Registar Encontro",
+    "manageMembers": "Gerir Participantes",
+    "searchPlaceholder": "Procurar por nome ou zona...",
+    "allStatuses": "Todos os estados",
+    "allDays": "Todos os dias",
+    "allProfiles": "Todos os perfis",
+    "kpiActiveGroups": "Grupos Ativos",
+    "kpiAvgAttendance": "Presença na Semana",
+    "kpiVisitorsWeek": "Visitantes na Semana",
+    "kpiPendingReports": "Relatórios Pendentes",
+    "kpiUnassignedMembers": "Membros Sem Grupo",
+    "absenceAlertsTitle": "Alertas de Cuidado Pastoral (3+ faltas seguidas)",
+    "reportDelivered": "Relatório Entregue",
+    "reportWaitingDay": "A aguardar dia do encontro",
+    "reportPending": "Relatório Pendente",
+    "reportNotApplicable": "Não aplicável",
+    "pastoralNotesPrivacy": "Anotações pastorais são restritas à liderança.",
+    "emptyTitle": "Ainda não existem grupos registados",
+    "emptyDescription": "Crie o primeiro grupo para começar a acompanhar encontros e cuidado pastoral."
   }
 }

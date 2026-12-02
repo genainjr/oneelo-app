@@ -40,7 +40,8 @@ export type PlanFeatureKey =
   | 'memberImportSpreadsheet'
   | 'memberCardIndividual'
   | 'memberCardBatchA4'
-  | 'documentCenter';
+  | 'documentCenter'
+  | 'gruposCrescimento';
 
 export type PlanLimitKey =
   | 'maxActiveMembers'
@@ -64,6 +65,7 @@ export interface PlanCapabilities {
   memberCardIndividual: boolean;
   memberCardBatchA4: boolean;
   documentCenter: boolean;
+  gruposCrescimento: boolean;
 }
 
 export interface TenantPlanData {
@@ -89,6 +91,7 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardIndividual: false,
     memberCardBatchA4: false,
     documentCenter: false,
+    gruposCrescimento: false,
   },
   BASICO: {
     maxActiveMembers: LIMITES_MEMBROS_POR_PLANO.BASICO,
@@ -107,6 +110,7 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardIndividual: true,
     memberCardBatchA4: false,
     documentCenter: true,
+    gruposCrescimento: true,
   },
   PROFISSIONAL: {
     maxActiveMembers: LIMITES_MEMBROS_POR_PLANO.PROFISSIONAL,
@@ -125,6 +129,7 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardIndividual: true,
     memberCardBatchA4: true,
     documentCenter: true,
+    gruposCrescimento: true,
   },
 };
 
@@ -142,6 +147,7 @@ const FEATURE_LABELS: Record<PlanFeatureKey, string> = {
   memberCardIndividual: 'Carteirinha digital de membro',
   memberCardBatchA4: 'Carteirinhas em lote (A4)',
   documentCenter: 'Central de Documentos',
+  gruposCrescimento: 'Grupos de Crescimento / Células',
 };
 
 const PLAN_ORDER: Plano[] = [Plano.GRATUITO, Plano.BASICO, Plano.PROFISSIONAL];
