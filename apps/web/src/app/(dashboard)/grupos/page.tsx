@@ -390,11 +390,14 @@ export default function GruposPage() {
                         >
                           {st.label}
                         </span>
-                        {grupo.perfil !== 'MISTO' && (
-                          <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
-                            {PERFIL_LABELS[grupo.perfil]}
+                        {(grupo.perfis ?? []).filter((p) => p !== 'MISTO').map((p) => (
+                          <span
+                            key={p}
+                            className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600"
+                          >
+                            {PERFIL_LABELS[p]}
                           </span>
-                        )}
+                        ))}
                         <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
                           {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
                         </span>

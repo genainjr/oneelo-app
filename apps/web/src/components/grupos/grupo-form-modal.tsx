@@ -63,7 +63,7 @@ export function GrupoFormModal({
 
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
-  const [perfil, setPerfil] = useState<PerfilGrupo>('MISTO');
+  const [perfis, setPerfis] = useState<PerfilGrupo[]>(['MISTO']);
   const [frequencia, setFrequencia] = useState<FrequenciaGrupo>('SEMANAL');
   const [status, setStatus] = useState<StatusGrupo>('ATIVO');
   const [diaSemana, setDiaSemana] = useState<string>('3');
@@ -80,7 +80,7 @@ export function GrupoFormModal({
       if (grupo) {
         setNome(grupo.nome ?? '');
         setDescricao(grupo.descricao ?? '');
-        setPerfil(grupo.perfil ?? 'MISTO');
+        setPerfis(grupo.perfis && grupo.perfis.length > 0 ? grupo.perfis : ['MISTO']);
         setFrequencia(grupo.frequencia ?? 'SEMANAL');
         setStatus(grupo.status ?? 'ATIVO');
         setDiaSemana(
@@ -95,7 +95,7 @@ export function GrupoFormModal({
       } else {
         setNome('');
         setDescricao('');
-        setPerfil('MISTO');
+        setPerfis(['MISTO']);
         setFrequencia('SEMANAL');
         setStatus('ATIVO');
         setDiaSemana('3');
@@ -110,6 +110,20 @@ export function GrupoFormModal({
 
   if (!open) return null;
 
+  function togglePerfil(value: PerfilGrupo) {
+    if (value === 'MISTO') {
+      setPerfis(['MISTO']);
+      return;
+    }
+    setPerfis((prev) => {
+      const withoutMisto = prev.filter((p) => p !== 'MISTO');
+      const next = withoutMisto.includes(value)
+        ? withoutMisto.filter((p) => p !== value)
+        : [...withoutMisto, value];
+      return next.length > 0 ? next : ['MISTO'];
+    });
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!nome.trim()) {
@@ -122,7 +136,7 @@ export function GrupoFormModal({
     const payload: SaveGrupoPayload = {
       nome: nome.trim(),
       descricao: descricao.trim() || null,
-      perfil,
+      perfis,
       frequencia,
       status,
       diaSemana: diaSemana === '' ? null : Number(diaSemana),
@@ -192,24 +206,38 @@ export function GrupoFormModal({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-gray-700">
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label className="block text-xs font-medium text-gray-700">
                 Perfil (opcional)
               </label>
-              <select
-                value={perfil}
-                onChange={(e) => setPerfil(e.target.value as PerfilGrupo)}
-                className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm bg-white focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
-              >
-                {PERFIL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+              <span className="text-[11px] text-gray-400">
+                Selecione um ou mais públicos
+              </span>
             </div>
+            <div className="flex flex-wrap gap-1.5">
+              {PERFIL_OPTIONS.map((opt) => {
+                const selected = perfis.includes(opt.value);
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => togglePerfil(opt.value)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      selected
+                        ? 'border-brand bg-brand/10 text-brand'
+                        : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">
                 Frequência

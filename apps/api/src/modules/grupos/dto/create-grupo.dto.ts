@@ -1,5 +1,6 @@
 import { FrequenciaGrupo, ModalidadeCulto, PerfilGrupo, StatusGrupo } from '@prisma/client';
 import {
+  IsArray,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -21,6 +22,11 @@ export class CreateGrupoDto {
   @IsString()
   @MaxLength(500)
   descricao?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsEnum(PerfilGrupo, { each: true })
+  perfis?: PerfilGrupo[];
 
   @IsOptional()
   @IsEnum(PerfilGrupo)
