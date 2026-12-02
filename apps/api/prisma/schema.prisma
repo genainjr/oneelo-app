@@ -1236,6 +1236,13 @@ enum StatusPresencaGrupo {
   JUSTIFICADO @map("EXCUSED")
 }
 
+enum FrequenciaGrupo {
+  SEMANAL     @map("WEEKLY")
+  QUINZENAL   @map("BIWEEKLY")
+  MENSAL      @map("MONTHLY")
+  SOB_DEMANDA @map("ON_DEMAND")
+}
+
 model Grupo {
   id          String          @id @default(uuid())
   tenantId    String          @map("tenant_id")
@@ -1243,6 +1250,7 @@ model Grupo {
   descricao   String?         @map("description")
   perfil      PerfilGrupo     @default(MISTO) @map("profile")
   modalidade  ModalidadeCulto @default(PRESENCIAL) @map("modality")
+  frequencia  FrequenciaGrupo @default(SEMANAL) @map("frequency")
   diaSemana   Int?            @map("weekday")
   horario     String?         @map("start_time")
   bairro      String?         @map("neighborhood")

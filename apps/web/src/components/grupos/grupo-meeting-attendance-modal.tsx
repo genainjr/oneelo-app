@@ -6,6 +6,7 @@ import {
   getGrupoDetail,
   saveGrupoEncontro,
   type GrupoDetail,
+  type GrupoEncontroItem,
   type SaveEncontroPayload,
 } from '@/hooks/use-grupos';
 import type { StatusEncontroGrupo, StatusPresencaGrupo } from '@/types';
@@ -22,6 +23,7 @@ interface GrupoMeetingAttendanceModalProps {
   open: boolean;
   grupoId: string | null;
   grupoNome?: string;
+  initialEncontro?: GrupoEncontroItem | null;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -38,6 +40,7 @@ export function GrupoMeetingAttendanceModal({
   open,
   grupoId,
   grupoNome,
+  initialEncontro,
   onClose,
   onSaved,
 }: GrupoMeetingAttendanceModalProps) {
@@ -65,11 +68,27 @@ export function GrupoMeetingAttendanceModal({
       if (cancelled) return;
       setLoading(true);
       setError(null);
-      setDataEncontro(getTodayIso());
-      setStatus('REALIZADO');
-      setTema('');
-      setAnotacoesPastorais('');
-      setVisitors([]);
+      setDataEncontro(
+        initialEncontro?.dataEncontro
+          ? initialEncontro.dataEncontro.slice(0, 10)
+          : getTodayIso(),
+      );
+      setStatus(initialEncontro?.status ?? 'REALIZADO');
+      setTema(initialEncontro?.tema ?? '');
+      setAnotacoesPastorais(initialEncontro?.anotacoesPastorais ?? '');
+      setVisitors(
+        initialEncontro
+          ? initialEncontro.presencas
+              .filter((p) => p.isVisitor)
+              .map((p) => ({
+                id: p.id,
+                visitanteNome: p.visitanteNome || p.membro?.nome || 'Visitante',
+                visitanteWhatsapp: p.visitanteWhatsapp || p.membro?.whatsapp || '',
+                visitanteEmail: p.visitanteEmail || '',
+                visitanteConsentiuLgpd: p.visitanteConsentiuLgpd,
+              }))
+          : [],
+      );
       setNewVisitorName('');
       setNewVisitorWhatsapp('');
       setNewVisitorEmail('');
@@ -81,7 +100,10 @@ export function GrupoMeetingAttendanceModal({
           setDetail(res);
           const initial: Record<string, StatusPresencaGrupo> = {};
           for (const gm of res.membros) {
-            initial[gm.membroId] = 'PRESENTE';
+            const existingPresence = initialEncontro?.presencas.find(
+              (p) => !p.isVisitor && p.membroId === gm.membroId,
+            );
+            initial[gm.membroId] = existingPresence?.status ?? 'PRESENTE';
           }
           setAttendanceMap(initial);
         })
@@ -98,7 +120,7 @@ export function GrupoMeetingAttendanceModal({
     return () => {
       cancelled = true;
     };
-  }, [open, grupoId]);
+  }, [open, grupoId, initialEncontro]);
 
   if (!open || !grupoId) return null;
 
@@ -133,9 +155,20 @@ export function GrupoMeetingAttendanceModal({
           }))
         : [];
 
+    const allVisitors = [...visitors];
+    if (newVisitorName.trim()) {
+      allVisitors.push({
+        id: `pending-${Date.now()}`,
+        visitanteNome: newVisitorName.trim(),
+        visitanteWhatsapp: newVisitorWhatsapp.trim(),
+        visitanteEmail: newVisitorEmail.trim(),
+        visitanteConsentiuLgpd: newVisitorLgpd,
+      });
+    }
+
     const visitantes: NonNullable<SaveEncontroPayload['visitantes']> =
       status === 'REALIZADO'
-        ? visitors.map((v) => ({
+        ? allVisitors.map((v) => ({
             nome: v.visitanteNome,
             whatsapp: v.visitanteWhatsapp || undefined,
             cadastrarComoVisitante: v.visitanteConsentiuLgpd,

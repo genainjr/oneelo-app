@@ -42,6 +42,7 @@ export class GruposService {
         descricao: dto.descricao?.trim() || null,
         perfil: dto.perfil,
         modalidade: dto.modalidade,
+        frequencia: dto.frequencia,
         diaSemana: dto.diaSemana ?? null,
         horario: dto.horario?.trim() || null,
         bairro: dto.bairro?.trim() || null,
@@ -112,9 +113,7 @@ export class GruposService {
           },
         },
         encontros: {
-          where: {
-            dataEncontro: { gte: weekStart, lte: weekEnd },
-          },
+          orderBy: { dataEncontro: 'desc' },
           select: {
             id: true,
             dataEncontro: true,
@@ -129,19 +128,26 @@ export class GruposService {
     });
 
     const mapped = grupos.map((grupo) => {
-      const hasReportThisWeek = grupo.encontros.length > 0;
+      const latestMeeting = grupo.encontros[0] ?? null;
+      const hasReportThisWeek = Boolean(
+        latestMeeting &&
+          latestMeeting.dataEncontro >= weekStart &&
+          latestMeeting.dataEncontro <= weekEnd,
+      );
       const weeklyReportStatus = classifyWeeklyReportStatus({
         status: grupo.status,
+        frequencia: grupo.frequencia,
         diaSemana: grupo.diaSemana,
         horario: grupo.horario,
         hasReportThisWeek,
+        lastMeetingDate: latestMeeting?.dataEncontro ?? null,
       });
 
       return {
         ...grupo,
         activeMembersCount: grupo.membros.length,
         weeklyReportStatus,
-        lastMeetingDate: grupo.encontros[0]?.dataEncontro ?? null,
+        lastMeetingDate: latestMeeting?.dataEncontro ?? null,
       };
     });
 
@@ -255,6 +261,7 @@ export class GruposService {
         ...(dto.descricao !== undefined ? { descricao: dto.descricao?.trim() || null } : {}),
         ...(dto.perfil !== undefined ? { perfil: dto.perfil } : {}),
         ...(dto.modalidade !== undefined ? { modalidade: dto.modalidade } : {}),
+        ...(dto.frequencia !== undefined ? { frequencia: dto.frequencia } : {}),
         ...(dto.diaSemana !== undefined ? { diaSemana: dto.diaSemana } : {}),
         ...(dto.horario !== undefined ? { horario: dto.horario?.trim() || null } : {}),
         ...(dto.bairro !== undefined ? { bairro: dto.bairro?.trim() || null } : {}),
@@ -637,8 +644,14 @@ export class GruposService {
         select: {
           id: true,
           status: true,
+          frequencia: true,
           diaSemana: true,
           horario: true,
+          encontros: {
+            orderBy: { dataEncontro: 'desc' },
+            select: { dataEncontro: true },
+            take: 1,
+          },
         },
       }),
       this.prisma.grupoEncontro.findMany({
@@ -675,11 +688,14 @@ export class GruposService {
     const reportedGroupIds = new Set(weekMeetings.map((m) => m.grupoId));
     let relatoriosPendentes = 0;
     for (const g of activeGroups) {
+      const lastMeetingDate = g.encontros[0]?.dataEncontro ?? null;
       const st = classifyWeeklyReportStatus({
         status: g.status,
+        frequencia: g.frequencia,
         diaSemana: g.diaSemana,
         horario: g.horario,
         hasReportThisWeek: reportedGroupIds.has(g.id),
+        lastMeetingDate,
       });
       if (st === 'PENDENTE') relatoriosPendentes += 1;
     }

@@ -161,3 +161,18 @@
   - `apps/web/src/app/(dashboard)/financeiro/page.tsx`
   - `apps/web/src/app/(dashboard)/financeiro/visualizacao/page.tsx`
 
+---
+
+### IMP-015 Melhorar UX do modal de inserção/gestão de pessoas em Ministérios seguindo padrão de Grupos
+
+- **Status**: planejado
+- **Prioridade**: media
+- **Categoria**: produto / UX / ministerios
+- **Contexto**: O modal de inserção de participantes implementado em Grupos ([grupo-members-modal.tsx](../../apps/web/src/components/grupos/grupo-members-modal.tsx)) oferece uma experiência mais limpa e direta (seleção de membro ativo + papel em linha única e lista imediata abaixo) em comparação ao fluxo atual de inclusão de membros no módulo de Ministérios.
+- **Acao**: Alinhar a tela/modal de inserção e gestão de participantes em `/ministerios` ao padrão enxuto e responsivo usado em Grupos, mantendo as especificidades de funções ministeriais.
+- **Impacto**: Reduz atrito operacional para líderes e secretarias ao montar equipes ministeriais, especialmente no mobile.
+- **Arquivos afetados**:
+  - `apps/web/src/app/(dashboard)/ministerios/page.tsx`
+  - `apps/web/src/components/grupos/grupo-members-modal.tsx` (referência de UX)
+
+

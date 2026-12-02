@@ -1,4 +1,4 @@
-import { ModalidadeCulto, PerfilGrupo, StatusGrupo } from '@prisma/client';
+import { FrequenciaGrupo, ModalidadeCulto, PerfilGrupo, StatusGrupo } from '@prisma/client';
 import {
   IsEnum,
   IsInt,
@@ -29,6 +29,10 @@ export class CreateGrupoDto {
   @IsOptional()
   @IsEnum(ModalidadeCulto)
   modalidade?: ModalidadeCulto;
+
+  @IsOptional()
+  @IsEnum(FrequenciaGrupo)
+  frequencia?: FrequenciaGrupo;
 
   @IsOptional()
   @IsInt()
