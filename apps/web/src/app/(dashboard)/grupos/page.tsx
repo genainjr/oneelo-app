@@ -175,7 +175,7 @@ export default function GruposPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title={groupLabels.manageTitle}
+          title={groupLabels.plural}
           description={t('subtitle')}
         />
         <PlanRestrictedNotice
@@ -206,7 +206,7 @@ export default function GruposPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={groupLabels.manageTitle}
+        title={groupLabels.plural}
         description={t('subtitle')}
         action={
           isAdminOrStaff ? (
