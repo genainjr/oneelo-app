@@ -467,7 +467,7 @@ describe('EventosService', () => {
         tipo: EventoTipo.GERAL,
         dataInicio: futureDate,
         status: 'AGENDADO',
-      });
+      } as any);
 
       await service.create(
         tenantId,
@@ -502,7 +502,7 @@ describe('EventosService', () => {
         tipo: EventoTipo.GERAL,
         dataInicio: pastDate,
         status: 'AGENDADO',
-      });
+      } as any);
 
       await service.create(
         tenantId,

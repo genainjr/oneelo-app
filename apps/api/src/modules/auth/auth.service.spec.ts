@@ -1146,4 +1146,100 @@ describe('AuthService reactivateDisabledUserInTx', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.tenant.update).not.toHaveBeenCalled();
   });
+
+  it('atualiza groupTerminology apenas em planos pagos e grava auditoria', async () => {
+    const prisma = {
+      tenant: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'tenant-free',
+            plano: Plano.GRATUITO,
+            limiteMembros: 50,
+            groupTerminology: 'GRUPOS_CRESCIMENTO',
+          })
+          .mockResolvedValueOnce({
+            id: 'tenant-pro',
+            plano: Plano.PROFISSIONAL,
+            limiteMembros: 999999,
+            groupTerminology: 'GRUPOS_CRESCIMENTO',
+          }),
+        update: jest.fn().mockResolvedValue({
+          id: 'tenant-pro',
+          nome: 'Igreja',
+          slug: 'igreja',
+          groupTerminology: 'CELULAS',
+        }),
+      },
+      auditLog: { create: jest.fn() },
+    };
+    const service = createService(prisma);
+
+    await expect(
+      service.updateTenantGroupTerminology(
+        'tenant-free',
+        { groupTerminology: 'CELULAS' },
+        'admin-1',
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    const updated = await service.updateTenantGroupTerminology(
+      'tenant-pro',
+      { groupTerminology: 'CELULAS' },
+      'admin-1',
+      '127.0.0.1',
+    );
+    expect(updated.groupTerminology).toBe('CELULAS');
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('expoe membro.grupos apenas quando gruposCrescimento esta liberado no plano', async () => {
+    const prisma = {
+      user: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({
+            id: 'u-1',
+            email: 'a@test.com',
+            role: Role.BASIC,
+            senhaHash: 'hash',
+            financePermissions: [],
+            membro: { id: 'm-1', grupos: [{ grupoId: 'g-1', role: 'LEADER', isHost: true }] },
+            tenant: {
+              nome: 'Free',
+              slug: 'free',
+              plano: Plano.GRATUITO,
+              limiteMembros: 50,
+              groupTerminology: 'GRUPOS_CRESCIMENTO',
+              pixConfig: null,
+            },
+          })
+          .mockResolvedValueOnce({
+            id: 'u-2',
+            email: 'b@test.com',
+            role: Role.BASIC,
+            senhaHash: 'hash',
+            financePermissions: [],
+            membro: { id: 'm-2', grupos: [{ grupoId: 'g-2', role: 'LEADER', isHost: false }] },
+            tenant: {
+              nome: 'Pro',
+              slug: 'pro',
+              plano: Plano.PROFISSIONAL,
+              limiteMembros: 999999,
+              groupTerminology: 'CELULAS',
+              pixConfig: null,
+            },
+          }),
+      },
+      financePermission: { count: jest.fn().mockResolvedValue(0) },
+    };
+    const service = createService(prisma);
+
+    const freeMe = await service.me('u-1', 't-free');
+    expect((freeMe as any).membro.grupos).toEqual([]);
+
+    const proMe = await service.me('u-2', 't-pro');
+    expect((proMe as any).membro.grupos).toHaveLength(1);
+    expect((proMe as any).tenant.groupTerminology).toBe('CELULAS');
+  });
 });

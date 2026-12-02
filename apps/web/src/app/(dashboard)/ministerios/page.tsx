@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMinisterios } from '@/hooks/use-ministerios';
 import { useTranslations } from 'next-intl';
 
@@ -9,25 +9,32 @@ import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SkeletonList } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
 import { EntityCard } from '@/components/app/entity-card';
+import { FilterActions, FilterShell } from '@/components/app/filter-shell';
+import { FilterInput, FilterSelect } from '@/components/app/filter-field';
+import { useFilterState } from '@/hooks/use-filter-state';
+import { includesNormalizedText } from '@/lib/utils';
 import { MembroSearchCombobox, MembroOption } from '@/components/app/membro-search-combobox';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { ModalShell, ModalError, ModalFooter } from '@/components/app/modal-shell';
 import { TabsShell, TabPanel } from '@/components/app/tabs-shell';
 import { InputField, TextareaField, CheckboxField } from '@/components/app/form-field';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
-import { Pencil, Trash2, MapPin } from 'lucide-react';
+import { Pencil, Trash2, MapPin, Users, ListChecks } from 'lucide-react';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { api } from '@/lib/api';
 import { isPlanRestrictionError } from '@/lib/plans-catalog';
 import {
   Ministerio,
   Membro,
-  AuthUser,
   MinistryRole,
   SegmentoCulto,
   MinisterioFuncaoConfig,
   Plano,
 } from '@/types';
+
+function getErrorMessage(err: unknown, fallback = 'Ocorreu um erro.'): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
 
 type FeedbackMessage = {
   type: 'error';
@@ -42,6 +49,7 @@ export default function MinisteriosPage() {
     loading,
     error,
     refetch,
+    syncMinisterio,
     createMinisterio,
     updateMinisterio,
     deleteMinisterio,
@@ -69,13 +77,46 @@ export default function MinisteriosPage() {
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
   const [usaEscalas, setUsaEscalas] = useState(true);
+
+  type MinisterioFilterState = {
+    search: string;
+    status: '' | 'ATIVO' | 'ARQUIVADO';
+    escalas: '' | 'SIM' | 'NAO';
+  };
+  const EMPTY_MINISTERIO_FILTERS: MinisterioFilterState = {
+    search: '',
+    status: '',
+    escalas: '',
+  };
+  const [appliedFilters, setAppliedFilters] = useState<MinisterioFilterState>(
+    EMPTY_MINISTERIO_FILTERS,
+  );
+  const { formState: filterForm, setFormState: setFilterForm, handleClear: handleClearFilters } =
+    useFilterState<MinisterioFilterState>({
+      initialState: EMPTY_MINISTERIO_FILTERS,
+      onApply: setAppliedFilters,
+      debounceFields: ['search'],
+    });
+
+  const filteredMinisterios = ministerios.filter((m) => {
+    if (appliedFilters.status === 'ATIVO' && !m.ativo) return false;
+    if (appliedFilters.status === 'ARQUIVADO' && m.ativo) return false;
+    if (appliedFilters.escalas === 'SIM' && !m.usaEscalas) return false;
+    if (appliedFilters.escalas === 'NAO' && m.usaEscalas) return false;
+    if (appliedFilters.search.trim()) {
+      const matchNome = includesNormalizedText(m.nome, appliedFilters.search);
+      const matchDesc = includesNormalizedText(m.descricao ?? '', appliedFilters.search);
+      if (!matchNome && !matchDesc) return false;
+    }
+    return true;
+  });
   const [modalTab, setModalTab] = useState<'info' | 'membros' | 'funcoes'>('info');
 
   const [funcoes, setFuncoes] = useState<string[]>([]);
   const [novaFuncao, setNovaFuncao] = useState('');
   const [savingFuncoes, setSavingFuncoes] = useState(false);
 
-  const [detailedInfo, setDetailedInfo] = useState<any>(null);
+  const [detailedInfo, setDetailedInfo] = useState<Ministerio | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
 
   const [expandedMembro, setExpandedMembro] = useState<string | null>(null);
@@ -99,17 +140,33 @@ export default function MinisteriosPage() {
   const [pendingDeleteFuncao, setPendingDeleteFuncao] = useState<string | null>(null);
   const [deletingFuncaoLoading, setDeletingFuncaoLoading] = useState(false);
 
+  const loadedTenantMembrosRef = useRef(false);
+  const loadedSegmentsRef = useRef(false);
+
+  async function refreshMinisterioDetails(id: string) {
+    const data = await api.get<Ministerio>(`/api/ministerios/${id}`);
+    setDetailedInfo(data);
+    syncMinisterio(data);
+    return data;
+  }
+
   async function fetchDetails(id: string) {
     setLoadingDetails(true);
     try {
       const [data, fConfigs, segs] = await Promise.all([
-        api.get<any>(`/api/ministerios/${id}`),
+        api.get<Ministerio>(`/api/ministerios/${id}`),
         api.get<MinisterioFuncaoConfig[]>(`/api/escalas/configuracao/funcoes?ministerioId=${id}`).catch(() => []),
-        api.get<SegmentoCulto[]>('/api/escalas/configuracao/segmentos').catch(() => []),
+        loadedSegmentsRef.current
+          ? Promise.resolve(null)
+          : api.get<SegmentoCulto[]>('/api/escalas/configuracao/segmentos').catch(() => []),
       ]);
       setDetailedInfo(data);
+      syncMinisterio(data);
       setFuncoesConfig(Array.isArray(fConfigs) ? fConfigs : []);
-      setChurchSegments(Array.isArray(segs) ? segs : []);
+      if (segs !== null) {
+        loadedSegmentsRef.current = true;
+        setChurchSegments(Array.isArray(segs) ? segs : []);
+      }
     } catch (e) {
       console.error('Erro ao buscar detalhes:', e);
     } finally {
@@ -148,8 +205,8 @@ export default function MinisteriosPage() {
       }
       setConfiguringFuncao(null);
       await fetchDetails(selectedMinisterio.id);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Erro ao salvar configuração da função.' });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setSavingConfiguringFuncao(false);
     }
@@ -161,21 +218,32 @@ export default function MinisteriosPage() {
       return;
     }
 
+    if (canManage && loadedTenantMembrosRef.current) {
+      return;
+    }
+
     try {
       const url = canManage
         ? '/api/membros?status=ATIVO'
         : `/api/ministerios/${ministerioId}/membros-disponiveis`;
       const membrosData = await api.get<Membro[]>(url);
       setAllMembros(Array.isArray(membrosData) ? membrosData : []);
+      if (canManage) {
+        loadedTenantMembrosRef.current = true;
+      }
     } catch (e) {
       console.error('Erro ao carregar opções para ministérios:', e);
     }
   }
 
+  const selectedMinisterioId = selectedMinisterio?.id;
+  const currentUserRole = currentUser?.role;
+
   useEffect(() => {
-    if (isModalOpen) {
-      if (canManage || (currentUser?.role === 'BASIC' && selectedMinisterio)) {
-        loadOptions(selectedMinisterio?.id);
+    if (!isModalOpen) return;
+    queueMicrotask(() => {
+      if (canManage || (currentUserRole === 'BASIC' && selectedMinisterio)) {
+        void loadOptions(selectedMinisterio?.id);
       } else {
         setAllMembros([]);
       }
@@ -183,8 +251,7 @@ export default function MinisteriosPage() {
         setNome(selectedMinisterio.nome);
         setDescricao(selectedMinisterio.descricao || '');
         setUsaEscalas(selectedMinisterio.usaEscalas);
-        setModalTab('info');
-        fetchDetails(selectedMinisterio.id);
+        void fetchDetails(selectedMinisterio.id);
       } else {
         setNome('');
         setDescricao('');
@@ -193,23 +260,26 @@ export default function MinisteriosPage() {
         setModalTab('info');
         setDetailedInfo(null);
       }
-    }
-  }, [isModalOpen, selectedMinisterio, currentUser]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isModalOpen, selectedMinisterioId, currentUserRole]);
 
   useEffect(() => {
-    if (detailedInfo?.funcoes) {
-      setFuncoes(detailedInfo.funcoes.map((f: any) => f.nome));
-    }
-    if (detailedInfo?.membros) {
-      const map: Record<string, string[]> = {};
-      const eligibilityMap: Record<string, boolean> = {};
-      for (const m of detailedInfo.membros) {
-        map[m.membroId] = (m.funcoesDisponiveis ?? []).map((fd: any) => fd.funcaoId);
-        eligibilityMap[m.membroId] = m.podeSerEscalado;
+    queueMicrotask(() => {
+      if (detailedInfo?.funcoes) {
+        setFuncoes(detailedInfo.funcoes.map((f) => f.nome));
       }
-      setFuncoesPorMembro(map);
-      setElegibilidadePorMembro(eligibilityMap);
-    }
+      if (detailedInfo?.membros) {
+        const map: Record<string, string[]> = {};
+        const eligibilityMap: Record<string, boolean> = {};
+        for (const m of detailedInfo.membros) {
+          map[m.membroId] = (m.funcoesDisponiveis ?? []).map((fd) => fd.funcaoId);
+          eligibilityMap[m.membroId] = m.podeSerEscalado;
+        }
+        setFuncoesPorMembro(map);
+        setElegibilidadePorMembro(eligibilityMap);
+      }
+    });
   }, [detailedInfo]);
 
   async function handleSave(e: React.FormEvent) {
@@ -218,14 +288,18 @@ export default function MinisteriosPage() {
     setFeedback(null);
     try {
       if (selectedMinisterio) {
+        const usaEscalasChanged = usaEscalas !== selectedMinisterio.usaEscalas;
         await updateMinisterio(selectedMinisterio.id, { nome, descricao, usaEscalas });
+        if (usaEscalasChanged) {
+          void refreshUser();
+        }
       } else {
         await createMinisterio({ nome, descricao, funcoes: funcoes.filter(Boolean), usaEscalas });
+        void refreshUser();
       }
-      void refreshUser();
       setIsModalOpen(false);
       setSelectedMinisterio(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isPlanRestrictionError(err) && currentUser?.role === 'ADMIN') {
         setIsModalOpen(false);
         setMinistryLimitGate({
@@ -235,7 +309,7 @@ export default function MinisteriosPage() {
         });
         return;
       }
-      setFeedback({ type: 'error', message: err.message || t('errorSave') });
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     }
   }
 
@@ -245,11 +319,10 @@ export default function MinisteriosPage() {
     setFeedback(null);
     try {
       await updateMinisterio(selectedMinisterio.id, { funcoes: funcoes.filter(Boolean) });
-      await fetchDetails(selectedMinisterio.id);
       setIsModalOpen(false);
       setSelectedMinisterio(null);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('functions.errorSave') });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setSavingFuncoes(false);
     }
@@ -273,12 +346,19 @@ export default function MinisteriosPage() {
     setDeletingFuncaoLoading(true);
     setFeedback(null);
     try {
-      await updateMinisterio(selectedMinisterio.id, { funcoes: nextFuncoes.filter(Boolean) });
-      setFuncoes(nextFuncoes);
+      const updated = await updateMinisterio(selectedMinisterio.id, {
+        funcoes: nextFuncoes.filter(Boolean),
+      });
+      setDetailedInfo(updated);
       setPendingDeleteFuncao(null);
-      await fetchDetails(selectedMinisterio.id);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('functions.errorSave') });
+      if (updated.funcoes?.some((f) => f.nome === funcaoNome)) {
+        setFeedback({
+          type: 'error',
+          message: 'Esta função está vinculada a escalas existentes e foi mantida.',
+        });
+      }
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setDeletingFuncaoLoading(false);
     }
@@ -296,8 +376,8 @@ export default function MinisteriosPage() {
       await deleteMinisterio(pendingArchiveMinisterio.id);
       void refreshUser();
       setPendingArchiveMinisterio(null);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('errorArchive') });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setConfirmLoading(false);
     }
@@ -305,6 +385,7 @@ export default function MinisteriosPage() {
 
   async function handleAddMembro() {
     if (!selectedMembroToAdd || !selectedMinisterio) return;
+    const addedMembroId = selectedMembroToAdd;
     setFeedback(null);
     try {
       const roleToAdd = canManage || selectedRoleToAdd !== 'LEADER'
@@ -313,31 +394,48 @@ export default function MinisteriosPage() {
 
       await addMembro(
         selectedMinisterio.id,
-        selectedMembroToAdd,
+        addedMembroId,
         roleToAdd,
         detailedInfo?.usaEscalas ? podeSerEscaladoToAdd : true,
+        { refetch: false },
       );
       setSelectedMembroToAdd('');
       setMembroSearchToAdd('');
       setSelectedRoleToAdd('MEMBER');
       setPodeSerEscaladoToAdd(true);
-      await fetchDetails(selectedMinisterio.id);
-      await loadOptions(selectedMinisterio.id);
-      void refreshUser();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('members.errorAdd') });
+      await refreshMinisterioDetails(selectedMinisterio.id);
+      if (!canManage) {
+        setAllMembros((prev) => prev.filter((m) => m.id !== addedMembroId));
+      }
+      if (addedMembroId === currentUser?.membro?.id) {
+        void refreshUser();
+      }
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     }
   }
 
   async function handleRemoveMembro(membroId: string) {
     if (!selectedMinisterio) return;
+    const removedItem = detailedInfo?.membros?.find((m) => m.membroId === membroId);
     setFeedback(null);
     try {
-      await removeMembro(selectedMinisterio.id, membroId);
-      fetchDetails(selectedMinisterio.id);
-      void refreshUser();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('members.errorRemove') });
+      await removeMembro(selectedMinisterio.id, membroId, { refetch: false });
+      await refreshMinisterioDetails(selectedMinisterio.id);
+      if (!canManage && removedItem?.membro) {
+        const restoredMember = removedItem.membro as Membro;
+        setAllMembros((prev) => {
+          if (prev.some((m) => m.id === restoredMember.id)) return prev;
+          return [...prev, restoredMember].sort((a, b) =>
+            (a.nome ?? '').localeCompare(b.nome ?? '', 'pt-BR'),
+          );
+        });
+      }
+      if (membroId === currentUser?.membro?.id) {
+        void refreshUser();
+      }
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     }
   }
 
@@ -345,16 +443,22 @@ export default function MinisteriosPage() {
     if (!selectedMinisterio) return;
     setFeedback(null);
     try {
-      await updateMembroRole(selectedMinisterio.id, membroId, role, undefined);
-      fetchDetails(selectedMinisterio.id);
-      void refreshUser();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('members.errorChangeRole') });
+      await updateMembroRole(selectedMinisterio.id, membroId, role, undefined, undefined, {
+        refetch: false,
+      });
+      await refreshMinisterioDetails(selectedMinisterio.id);
+      if (membroId === currentUser?.membro?.id) {
+        void refreshUser();
+      }
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     }
   }
 
   async function handleSaveFuncoesMembro(membroId: string) {
     if (!selectedMinisterio) return;
+    const nextFuncaoIds = funcoesPorMembro[membroId] ?? [];
+    const nextEligible = elegibilidadePorMembro[membroId];
     setSavingFuncoesMembro(membroId);
     setFeedback(null);
     try {
@@ -362,13 +466,34 @@ export default function MinisteriosPage() {
         selectedMinisterio.id,
         membroId,
         undefined,
-        funcoesPorMembro[membroId] ?? [],
-        elegibilidadePorMembro[membroId],
+        nextFuncaoIds,
+        nextEligible,
+        { refetch: false },
       );
-      await fetchDetails(selectedMinisterio.id);
+      setDetailedInfo((prev) => {
+        if (!prev?.membros) return prev;
+        return {
+          ...prev,
+          membros: (prev.membros ?? []).map((m) =>
+            m.membroId === membroId
+              ? {
+                  ...m,
+                  ...(nextEligible !== undefined ? { podeSerEscalado: nextEligible } : {}),
+                  funcoesDisponiveis: nextFuncaoIds.map((funcaoId) => {
+                    const funcaoObj = prev.funcoes?.find((f) => f.id === funcaoId);
+                    return {
+                      funcaoId,
+                      funcao: funcaoObj ? { id: funcaoObj.id, nome: funcaoObj.nome } : { id: funcaoId, nome: '' },
+                    };
+                  }),
+                }
+              : m,
+          ),
+        };
+      });
       setExpandedMembro(null);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || t('members.errorSaveFunctions') });
+    } catch (err: unknown) {
+      setFeedback({ type: 'error', message: getErrorMessage(err) });
     } finally {
       setSavingFuncoesMembro(null);
     }
@@ -383,7 +508,7 @@ export default function MinisteriosPage() {
   }
 
   const membersOptions = allMembros.filter(
-    (m) => !detailedInfo?.membros?.some((dm: any) => dm.membroId === m.id)
+    (m) => !detailedInfo?.membros?.some((dm) => dm.membroId === m.id)
   );
   const selectedMemberOptionToAdd =
     (membersOptions.find((m) => m.id === selectedMembroToAdd) as MembroOption | undefined) ?? null;
@@ -408,6 +533,56 @@ export default function MinisteriosPage() {
           ) : undefined
         }
       />
+
+      <FilterShell
+        actions={
+          <FilterActions
+            onClear={handleClearFilters}
+            onReload={() => void refetch()}
+            loading={loading}
+          />
+        }
+      >
+        <div className="grid gap-3 grid-cols-1 sm:grid-cols-3 items-end">
+          <FilterInput
+            type="search"
+            label={t('view.filter.nameLabel')}
+            value={filterForm.search}
+            onChange={(e) =>
+              setFilterForm((prev) => ({ ...prev, search: e.target.value }))
+            }
+            placeholder="Buscar por nome ou descrição..."
+          />
+          <FilterSelect
+            label="Status"
+            value={filterForm.status}
+            onChange={(e) =>
+              setFilterForm((prev) => ({
+                ...prev,
+                status: e.target.value as MinisterioFilterState['status'],
+              }))
+            }
+          >
+            <option value="">Todos os status</option>
+            <option value="ATIVO">Ativo</option>
+            <option value="ARQUIVADO">Arquivado</option>
+          </FilterSelect>
+          <FilterSelect
+            label="Escalas"
+            value={filterForm.escalas}
+            onChange={(e) =>
+              setFilterForm((prev) => ({
+                ...prev,
+                escalas: e.target.value as MinisterioFilterState['escalas'],
+              }))
+            }
+          >
+            <option value="">Todos</option>
+            <option value="SIM">Usa escalas</option>
+            <option value="NAO">Sem escalas</option>
+          </FilterSelect>
+        </div>
+      </FilterShell>
 
       {error && (
         <div className="p-4 text-sm text-red-700 bg-red-50 border border-red-100 rounded-2xl flex items-center justify-between">
@@ -435,11 +610,11 @@ export default function MinisteriosPage() {
             <EntityCard key={i} loading />
           ))}
         </div>
-      ) : ministerios.length === 0 ? (
+      ) : filteredMinisterios.length === 0 ? (
         <EmptyState title={t('noMinistries')} description={t('noMinistriesDesc')} />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {ministerios.map((m) => {
+          {filteredMinisterios.map((m) => {
             const numMembros = m._count?.membros ?? 0;
             const isAtivo = m.ativo;
             const cardLeaders = (m.membros ?? [])
@@ -459,55 +634,108 @@ export default function MinisteriosPage() {
               });
 
             return (
-              <EntityCard key={m.id} className={`flex flex-col p-5 justify-between relative overflow-hidden ${!isAtivo && 'opacity-65'}`}>
-                <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">
-                  <span className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full border ${isAtivo ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-gray-100 text-gray-500 border-gray-200'}`}>
-                    {isAtivo ? t('status.active') : t('status.archived')}
-                  </span>
-                  <span className="inline-flex items-center rounded-lg border border-gray-100 bg-gray-50 px-2 py-1 text-[11px] font-semibold text-gray-600">
-                    {numMembros} {numMembros === 1 ? t('view.membersSingular') : t('view.membersPlural')}
-                  </span>
-                </div>
-                <div className="space-y-2 pr-28">
-                  <h3 className="text-base font-bold text-gray-800 tracking-tight">{m.nome}</h3>
-                  <p className="text-sm text-gray-500 line-clamp-2 h-10">{m.descricao || t('view.noDescription')}</p>
-                </div>
-                <div className="border-t border-gray-100 my-4 pt-3 text-xs text-gray-500 font-medium">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-xl border border-gray-100 bg-white p-3">
-                      <p className="mb-1.5 text-xs font-semibold text-gray-600">{t('view.sections.leaders')}</p>
-                      <div className="mt-2 space-y-1">
-                        {cardLeaders.length > 0 ? cardLeaders.map((leader) => (
-                          <div key={`${leader.role}-${leader.nome}`} className="flex items-start justify-between gap-2">
-                            <span className="min-w-0 flex-1 whitespace-normal break-words text-sm font-semibold leading-snug text-gray-800">{leader.nome}</span>
-                            <span className="shrink-0 pt-0.5 text-[11px] font-semibold text-accent-ink">{t(`members.roles.${leader.role}` as any)}</span>
-                          </div>
-                        )) : <p className="text-sm text-gray-400">{t('card.noLeader')}</p>}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-100 bg-white p-3">
-                      <p className="mb-1.5 text-xs font-semibold text-gray-600">{t('view.sections.functions')}</p>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {(m.funcoes || []).length > 0 ? m.funcoes!.map((funcao) => (
-                          <span key={funcao.id} className="inline-flex items-center rounded-lg border border-accent-soft-border bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent-ink">{funcao.nome}</span>
-                        )) : <p className="text-sm text-gray-400">{t('view.noFunctions')}</p>}
+              <div
+                key={m.id}
+                className={`flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-gray-300 ${!isAtivo ? 'opacity-65' : ''}`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-semibold text-gray-900">
+                        {m.nome}
+                      </h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                            isAtivo
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-gray-100 text-gray-600 border-gray-200'
+                          }`}
+                        >
+                          {isAtivo ? t('status.active') : t('status.archived')}
+                        </span>
+                        <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                          {m.usaEscalas ? 'Usa escalas' : 'Sem escalas'}
+                        </span>
                       </div>
                     </div>
                   </div>
+
+                  {m.descricao && (
+                    <p className="mt-3 text-xs text-gray-500 line-clamp-2">
+                      {m.descricao}
+                    </p>
+                  )}
+
+                  <div className="mt-4 space-y-1.5 text-xs text-gray-600">
+                    <p className="flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-gray-400" />
+                      {numMembros}{' '}
+                      {numMembros === 1
+                        ? t('view.membersSingular')
+                        : t('view.membersPlural')}
+                    </p>
+                    <p className="flex items-center gap-1.5">
+                      <ListChecks className="h-3.5 w-3.5 text-gray-400" />
+                      {(m.funcoes || []).length}{' '}
+                      {(m.funcoes || []).length === 1 ? 'função' : 'funções'}
+                    </p>
+                  </div>
+
+                  {cardLeaders.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {cardLeaders.map((leader) => (
+                        <span
+                          key={`${leader.role}-${leader.nome}`}
+                          className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700"
+                        >
+                          {leader.role === 'LEADER' ? 'Líder: ' : 'Co-líder: '}
+                          {leader.nome}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="flex gap-2 justify-end">
-                  <button onClick={() => { setSelectedMinisterio(m); setIsModalOpen(true); }} className="px-3 py-1.5 border border-gray-200 hover:border-gray-300 rounded-xl text-xs font-semibold text-gray-600 bg-white transition-all flex items-center gap-1.5">
-                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-1.5 border-t border-gray-100 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedMinisterio(m);
+                      setModalTab('membros');
+                      setIsModalOpen(true);
+                    }}
+                    className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                  >
                     {t('modal.titleEdit') === 'Editar ministério' ? 'Gerenciar' : 'Manage'}
                   </button>
+                  {canManage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMinisterio(m);
+                        setModalTab('info');
+                        setIsModalOpen(true);
+                      }}
+                      title={t('modal.titleEdit')}
+                      aria-label={t('modal.titleEdit')}
+                      className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
+                    >
+                      <Pencil className="w-4 h-4 text-blue-600" />
+                    </button>
+                  )}
                   {canManage && isAtivo && (
-                    <button onClick={() => handleDelete(m)} className="p-1.5 border border-red-100 hover:bg-red-50 rounded-xl text-red-500 transition-colors" title={t('modal.archiveConfirm', { name: m.nome })}>
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(m)}
+                      className="p-2 border border-gray-200 hover:border-red-200 rounded-xl bg-white hover:bg-red-50 text-red-500 transition-all flex items-center justify-center"
+                      title={t('modal.archiveConfirm', { name: m.nome })}
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
                     </button>
                   )}
                 </div>
-              </EntityCard>
+              </div>
             );
           })}
         </div>
@@ -663,9 +891,9 @@ export default function MinisteriosPage() {
                   <p className="text-sm text-gray-400 text-center py-6">{t('members.noMembers')}</p>
                 ) : (
                   <div className="border border-gray-100 rounded-2xl divide-y divide-gray-100 overflow-hidden">
-                    {detailedInfo.membros.map((item: any) => {
+                    {(detailedInfo.membros ?? []).map((item) => {
                       const isExpanded = expandedMembro === item.membroId;
-                      const ministerioFuncoes: any[] = detailedInfo.funcoes ?? [];
+                      const ministerioFuncoes = detailedInfo.funcoes ?? [];
                       const selectedFuncoes = funcoesPorMembro[item.membroId] ?? [];
                       const canChangeMemberRole =
                         canManage ||
@@ -679,7 +907,7 @@ export default function MinisteriosPage() {
                               </div>
                               <div>
                                 <p className="text-sm font-semibold text-gray-800">{item.membro?.nome}</p>
-                                <p className="text-xs text-gray-400">{t(`members.roles.${item.role}` as any) ?? item.role}</p>
+                                <p className="text-xs text-gray-400">{t(`members.roles.${item.role}` as Parameters<typeof t>[0]) ?? item.role}</p>
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
@@ -736,7 +964,7 @@ export default function MinisteriosPage() {
                               )}
                               <p className="text-xs font-bold text-gray-500 uppercase mb-2">{t('members.availableFunctions')}</p>
                               <div className="flex flex-wrap gap-2 mb-3">
-                                {ministerioFuncoes.map((f: any) => {
+                                {ministerioFuncoes.map((f) => {
                                   const checked = selectedFuncoes.includes(f.id);
                                   return (
                                     <label key={f.id} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-all select-none ${checked ? 'bg-brand text-brand-foreground border-brand' : 'bg-white text-gray-600 border-gray-200 hover:border-accent-soft-border'}`}>

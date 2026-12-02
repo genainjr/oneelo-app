@@ -21,6 +21,7 @@ import { FinanceiroModule } from './modules/financeiro/financeiro.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { WebsiteModule } from './modules/website/website.module';
 import { SignupModule } from './modules/signup/signup.module';
+import { GruposModule } from './modules/grupos/grupos.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -56,6 +57,7 @@ import { HealthController } from './health.controller';
     DocumentsModule,
     WebsiteModule,
     SignupModule,
+    GruposModule,
   ],
   controllers: [HealthController],
   providers: [

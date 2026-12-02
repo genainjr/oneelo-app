@@ -6,7 +6,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // Prisma keeps the application contract in PT-BR while the physical database uses EN identifiers.
@@ -333,6 +334,7 @@ model Tenant {
   origemCadastro   TenantOrigin     @default(SUPER_ADMIN) @map("signup_origin")
   termsAcceptedAt  DateTime?        @map("terms_accepted_at")
   termsVersion     String?          @map("terms_version")
+  groupTerminology GroupTerminology @default(GRUPOS_CRESCIMENTO) @map("group_terminology")
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
@@ -359,6 +361,10 @@ model Tenant {
   websiteConfig               TenantWebsiteConfig?
   churchSchedules             ChurchSchedule[]
   tenantNews                  TenantNews[]
+  grupos                      Grupo[]
+  grupoMembros                GrupoMembro[]
+  grupoEncontros              GrupoEncontro[]
+  grupoPresencas              GrupoEncontroPresenca[]
 
   @@map("tb_tenant")
 }
@@ -599,6 +605,8 @@ model Membro {
   ministerios           MinisterioMembro[]
   escalas               EscalaItem[]
   financialTransactions FinancialTransaction[]
+  grupos                GrupoMembro[]
+  grupoPresencas        GrupoEncontroPresenca[]
   user                  User?
 
   @@index([tenantId])
@@ -1185,4 +1193,150 @@ model PlatformConfig {
   updatedAt                DateTime @updatedAt @map("updated_at")
 
   @@map("tb_platform_config")
+}
+
+// ─── Grupos de Crescimento / Pequenos Grupos / Células (FT-028) ────────────────
+
+enum GroupTerminology {
+  GRUPOS_CRESCIMENTO @map("GROWTH_GROUPS")
+  PEQUENOS_GRUPOS    @map("SMALL_GROUPS")
+  CELULAS            @map("CELLS")
+}
+
+enum PerfilGrupo {
+  MISTO
+  CASAIS
+  JOVENS
+  ADOLESCENTES
+  MULHERES
+  HOMENS
+  SENIOR
+}
+
+enum StatusGrupo {
+  ATIVO     @map("ACTIVE")
+  EM_PAUSA  @map("PAUSED")
+  ENCERRADO @map("CLOSED")
+}
+
+enum GrupoMembroRole {
+  LEADER
+  CO_LEADER
+  MEMBER
+}
+
+enum StatusEncontroGrupo {
+  REALIZADO @map("HELD")
+  CANCELADO @map("CANCELLED")
+}
+
+enum StatusPresencaGrupo {
+  PRESENTE    @map("PRESENT")
+  AUSENTE     @map("ABSENT")
+  JUSTIFICADO @map("EXCUSED")
+}
+
+enum FrequenciaGrupo {
+  SEMANAL     @map("WEEKLY")
+  QUINZENAL   @map("BIWEEKLY")
+  MENSAL      @map("MONTHLY")
+  SOB_DEMANDA @map("ON_DEMAND")
+}
+
+model Grupo {
+  id          String          @id @default(uuid())
+  tenantId    String          @map("tenant_id")
+  nome        String          @map("name")
+  descricao   String?         @map("description")
+  perfil      PerfilGrupo     @default(MISTO) @map("profile")
+  modalidade  ModalidadeCulto @default(PRESENCIAL) @map("modality")
+  frequencia  FrequenciaGrupo @default(SEMANAL) @map("frequency")
+  diaSemana   Int?            @map("weekday")
+  horario     String?         @map("start_time")
+  bairro      String?         @map("neighborhood")
+  cidade      String?         @map("city")
+  estado      String?         @map("state")
+  endereco    String?         @map("address")
+  complemento String?         @map("complement")
+  linkOnline  String?         @map("online_link")
+  status      StatusGrupo     @default(ATIVO)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  membros   GrupoMembro[]
+  encontros GrupoEncontro[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, diaSemana])
+  @@map("tb_group")
+}
+
+model GrupoMembro {
+  id        String          @id @default(uuid())
+  tenantId  String          @map("tenant_id")
+  grupoId   String          @map("group_id")
+  membroId  String          @map("member_id")
+  role      GrupoMembroRole @default(MEMBER)
+  isHost    Boolean         @default(false) @map("is_host")
+  ativo     Boolean         @default(true) @map("is_active")
+  entrouEm  DateTime        @default(now()) @map("joined_at")
+  saiuEm    DateTime?       @map("left_at")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  grupo  Grupo  @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  membro Membro @relation(fields: [membroId], references: [id], onDelete: Cascade)
+
+  @@unique([grupoId, membroId])
+  @@index([tenantId, ativo])
+  @@index([membroId, ativo])
+  @@map("tb_group_member")
+}
+
+model GrupoEncontro {
+  id                 String              @id @default(uuid())
+  tenantId           String              @map("tenant_id")
+  grupoId            String              @map("group_id")
+  dataEncontro       DateTime            @db.Date @map("meeting_date")
+  status             StatusEncontroGrupo @default(REALIZADO)
+  tema               String?             @map("topic")
+  anotacoesPastorais String?             @map("pastoral_notes")
+  registradoPorUserId String?            @map("recorded_by_user_id")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+
+  tenant    Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  grupo     Grupo                   @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  presencas GrupoEncontroPresenca[]
+
+  @@unique([grupoId, dataEncontro])
+  @@index([tenantId, dataEncontro])
+  @@index([grupoId, status, dataEncontro])
+  @@map("tb_group_meeting")
+}
+
+model GrupoEncontroPresenca {
+  id                String              @id @default(uuid())
+  tenantId          String              @map("tenant_id")
+  encontroId        String              @map("meeting_id")
+  membroId          String?             @map("member_id")
+  status            StatusPresencaGrupo @default(PRESENTE)
+  isVisitor         Boolean             @default(false) @map("is_visitor")
+  visitanteNome     String?             @map("visitor_name")
+  visitanteWhatsapp String?             @map("visitor_whatsapp")
+  observacao        String?             @map("note")
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  encontro GrupoEncontro @relation(fields: [encontroId], references: [id], onDelete: Cascade)
+  membro   Membro?       @relation(fields: [membroId], references: [id], onDelete: SetNull)
+
+  @@unique([encontroId, membroId])
+  @@index([tenantId, encontroId])
+  @@index([membroId, status])
+  @@map("tb_group_meeting_attendance")
 }

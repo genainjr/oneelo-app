@@ -13,11 +13,20 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 - Cada etapa deve conter seu checklist (`- [ ]`) com itens verificáveis, sub-itens também com `- [ ]` (proibido usar bullets simples `- ` sem caixa de marcação), desmembramento granular por arquivo/módulo (proibido condensar múltiplos arquivos num único checkbox) e o `- [ ] Critério de validação da etapa: ...`. Os `Critérios de Aceite Gerais` ao final do plano também devem usar `- [ ]`.
 - Não é permitido substituir a estrutura de etapas por agrupamentos genéricos que impeçam o workflow de parada para autorização do usuário entre etapas.
 
+## Dezembro de 2026
+
+| Criação | Documento | Assunto |
+|---|---|---|
+| 01/12/2026 | [pequenos-grupos-celulas-plan.md](pequenos-grupos-celulas-plan.md) | Módulo de Grupos de Crescimento / Pequenos Grupos / Células (FT-028 — Concluído em 02/12/2026) |
+| 01/12/2026 | [checklist-primeiros-passos-dashboard-plan.md](checklist-primeiros-passos-dashboard-plan.md) | Checklist Guiado de Primeiros Passos da Igreja no Dashboard (FT-029 — Planejado) |
+| 01/12/2026 | [escalas-ministerios-performance-plan.md](escalas-ministerios-performance-plan.md) | Otimização de Performance no Gerenciamento de Escalas e Ministérios (IMP-013 — Concluído) |
+| 01/12/2026 | [exportacao-excel-xlsx-plan.md](exportacao-excel-xlsx-plan.md) | Exportação para Excel (`.xlsx`) além de CSV nos 5 Módulos (FT-024 — Concluído) |
+
 ## Novembro de 2026
 
 | Criação | Documento | Assunto |
 |---|---|---|
-| 30/11/2026 | [suite-regressao-e-testes-por-branch-plan.md](suite-regressao-e-testes-por-branch-plan.md) | Suíte de Regressão Pré-Deploy e Testes Específicos por Branch (Planejado) |
+| 30/11/2026 | [suite-regressao-e-testes-por-branch-plan.md](suite-regressao-e-testes-por-branch-plan.md) | Suíte de Regressão Pré-Deploy e Testes Específicos por Branch (IMP-014 — Concluído) |
 | 29/11/2026 | [go-to-market-planos-cadastro-landing-plan.md](go-to-market-planos-cadastro-landing-plan.md) | Go-To-Market One Elo: Governança de Planos, Auto-Cadastro Gratuito e Nova Landing Page (FT-025 + FT-026 + FT-027 — Concluído) |
 | 29/11/2026 | [refatoracao-sidebar-navegacao-plan.md](refatoracao-sidebar-navegacao-plan.md) | Refatoração da Arquitetura de Informação e UI da Sidebar (IMP-012 — Concluído) |
 | 24/11/2026 | [dizimos-ofertas-pix-comprovantes-plan.md](dizimos-ofertas-pix-comprovantes-plan.md) | Dízimos e Ofertas Digitais: PIX, Comprovantes Privados e Conciliação (FT-021 — Concluído) |

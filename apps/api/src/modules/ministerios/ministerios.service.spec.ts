@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { MinistryRole, Plano, Role } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
@@ -159,5 +159,134 @@ describe('MinisteriosService - elegibilidade para escalas', () => {
       service.update(tenantId, ministerioId, { ativo: true }, admin),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.ministerio.update).not.toHaveBeenCalled();
+  });
+
+  it('atualiza funcoes com diff em memoria preservando FK, createMany e pulando update escalar vazio', async () => {
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: ministerioId,
+          tenantId,
+          nome: 'Louvor',
+          ativo: true,
+          usaEscalas: true,
+          membros: [],
+          funcoes: [
+            { id: 'f-1', nome: 'Vocal', ordem: 0 },
+            { id: 'f-2', nome: 'Guitarra', ordem: 1 },
+            { id: 'f-3', nome: 'Antiga', ordem: 2 },
+          ],
+          _count: { escalas: 0 },
+        }),
+        update: jest.fn(),
+      },
+      ministerioFuncao: {
+        deleteMany: jest.fn().mockRejectedValue(new Error('FK constraint')),
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn((args) => args),
+      },
+      $transaction: jest.fn().mockResolvedValue([]),
+    };
+    const authorization = {
+      canManageMinistry: jest.fn().mockResolvedValue(true),
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+      canManageTenant: jest.fn().mockReturnValue(true),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await service.update(tenantId, ministerioId, { funcoes: ['Guitarra', 'Vocal', 'Teclado'] }, admin);
+
+    expect(prisma.ministerio.update).not.toHaveBeenCalled();
+    expect(prisma.ministerioFuncao.deleteMany).toHaveBeenCalledWith({
+      where: { ministerioId, nome: { in: ['Antiga'] } },
+    });
+    expect(prisma.ministerioFuncao.createMany).toHaveBeenCalledWith({
+      data: [{ ministerioId, nome: 'Teclado', ordem: 2 }],
+      skipDuplicates: true,
+    });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.ministerioFuncao.update).toHaveBeenCalledWith({ where: { id: 'f-2' }, data: { ordem: 0 } });
+    expect(prisma.ministerioFuncao.update).toHaveBeenCalledWith({ where: { id: 'f-1' }, data: { ordem: 1 } });
+  });
+
+  it('funde role + podeSerEscalado em 1 update e valida funcoesDisponiveis apenas uma vez', async () => {
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValue({ id: ministerioId }),
+      },
+      ministerioMembro: {
+        findUnique: jest.fn().mockResolvedValue({ role: MinistryRole.MEMBER }),
+        update: jest.fn().mockResolvedValue({ ministerioId, membroId }),
+      },
+      ministerioFuncao: {
+        count: jest.fn().mockResolvedValue(2),
+      },
+      ministerioMembroFuncao: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+    };
+    const authorization = {
+      canManageMinistry: jest.fn().mockResolvedValue(true),
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+      canManageTenant: jest.fn().mockReturnValue(true),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await service.updateMembroRole(
+      tenantId,
+      ministerioId,
+      membroId,
+      MinistryRole.ASSISTANT_LEADER,
+      ['f-1', 'f-2'],
+      false,
+      admin,
+    );
+
+    expect(prisma.ministerioMembro.update).toHaveBeenCalledTimes(1);
+    expect(prisma.ministerioMembro.update).toHaveBeenCalledWith({
+      where: { ministerioId_membroId: { ministerioId, membroId } },
+      data: { role: MinistryRole.ASSISTANT_LEADER, podeSerEscalado: false },
+    });
+    expect(prisma.ministerioFuncao.count).toHaveBeenCalledTimes(1);
+    expect(prisma.ministerioMembroFuncao.createMany).toHaveBeenCalledWith({
+      data: [
+        { ministerioId, membroId, funcaoId: 'f-1' },
+        { ministerioId, membroId, funcaoId: 'f-2' },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  it('preserva 404 antes de 403 e bloqueia lider removendo outro lider em removeMembro', async () => {
+    const basicLeader: JwtPayload = { sub: 'u-1', email: 'lider@igreja.com', role: Role.BASIC, tenantId, memberId: 'm-lider' };
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: ministerioId }),
+      },
+      ministerioMembro: {
+        findUnique: jest.fn().mockResolvedValue({ role: MinistryRole.LEADER }),
+        deleteMany: jest.fn(),
+      },
+    };
+    const authorization = {
+      canManageMinistry: jest.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true),
+      assertCanManageMinistry: jest.fn(),
+      canManageTenant: jest.fn().mockReturnValue(false),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await expect(service.removeMembro(tenantId, 'missing-min', membroId, basicLeader)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.removeMembro(tenantId, ministerioId, membroId, basicLeader)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.ministerioMembro.deleteMany).not.toHaveBeenCalled();
   });
 });

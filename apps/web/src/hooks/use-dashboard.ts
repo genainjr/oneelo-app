@@ -9,6 +9,7 @@ interface IndicadoresApiResponse {
   ministeriosAtivos: number;
   eventosDoMes: number;
   escalasDoMes: number;
+  gruposAtivos?: number;
   escalasDaSemana?: number;
   escalasNaSemana?: number;
   pendenciasConfirmacao: number;
@@ -42,6 +43,7 @@ export function useDashboard() {
           eventosDoMes: data.eventosDoMes ?? 0,
           ministeriosAtivos: data.ministeriosAtivos ?? 0,
           pendenciasConfirmacao: data.pendenciasConfirmacao ?? 0,
+          gruposAtivos: data.gruposAtivos,
         });
       } catch {
         setError('Não foi possível carregar os dados do dashboard.');

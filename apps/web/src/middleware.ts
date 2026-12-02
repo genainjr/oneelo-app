@@ -253,7 +253,7 @@ export async function middleware(request: NextRequest) {
       '/dashboard',
       '/membros',
       '/configuracoes',
-      '/grupos',
+      '/grupos/exportacao',
       '/integracoes',
     ];
     const allowedBasicPaths = ['/membros/visualizacao', '/configuracoes/notificacoes'];

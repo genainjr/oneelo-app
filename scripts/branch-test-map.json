@@ -1,0 +1,192 @@
+{
+  "apiModules": {
+    "auth": {
+      "unitPattern": "auth",
+      "e2eFiles": ["test/app.e2e-spec.ts"]
+    },
+    "membros": {
+      "unitPattern": "membros",
+      "e2eFiles": ["test/membros.e2e-spec.ts", "test/public-plans-triagem.e2e-spec.ts"]
+    },
+    "tags": {
+      "unitPattern": "tags",
+      "e2eFiles": ["test/membros.e2e-spec.ts"]
+    },
+    "ministerios": {
+      "unitPattern": "ministerios",
+      "e2eFiles": ["test/eventos-ministerios.e2e-spec.ts"]
+    },
+    "eventos": {
+      "unitPattern": "eventos",
+      "e2eFiles": ["test/eventos-ministerios.e2e-spec.ts"]
+    },
+    "dashboard": {
+      "unitPattern": "dashboard",
+      "e2eFiles": ["test/app.e2e-spec.ts"]
+    },
+    "escalas": {
+      "unitPattern": "escalas",
+      "e2eFiles": ["test/escalas.e2e-spec.ts"]
+    },
+    "super-admin": {
+      "unitPattern": "super-admin",
+      "e2eFiles": ["test/app.e2e-spec.ts"]
+    },
+    "leads": {
+      "unitPattern": "leads",
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+    },
+    "notifications": {
+      "unitPattern": "notifications",
+      "e2eFiles": []
+    },
+    "pwa": {
+      "unitPattern": "pwa",
+      "e2eFiles": ["test/app.e2e-spec.ts"]
+    },
+    "financeiro": {
+      "unitPattern": "financeiro",
+      "e2eFiles": ["test/financeiro.e2e-spec.ts"]
+    },
+    "documents": {
+      "unitPattern": "documents",
+      "e2eFiles": []
+    },
+    "website": {
+      "unitPattern": "website",
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+    },
+    "signup": {
+      "unitPattern": "signup",
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+    },
+    "grupos": {
+      "unitPattern": "grupos",
+      "e2eFiles": ["test/grupos.e2e-spec.ts"]
+    }
+  },
+  "apiCommon": {
+    "plan": {
+      "coreShared": true,
+      "unitPattern": "plan|tenant-plan|ministerios|membros",
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts", "test/financeiro.e2e-spec.ts"]
+    },
+    "export": {
+      "coreShared": false,
+      "unitPattern": "export",
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+    },
+    "guards": {
+      "coreShared": true,
+      "unitPattern": "guard|auth",
+      "e2eFiles": ["test/app.e2e-spec.ts"]
+    },
+    "authorization": {
+      "coreShared": true,
+      "unitPattern": "ministerios|escalas|financeiro",
+      "e2eFiles": ["test/escalas.e2e-spec.ts", "test/financeiro.e2e-spec.ts"]
+    },
+    "prisma": {
+      "coreShared": true,
+      "unitPattern": "",
+      "e2eFiles": ["test/app.e2e-spec.ts"]
+    },
+    "security": {
+      "coreShared": true,
+      "unitPattern": "turnstile|signup",
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+    }
+  },
+  "webAreas": [
+    {
+      "prefix": "apps/web/messages/",
+      "i18n": true,
+      "unitFilters": [],
+      "playwrightTags": ["@smoke"]
+    },
+    {
+      "prefix": "apps/web/src/lib/plans-catalog",
+      "i18n": false,
+      "unitFilters": ["plans-catalog.spec.ts"],
+      "playwrightTags": ["@public"]
+    },
+    {
+      "prefix": "apps/web/src/lib/sidebar-navigation",
+      "i18n": false,
+      "unitFilters": ["sidebar-navigation.spec.ts"],
+      "playwrightTags": ["@rbac"]
+    },
+    {
+      "prefix": "apps/web/src/lib/csv",
+      "i18n": false,
+      "unitFilters": ["csv.spec.ts"],
+      "playwrightTags": []
+    },
+    {
+      "prefix": "apps/web/src/lib/export-formatters",
+      "i18n": false,
+      "unitFilters": ["export-formatters.spec.ts"],
+      "playwrightTags": []
+    },
+    {
+      "prefix": "apps/web/src/lib/brand-theme",
+      "i18n": false,
+      "unitFilters": ["brand-theme.spec.ts"],
+      "playwrightTags": ["@public"]
+    },
+    {
+      "prefix": "apps/web/src/lib/auth-redirect",
+      "i18n": false,
+      "unitFilters": ["auth-redirect.spec.ts"],
+      "playwrightTags": ["@auth"]
+    },
+    {
+      "prefix": "apps/web/src/lib/calendar-url-builder",
+      "i18n": false,
+      "unitFilters": ["calendar-url-builder.spec.ts"],
+      "playwrightTags": []
+    },
+    {
+      "prefix": "apps/web/src/lib/smart-login-identifier",
+      "i18n": false,
+      "unitFilters": ["smart-login-identifier.spec.ts"],
+      "playwrightTags": ["@auth"]
+    },
+    {
+      "prefix": "apps/web/src/lib/tenant-brand-cookie",
+      "i18n": false,
+      "unitFilters": ["tenant-brand-cookie.spec.ts"],
+      "playwrightTags": ["@auth"]
+    },
+    {
+      "prefix": "apps/web/src/proxy.ts",
+      "i18n": false,
+      "unitFilters": [],
+      "playwrightTags": ["@auth", "@rbac"]
+    },
+    {
+      "prefix": "apps/web/src/app/(dashboard)/",
+      "i18n": true,
+      "unitFilters": ["sidebar-navigation.spec.ts"],
+      "playwrightTags": ["@smoke", "@rbac"]
+    },
+    {
+      "prefix": "apps/web/src/app/login/",
+      "i18n": true,
+      "unitFilters": ["auth-redirect.spec.ts", "smart-login-identifier.spec.ts"],
+      "playwrightTags": ["@auth"]
+    },
+    {
+      "prefix": "apps/web/src/app/signup/",
+      "i18n": true,
+      "unitFilters": ["plans-catalog.spec.ts"],
+      "playwrightTags": ["@public"]
+    },
+    {
+      "prefix": "apps/web/src/lib/group-terminology",
+      "i18n": false,
+      "unitFilters": ["group-terminology.spec.ts"],
+      "playwrightTags": []
+    }
+  ]
+}

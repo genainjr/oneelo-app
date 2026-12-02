@@ -56,6 +56,7 @@ export function getDefaultPlanCapabilities(
       memberCardIndividual: true,
       memberCardBatchA4: true,
       documentCenter: true,
+      gruposCrescimento: true,
     };
   }
 
@@ -77,6 +78,7 @@ export function getDefaultPlanCapabilities(
       memberCardIndividual: true,
       memberCardBatchA4: false,
       documentCenter: true,
+      gruposCrescimento: true,
     };
   }
 
@@ -97,6 +99,7 @@ export function getDefaultPlanCapabilities(
     memberCardIndividual: false,
     memberCardBatchA4: false,
     documentCenter: false,
+    gruposCrescimento: false,
   };
 }
 
@@ -171,7 +174,9 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
       { text: 'Dízimos e Ofertas PIX (0% taxa) no App, Site e Telão QR' },
       { text: 'Site Institucional da igreja + notícias + paletas curadas' },
       { text: 'Central de Documentos + Carteirinha Digital individual + importação' },
-      { text: 'Exportação Excel (.xlsx) e Grupos/Kids', comingSoon: true },
+      { text: 'Exportação de dados em Excel (.xlsx) e CSV' },
+      { text: 'Grupos de Crescimento / Pequenos Grupos / Células + chamada 30s' },
+      { text: 'Ministério Kids', comingSoon: true },
     ],
     capabilities: getDefaultPlanCapabilities('BASICO'),
   },
@@ -297,11 +302,10 @@ export const PLAN_COMPARISON_SECTIONS: PlanComparisonSection[] = [
       },
       {
         feature: 'Exportação Excel (.xlsx)',
-        comingSoon: true,
         values: {
           GRATUITO: { label: '—', included: false },
-          BASICO: { label: 'Em breve', included: true, comingSoon: true },
-          PROFISSIONAL: { label: 'Em breve', included: true, comingSoon: true },
+          BASICO: { label: 'Incluso', included: true },
+          PROFISSIONAL: { label: 'Incluso', included: true },
         },
       },
     ],
@@ -359,12 +363,20 @@ export const PLAN_COMPARISON_SECTIONS: PlanComparisonSection[] = [
         },
       },
       {
-        feature: 'Grupos/Células, Kids e Patrimônio',
+        feature: 'Grupos de Crescimento / Células',
+        values: {
+          GRATUITO: { label: '—', included: false },
+          BASICO: { label: 'Incluso', included: true },
+          PROFISSIONAL: { label: 'Incluso', included: true },
+        },
+      },
+      {
+        feature: 'Ministério Kids e Patrimônio',
         comingSoon: true,
         values: {
           GRATUITO: { label: '—', included: false },
-          BASICO: { label: 'Grupos + Kids', included: true, comingSoon: true },
-          PROFISSIONAL: { label: 'Tudo + Patrimônio', included: true, comingSoon: true },
+          BASICO: { label: 'Kids', included: true, comingSoon: true },
+          PROFISSIONAL: { label: 'Kids + Patrimônio', included: true, comingSoon: true },
         },
       },
     ],
@@ -505,8 +517,24 @@ export const PLAN_FEATURE_GATE_COPY: Record<PlanFeatureKey, UpgradeGateMetadata>
   exportXlsx: {
     requiredPlan: 'BASICO',
     title: 'Exportação em Excel (.xlsx)',
-    description: 'Recurso disponível a partir do plano Essencial.',
-    highlights: [],
+    description:
+      'Gere planilhas profissionais em Excel (.xlsx) com colunas tipadas, valores em moeda prontos para soma, datas nativas e filtro automático.',
+    highlights: [
+      'Valores financeiros em moeda (R$ #,##0.00) prontos para fórmulas e gráficos',
+      'Datas civis e horários nativos com AutoFilter e cabeçalho congelado',
+      'Disponível em Membros, Ministérios, Escalas, Agenda e Financeiro',
+    ],
+  },
+  gruposCrescimento: {
+    requiredPlan: 'BASICO',
+    title: 'Grupos de Crescimento, Pequenos Grupos e Células',
+    description:
+      'Organize a rede de pequenos grupos da sua igreja com chamada mobile em 30 segundos, cadastro rápido de visitantes e alertas automáticos de faltas consecutivas.',
+    highlights: [
+      'Terminologia configurável (Grupos de Crescimento, Pequenos Grupos ou Células)',
+      'Chamada mobile em 1 toque com visitantes e anotações pastorais (LGPD)',
+      'Relatórios semanais pendentes, membros sem grupo e alertas de 3+ faltas seguidas',
+    ],
   },
 };
 

@@ -41,6 +41,12 @@ export function useMinisterios() {
     fetch();
   }, []);
 
+  const syncMinisterio = useCallback((updated: Ministerio) => {
+    setMinisterios((prev) =>
+      prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)),
+    );
+  }, []);
+
   async function createMinisterio(data: CreateMinisterioDto) {
     const created = await api.post<Ministerio>('/api/ministerios', data);
     await fetch();
@@ -49,7 +55,7 @@ export function useMinisterios() {
 
   async function updateMinisterio(id: string, data: UpdateMinisterioDto) {
     const updated = await api.patch<Ministerio>(`/api/ministerios/${id}`, data);
-    setMinisterios((prev) => prev.map((m) => (m.id === id ? updated : m)));
+    syncMinisterio(updated);
     return updated;
   }
 
@@ -58,19 +64,42 @@ export function useMinisterios() {
     await fetch();
   }
 
-  async function addMembro(ministerioId: string, membroId: string, role?: MinistryRole, podeSerEscalado?: boolean) {
+  async function addMembro(
+    ministerioId: string,
+    membroId: string,
+    role?: MinistryRole,
+    podeSerEscalado?: boolean,
+    options?: { refetch?: boolean },
+  ) {
     await api.post(`/api/ministerios/${ministerioId}/membros`, { membroId, role, podeSerEscalado });
-    await fetch();
+    if (options?.refetch !== false) {
+      await fetch();
+    }
   }
 
-  async function removeMembro(ministerioId: string, membroId: string) {
+  async function removeMembro(
+    ministerioId: string,
+    membroId: string,
+    options?: { refetch?: boolean },
+  ) {
     await api.delete(`/api/ministerios/${ministerioId}/membros/${membroId}`);
-    await fetch();
+    if (options?.refetch !== false) {
+      await fetch();
+    }
   }
 
-  async function updateMembroRole(ministerioId: string, membroId: string, role?: MinistryRole, funcaoIds?: string[], podeSerEscalado?: boolean) {
+  async function updateMembroRole(
+    ministerioId: string,
+    membroId: string,
+    role?: MinistryRole,
+    funcaoIds?: string[],
+    podeSerEscalado?: boolean,
+    options?: { refetch?: boolean },
+  ) {
     await api.patch(`/api/ministerios/${ministerioId}/membros/${membroId}`, { role, funcaoIds, podeSerEscalado });
-    await fetch();
+    if (options?.refetch !== false) {
+      await fetch();
+    }
   }
 
   return {
@@ -78,6 +107,7 @@ export function useMinisterios() {
     loading,
     error,
     refetch: fetch,
+    syncMinisterio,
     createMinisterio,
     updateMinisterio,
     deleteMinisterio,

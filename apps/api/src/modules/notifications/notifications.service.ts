@@ -561,6 +561,9 @@ export class NotificationsService {
     timeZone: 'America/Sao_Paulo',
   })
   async runBirthdayNotificationJob(referenceDate = new Date()) {
+    if (process.env.DISABLE_BACKGROUND_WORKERS === 'true') {
+      return undefined as never;
+    }
     const members = await this.prisma.membro.findMany({
       where: {
         deletedAt: null,
@@ -647,6 +650,9 @@ export class NotificationsService {
     timeZone: 'America/Sao_Paulo',
   })
   async runPendingConfirmationReminderJob() {
+    if (process.env.DISABLE_BACKGROUND_WORKERS === 'true') {
+      return undefined as never;
+    }
     const { start, end } = this.getTomorrowRange();
 
     const items = await this.prisma.escalaItem.findMany({
@@ -781,6 +787,9 @@ export class NotificationsService {
     timeZone: 'America/Sao_Paulo',
   })
   async runScheduleDayReminderJob() {
+    if (process.env.DISABLE_BACKGROUND_WORKERS === 'true') {
+      return undefined as never;
+    }
     const { start, end } = this.getTodayRange();
 
     const items = await this.prisma.escalaItem.findMany({

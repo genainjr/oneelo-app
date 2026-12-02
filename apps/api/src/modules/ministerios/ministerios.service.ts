@@ -301,8 +301,58 @@ export class MinisteriosService {
     });
   }
 
+  private async checkCanManageMinistry(
+    user: JwtPayload,
+    ministerioId: string,
+  ): Promise<boolean> {
+    if (typeof this.authorization.canManageMinistry === 'function') {
+      return this.authorization.canManageMinistry(user, ministerioId);
+    }
+    try {
+      await this.authorization.assertCanManageMinistry(user, ministerioId);
+      return true;
+    } catch (err) {
+      if (err instanceof ForbiddenException) {
+        return false;
+      }
+      throw err;
+    }
+  }
+
   async update(tenantId: string, id: string, dto: UpdateMinisterioDto, user: JwtPayload) {
-    const ministerioAtual = await this.findOne(tenantId, id, user);
+    const ministerioAtual = await this.prisma.ministerio.findFirst({
+      where: { id, tenantId },
+      select: {
+        id: true,
+        ativo: true,
+        usaEscalas: true,
+        funcoes: { select: { id: true, nome: true, ordem: true } },
+        ...(user.role === Role.BASIC
+          ? {
+              membros: {
+                where: {
+                  membroId: user.memberId ?? '__none__',
+                  role: { in: [MinistryRole.LEADER, MinistryRole.ASSISTANT_LEADER] },
+                },
+                select: { membroId: true, role: true },
+              },
+            }
+          : {}),
+      },
+    });
+
+    if (!ministerioAtual) {
+      throw new NotFoundException('Ministério não encontrado.');
+    }
+
+    if (user.role === Role.BASIC) {
+      const isLeader =
+        Array.isArray((ministerioAtual as any).membros) &&
+        (ministerioAtual as any).membros.length > 0;
+      if (!isLeader) {
+        throw new ForbiddenException('Acesso negado a este ministério.');
+      }
+    }
 
     if (dto.ativo === true && ministerioAtual.ativo === false) {
       await this.enforceActiveMinistryLimit(tenantId, id);
@@ -327,30 +377,63 @@ export class MinisteriosService {
 
     const { funcoes, ...ministerioData } = dto;
 
-    await this.prisma.ministerio.update({
-      where: { id },
-      data: ministerioData,
-    });
+    if (Object.keys(ministerioData).length > 0) {
+      await this.prisma.ministerio.update({
+        where: { id },
+        data: ministerioData,
+      });
+    }
 
     if (funcoes) {
-      try {
-        await this.prisma.ministerioFuncao.deleteMany({
-          where: {
-            ministerioId: id,
-            nome: { notIn: funcoes }
-          }
-        });
-      } catch (e) {
-        // Ignora possíveis erros de foreign key
+      const uniqueFuncoes = Array.from(new Set(funcoes));
+      const existingFuncoes = ministerioAtual.funcoes ?? [];
+      const existingByName = new Map(existingFuncoes.map((f) => [f.nome, f]));
+      const removedNames = existingFuncoes
+        .filter((f) => !uniqueFuncoes.includes(f.nome))
+        .map((f) => f.nome);
+
+      if (removedNames.length > 0) {
+        try {
+          await this.prisma.ministerioFuncao.deleteMany({
+            where: {
+              ministerioId: id,
+              nome: { in: removedNames },
+            },
+          });
+        } catch {
+          // Ignora possíveis erros de foreign key para funções já vinculadas a escalas
+        }
       }
 
-      for (let i = 0; i < funcoes.length; i++) {
-        const fNome = funcoes[i];
-        await this.prisma.ministerioFuncao.upsert({
-          where: { ministerioId_nome: { ministerioId: id, nome: fNome } },
-          create: { ministerioId: id, nome: fNome, ordem: i },
-          update: { ordem: i }
+      const toCreate: Array<{ ministerioId: string; nome: string; ordem: number }> = [];
+      const toUpdateOrder: Array<{ id: string; ordem: number }> = [];
+
+      for (let i = 0; i < uniqueFuncoes.length; i++) {
+        const fNome = uniqueFuncoes[i];
+        const existing = existingByName.get(fNome);
+        if (!existing) {
+          toCreate.push({ ministerioId: id, nome: fNome, ordem: i });
+        } else if (existing.ordem !== i) {
+          toUpdateOrder.push({ id: existing.id, ordem: i });
+        }
+      }
+
+      if (toCreate.length > 0) {
+        await this.prisma.ministerioFuncao.createMany({
+          data: toCreate,
+          skipDuplicates: true,
         });
+      }
+
+      if (toUpdateOrder.length > 0) {
+        await this.prisma.$transaction(
+          toUpdateOrder.map((item) =>
+            this.prisma.ministerioFuncao.update({
+              where: { id: item.id },
+              data: { ordem: item.ordem },
+            }),
+          ),
+        );
       }
     }
 
@@ -358,7 +441,36 @@ export class MinisteriosService {
   }
 
   async remove(tenantId: string, id: string, user: JwtPayload) {
-    await this.findOne(tenantId, id, user);
+    const ministerio = await this.prisma.ministerio.findFirst({
+      where: { id, tenantId },
+      select: {
+        id: true,
+        ...(user.role === Role.BASIC
+          ? {
+              membros: {
+                where: {
+                  membroId: user.memberId ?? '__none__',
+                  role: { in: [MinistryRole.LEADER, MinistryRole.ASSISTANT_LEADER] },
+                },
+                select: { membroId: true },
+              },
+            }
+          : {}),
+      },
+    });
+
+    if (!ministerio) {
+      throw new NotFoundException('Ministério não encontrado.');
+    }
+
+    if (user.role === Role.BASIC) {
+      const isLeader =
+        Array.isArray((ministerio as any).membros) &&
+        (ministerio as any).membros.length > 0;
+      if (!isLeader) {
+        throw new ForbiddenException('Acesso negado a este ministério.');
+      }
+    }
 
     return this.prisma.ministerio.update({
       where: { id },
@@ -375,23 +487,31 @@ export class MinisteriosService {
     podeSerEscalado: boolean | undefined,
     user: JwtPayload,
   ) {
-    const ministerio = await this.prisma.ministerio.findFirst({
-      where: { id: ministerioId, tenantId },
-    });
-    if (!ministerio) throw new NotFoundException('Ministério não encontrado.');
+    const [ministerio, canManage, membro] = await Promise.all([
+      this.prisma.ministerio.findFirst({
+        where: { id: ministerioId, tenantId },
+        select: { id: true },
+      }),
+      this.checkCanManageMinistry(user, ministerioId),
+      this.prisma.client.membro.findFirst({
+        where: { id: membroId, tenantId, status: StatusMembro.ATIVO },
+        select: { id: true },
+      }),
+      funcaoIds !== undefined
+        ? this.validateFuncoesDisponiveis(ministerioId, funcaoIds)
+        : Promise.resolve(),
+    ]);
 
-    await this.authorization.assertCanManageMinistry(user, ministerioId);
+    if (!ministerio) throw new NotFoundException('Ministério não encontrado.');
+    if (!canManage) {
+      throw new ForbiddenException('Acesso negado: você não lidera este ministério.');
+    }
 
     if (role === MinistryRole.LEADER && !this.authorization.canManageTenant(user)) {
       throw new ForbiddenException('Apenas administradores podem definir líderes.');
     }
 
-    const membro = await this.prisma.client.membro.findFirst({
-      where: { id: membroId, tenantId, status: StatusMembro.ATIVO },
-    });
     if (!membro) throw new NotFoundException('Membro não encontrado.');
-
-    if (funcaoIds !== undefined) await this.validateFuncoesDisponiveis(ministerioId, funcaoIds);
 
     await this.prisma.ministerioMembro.upsert({
       where: {
@@ -402,15 +522,22 @@ export class MinisteriosService {
     });
 
     if (funcaoIds !== undefined) {
-      await this.syncFuncoesDisponiveis(ministerioId, membroId, funcaoIds);
+      await this.syncFuncoesDisponiveis(ministerioId, membroId, funcaoIds, true);
     }
 
     return { message: 'Membro adicionado ao ministério com sucesso.' };
   }
 
-  private async syncFuncoesDisponiveis(ministerioId: string, membroId: string, funcaoIds: string[]) {
+  private async syncFuncoesDisponiveis(
+    ministerioId: string,
+    membroId: string,
+    funcaoIds: string[],
+    skipValidation = false,
+  ) {
     const uniqueFuncaoIds = [...new Set(funcaoIds)];
-    await this.validateFuncoesDisponiveis(ministerioId, uniqueFuncaoIds);
+    if (!skipValidation) {
+      await this.validateFuncoesDisponiveis(ministerioId, uniqueFuncaoIds);
+    }
     await this.prisma.ministerioMembroFuncao.deleteMany({
       where: { ministerioId, membroId, funcaoId: { notIn: uniqueFuncaoIds } },
     });
@@ -435,21 +562,29 @@ export class MinisteriosService {
   }
 
   async removeMembro(tenantId: string, ministerioId: string, membroId: string, user: JwtPayload) {
-    const ministerio = await this.prisma.ministerio.findFirst({
-      where: { id: ministerioId, tenantId },
-    });
+    const canManageTenant = this.authorization.canManageTenant(user);
+    const [ministerio, canManage, targetMember] = await Promise.all([
+      this.prisma.ministerio.findFirst({
+        where: { id: ministerioId, tenantId },
+        select: { id: true },
+      }),
+      this.checkCanManageMinistry(user, ministerioId),
+      !canManageTenant
+        ? this.prisma.ministerioMembro.findUnique({
+            where: { ministerioId_membroId: { ministerioId, membroId } },
+            select: { role: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
     if (!ministerio) throw new NotFoundException('Ministério não encontrado.');
+    if (!canManage) {
+      throw new ForbiddenException('Acesso negado: você não lidera este ministério.');
+    }
 
     // LEADER não pode remover outro LEADER
-    await this.authorization.assertCanManageMinistry(user, ministerioId);
-
-    if (!this.authorization.canManageTenant(user)) {
-      const targetMember = await this.prisma.ministerioMembro.findUnique({
-        where: { ministerioId_membroId: { ministerioId, membroId } },
-      });
-      if (targetMember?.role === MinistryRole.LEADER) {
-        throw new ForbiddenException('Líderes não podem remover outros líderes.');
-      }
+    if (!canManageTenant && targetMember?.role === MinistryRole.LEADER) {
+      throw new ForbiddenException('Líderes não podem remover outros líderes.');
     }
 
     await this.prisma.ministerioMembro.deleteMany({
@@ -459,19 +594,35 @@ export class MinisteriosService {
     return { message: 'Membro removido do ministério com sucesso.' };
   }
 
-  async updateMembroRole(tenantId: string, ministerioId: string, membroId: string, role: MinistryRole | undefined, funcaoIds: string[] | undefined, podeSerEscalado: boolean | undefined, user: JwtPayload) {
-    const ministerio = await this.prisma.ministerio.findFirst({
-      where: { id: ministerioId, tenantId },
-    });
+  async updateMembroRole(
+    tenantId: string,
+    ministerioId: string,
+    membroId: string,
+    role: MinistryRole | undefined,
+    funcaoIds: string[] | undefined,
+    podeSerEscalado: boolean | undefined,
+    user: JwtPayload,
+  ) {
+    const [ministerio, canManage, membership] = await Promise.all([
+      this.prisma.ministerio.findFirst({
+        where: { id: ministerioId, tenantId },
+        select: { id: true },
+      }),
+      this.checkCanManageMinistry(user, ministerioId),
+      this.prisma.ministerioMembro.findUnique({
+        where: { ministerioId_membroId: { ministerioId, membroId } },
+        select: { role: true },
+      }),
+      funcaoIds !== undefined
+        ? this.validateFuncoesDisponiveis(ministerioId, funcaoIds)
+        : Promise.resolve(),
+    ]);
+
     if (!ministerio) throw new NotFoundException('Ministério não encontrado.');
-
-    await this.authorization.assertCanManageMinistry(user, ministerioId);
-
-    const membership = await this.prisma.ministerioMembro.findUnique({
-      where: { ministerioId_membroId: { ministerioId, membroId } },
-    });
+    if (!canManage) {
+      throw new ForbiddenException('Acesso negado: você não lidera este ministério.');
+    }
     if (!membership) throw new NotFoundException('Membro não participa deste ministério.');
-    if (funcaoIds !== undefined) await this.validateFuncoesDisponiveis(ministerioId, funcaoIds);
 
     if (role !== undefined) {
       if (
@@ -490,21 +641,21 @@ export class MinisteriosService {
       if (user.memberId === membroId && role === MinistryRole.LEADER) {
         throw new ForbiddenException('Você não pode se auto-promover a líder.');
       }
+    }
+
+    const updateData: { role?: MinistryRole; podeSerEscalado?: boolean } = {};
+    if (role !== undefined) updateData.role = role;
+    if (podeSerEscalado !== undefined) updateData.podeSerEscalado = podeSerEscalado;
+
+    if (Object.keys(updateData).length > 0) {
       await this.prisma.ministerioMembro.update({
         where: { ministerioId_membroId: { ministerioId, membroId } },
-        data: { role },
+        data: updateData,
       });
     }
 
     if (funcaoIds !== undefined) {
-      await this.syncFuncoesDisponiveis(ministerioId, membroId, funcaoIds);
-    }
-
-    if (podeSerEscalado !== undefined) {
-      await this.prisma.ministerioMembro.update({
-        where: { ministerioId_membroId: { ministerioId, membroId } },
-        data: { podeSerEscalado },
-      });
+      await this.syncFuncoesDisponiveis(ministerioId, membroId, funcaoIds, true);
     }
 
     return { message: 'Membro atualizado com sucesso.' };

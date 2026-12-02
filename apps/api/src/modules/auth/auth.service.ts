@@ -25,6 +25,7 @@ import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateLoginPhoneDto } from './dto/update-login-phone.dto';
 import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto';
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
+import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { resolveNormalizedTenantTheme } from './tenant-theme.constants';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
@@ -100,7 +101,12 @@ export class AuthService {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === 'P2002'
     ) {
-      const target = String(error.meta?.target ?? '');
+      const rawTarget = error.meta?.target;
+      const target = Array.isArray(rawTarget)
+        ? rawTarget.join(',')
+        : typeof rawTarget === 'string'
+          ? rawTarget
+          : '';
       if (target.includes('login_phone') || target.includes('telefoneLogin')) {
         throw new ConflictException(
           'Este telefone já está em uso por outro usuário.',
@@ -189,6 +195,7 @@ export class AuthService {
         pwaUpdatedAt?: Date | string | null;
         themePalette?: string | null;
         primaryColor?: string | null;
+        groupTerminology?: string | null;
         pixConfig?: { enabled: boolean } | null;
       } | null;
     },
@@ -277,6 +284,7 @@ export class AuthService {
                   : (user.tenant.pwaUpdatedAt ?? null),
               themePalette: user.tenant.themePalette ?? null,
               primaryColor: user.tenant.primaryColor ?? null,
+              groupTerminology: user.tenant.groupTerminology ?? 'GRUPOS_CRESCIMENTO',
               pixEnabled,
             }
           : undefined,
@@ -504,6 +512,24 @@ export class AuthService {
                   },
                 },
               },
+              grupos: {
+                where: {
+                  ativo: true,
+                  grupo: { status: { not: 'ENCERRADO' } },
+                },
+                select: {
+                  grupoId: true,
+                  role: true,
+                  isHost: true,
+                  grupo: {
+                    select: {
+                      id: true,
+                      nome: true,
+                      status: true,
+                    },
+                  },
+                },
+              },
             },
           },
           tenant: {
@@ -520,6 +546,7 @@ export class AuthService {
               pwaUpdatedAt: true,
               themePalette: true,
               primaryColor: true,
+              groupTerminology: true,
               pixConfig: {
                 select: {
                   enabled: true,
@@ -547,11 +574,17 @@ export class AuthService {
       throw new UnauthorizedException('Sessão inválida.');
     }
 
-    const { senhaHash, financePermissions, tenant, ...safeUser } = user;
+    const { senhaHash, financePermissions, tenant, membro, ...safeUser } = user as any;
     const financePermission = financePermissions[0]?.role ?? null;
     const planCapabilities = tenant
       ? getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
       : undefined;
+    const safeMembro = membro
+      ? {
+          ...membro,
+          grupos: planCapabilities?.gruposCrescimento ? (membro.grupos ?? []) : [],
+        }
+      : membro;
     const safeTenant = tenant
       ? (() => {
           const { pixConfig, ...tenantFields } = tenant;
@@ -569,6 +602,7 @@ export class AuthService {
 
     return {
       ...safeUser,
+      membro: safeMembro,
       tenant: safeTenant,
       financePermission,
       financeHasManager: financeManagerCount > 0,
@@ -2121,5 +2155,69 @@ export class AuthService {
 
   async removeTenantPwaIcon(tenantId: string, actorId: string, ip?: string) {
     return this.tenantMediaService.removeTenantPwaIcon(tenantId, actorId, ip);
+  }
+
+  async updateTenantGroupTerminology(
+    tenantId: string,
+    dto: UpdateGroupTerminologyDto,
+    actorId: string,
+    ip?: string,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Usuario sem tenant associado.');
+    }
+
+    const previous = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        id: true,
+        plano: true,
+        limiteMembros: true,
+        groupTerminology: true,
+      },
+    });
+    if (!previous) {
+      throw new NotFoundException('Tenant nao encontrado.');
+    }
+
+    const capabilities = getPlanCapabilities(
+      previous.plano ?? Plano.GRATUITO,
+      previous.limiteMembros,
+    );
+    if (!capabilities.gruposCrescimento) {
+      throwPlanFeatureRestricted('gruposCrescimento');
+    }
+
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        groupTerminology: dto.groupTerminology,
+      },
+      select: {
+        id: true,
+        nome: true,
+        slug: true,
+        groupTerminology: true,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        userId: actorId,
+        entidade: 'Tenant',
+        entidadeId: tenantId,
+        acao: AcaoAuditoria.ATUALIZAR,
+        ipAddress: ip ?? null,
+        payloadBefore: {
+          groupTerminology: previous.groupTerminology,
+        },
+        payloadAfter: {
+          groupTerminology: updated.groupTerminology,
+        },
+      },
+    });
+
+    return updated;
   }
 }

@@ -10,9 +10,10 @@ import { StatCard } from '@/components/app/stat-card';
 import { AddToCalendarButton } from '@/components/app/add-to-calendar-button';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
-import { Lock } from 'lucide-react';
 import { CompletarCadastroModal, isCadastroIncompleto } from '@/components/app/completar-cadastro-modal';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, Lock, Sparkles } from 'lucide-react';
+import { getGroupTerminologyLabels } from '@/lib/group-terminology';
+import { GrupoMeetingAttendanceModal } from '@/components/grupos/grupo-meeting-attendance-modal';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { api } from '@/lib/api';
 import { mapEscalaToCalendarEvent, mapEventoToCalendarEvent } from '@/lib/calendar-url-builder';
@@ -161,7 +162,7 @@ export default function PersonalPanelPage() {
   const todayDateKey = getCivilDateKey(new Date()) ?? '';
 
   useEffect(() => {
-    setToday(formatDate(new Date()));
+    queueMicrotask(() => setToday(formatDate(new Date())));
   }, []);
 
   useEffect(() => {
@@ -193,10 +194,22 @@ export default function PersonalPanelPage() {
   const hasScheduleLeadership = leadershipScheduleMinistries.length > 0;
   const hasEscalas = minhasEscalas.length > 0;
   const isStaffOrAdmin = Boolean(user && (user.role === 'ADMIN' || user.role === 'STAFF'));
+  const [attendanceGroupTarget, setAttendanceGroupTarget] = useState<{
+    id: string;
+    nome: string;
+  } | null>(null);
+  const myGroups = user?.membro?.grupos ?? [];
+  const showMyGroups =
+    user?.tenant?.planCapabilities?.gruposCrescimento !== false &&
+    myGroups.length > 0;
+  const groupLabels = getGroupTerminologyLabels(
+    user?.tenant?.groupTerminology,
+    'pt-BR',
+  );
 
   useEffect(() => {
     if (!user?.membro || !hasLeadership) {
-      setMinisteriosResumo(null);
+      Promise.resolve().then(() => setMinisteriosResumo(null));
       return;
     }
 
@@ -207,7 +220,7 @@ export default function PersonalPanelPage() {
 
   useEffect(() => {
     if (!user?.membro || !hasScheduleLeadership) {
-      setEscalasProximoMes([]);
+      Promise.resolve().then(() => setEscalasProximoMes([]));
       return;
     }
 
@@ -532,6 +545,62 @@ export default function PersonalPanelPage() {
         ))}
       </div>
 
+      {showMyGroups && (
+        <div className="mb-6 w-full rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="text-base font-semibold text-gray-800">
+              Meus {groupLabels.shortPlural}
+            </h3>
+            <Link
+              href="/grupos/visualizacao"
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              Ver todos
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {myGroups.map((gm) => {
+              const isLeader = gm.role === 'LEADER' || gm.role === 'CO_LEADER';
+              return (
+                <div
+                  key={gm.grupoId}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-gray-900">
+                      {gm.grupo.nome}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {gm.role === 'LEADER'
+                        ? 'Líder'
+                        : gm.role === 'CO_LEADER'
+                          ? 'Co-líder'
+                          : 'Membro'}
+                      {gm.isHost ? ' · Anfitrião' : ''}
+                    </p>
+                  </div>
+                  {isLeader && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAttendanceGroupTarget({
+                          id: gm.grupoId,
+                          nome: gm.grupo.nome,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground hover:opacity-95 transition"
+                    >
+                      <CalendarCheck2 className="h-3.5 w-3.5" />
+                      Registrar Encontro
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <h3 className="text-base font-semibold text-gray-800 mb-4">{t('quickAccess')}</h3>
         <div
@@ -592,6 +661,13 @@ export default function PersonalPanelPage() {
             feature="memberCardIndividual"
             currentPlan={user.tenant?.plano}
             tenantName={user.tenant?.nome}
+          />
+          <GrupoMeetingAttendanceModal
+            open={Boolean(attendanceGroupTarget)}
+            grupoId={attendanceGroupTarget?.id ?? null}
+            grupoNome={attendanceGroupTarget?.nome}
+            onClose={() => setAttendanceGroupTarget(null)}
+            onSaved={() => setAttendanceGroupTarget(null)}
           />
         </>
       )}
