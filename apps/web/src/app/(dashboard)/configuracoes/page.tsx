@@ -20,6 +20,7 @@ import { JoinLinkCard } from "@/components/app/join-link-card";
 import { saveCachedTenantPwa } from "@/lib/pwa-branding";
 import { formatActivationExpiration, buildActivationWelcomeMessage } from "@/lib/activation-message";
 import { LiturgiaEscalasSettings } from "@/components/app/liturgia-escalas-settings";
+import { TenantGroupTerminologySettings } from "@/components/settings/tenant-group-terminology-settings";
 import { useAuthUser } from "@/contexts/auth-user-context";
 import { api, buildQuery } from "@/lib/api";
 import { getPlanLabel, isPlanRestrictionError } from "@/lib/plans-catalog";
@@ -225,8 +226,8 @@ export default function ConfiguracoesPage() {
     try {
       const data = await api.get<User[]>("/api/auth/users");
       setUsers(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      setError(err?.message || t("errorLoading"));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorLoading"));
     } finally {
       setUsersLoading(false);
     }
@@ -256,8 +257,8 @@ export default function ConfiguracoesPage() {
           setAuditLogs(Array.isArray(data.items) ? data.items : []);
           setAuditTotal(typeof data.total === "number" ? data.total : 0);
         }
-      } catch (err: any) {
-        setError(err?.message || t("errorLoading"));
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : t("errorLoading"));
       } finally {
         setAuditLoading(false);
       }
@@ -271,13 +272,17 @@ export default function ConfiguracoesPage() {
 
   useEffect(() => {
     if (currentUser && isAdmin) {
-      loadUsers();
+      queueMicrotask(() => {
+        void loadUsers();
+      });
     }
   }, [currentUser, isAdmin, loadUsers]);
 
   useEffect(() => {
     if (currentUser && isAdmin) {
-      loadAuditLogs(auditPage);
+      queueMicrotask(() => {
+        void loadAuditLogs(auditPage);
+      });
     }
   }, [currentUser, isAdmin, auditPage, loadAuditLogs]);
 
@@ -357,8 +362,8 @@ export default function ConfiguracoesPage() {
       } else {
         setAuditPage(1);
       }
-    } catch (err: any) {
-      setError(err?.message || t("errorDeactivate"));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("errorDeactivate"));
       setDeletingUser(null);
     } finally {
       setDeleteLoading(false);
@@ -399,8 +404,8 @@ export default function ConfiguracoesPage() {
       );
       updateTenantLogoState(updated);
       setLogoSuccess("Logo atualizada com sucesso.");
-    } catch (err: any) {
-      setLogoError(err?.message || "Nao foi possivel atualizar a logo.");
+    } catch (err: unknown) {
+      setLogoError(err instanceof Error ? err.message : "Nao foi possivel atualizar a logo.");
     } finally {
       setLogoLoading(false);
       if (logoInputRef.current) {
@@ -419,8 +424,8 @@ export default function ConfiguracoesPage() {
       );
       updateTenantLogoState(updated);
       setLogoSuccess("Logo removida com sucesso.");
-    } catch (err: any) {
-      setLogoError(err?.message || "Nao foi possivel remover a logo.");
+    } catch (err: unknown) {
+      setLogoError(err instanceof Error ? err.message : "Nao foi possivel remover a logo.");
     } finally {
       setLogoRemoving(false);
     }
@@ -520,7 +525,7 @@ export default function ConfiguracoesPage() {
 
     return (
       <StatusBadge
-        label={tCommon(`roles.${user.role}` as any) || user.role}
+        label={tCommon(`roles.${user.role}` as Parameters<typeof tCommon>[0]) || user.role}
         className={`rounded-lg border ${badges[user.role] || "bg-gray-50"}`}
       />
     );
@@ -596,8 +601,8 @@ export default function ConfiguracoesPage() {
       } else {
         setAuditPage(1);
       }
-    } catch (err: any) {
-      setError(err?.message || "Nao foi possivel gerar novo link de ativacao.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Nao foi possivel gerar novo link de ativacao.");
     } finally {
       setActivationLinkLoadingId(null);
     }
@@ -1100,7 +1105,7 @@ export default function ConfiguracoesPage() {
         )}
 
       {activeTab === "audit" && (
-        <div ref={auditLogsTopRef as any}>
+        <div ref={auditLogsTopRef as unknown as React.RefObject<HTMLDivElement>}>
           <FilterShell
             onSubmit={handleAuditFilterSubmit}
             actions={
@@ -1216,7 +1221,10 @@ export default function ConfiguracoesPage() {
       )}
 
       {activeTab === "liturgia" ? (
-        <LiturgiaEscalasSettings />
+        <div className="space-y-6">
+          <LiturgiaEscalasSettings />
+          <TenantGroupTerminologySettings />
+        </div>
       ) : activeTab === "usuarios" ? (
         <DataTable
           columns={userColumns}

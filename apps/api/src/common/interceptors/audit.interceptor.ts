@@ -18,6 +18,7 @@ const AUDITED_PATHS = [
   'escalas',
   'eventos',
   'ministerios',
+  'grupos',
   'usuarios',
 ];
 
@@ -54,8 +55,9 @@ export class AuditInterceptor implements NestInterceptor {
     const user: JwtPayload | undefined = request['user'];
 
     return next.handle().pipe(
-      tap(async (responseData) => {
-        try {
+      tap((responseData) => {
+        void (async () => {
+          try {
           // Extrair entidade e ID da URL (ex: /api/membros/123 → entidade=membros, id=123)
           const urlParts = url.split('/').filter(Boolean);
           const entityIndex = urlParts.findIndex((part) =>
@@ -95,6 +97,7 @@ export class AuditInterceptor implements NestInterceptor {
           // Auditoria nunca deve quebrar a requisição principal
           console.error('[AuditInterceptor] Erro ao salvar audit log:', err);
         }
+        })();
       }),
     );
   }

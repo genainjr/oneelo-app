@@ -29,6 +29,7 @@ import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateLoginPhoneDto } from './dto/update-login-phone.dto';
 import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto';
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
+import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
 import type { Response, Request } from 'express';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -462,6 +463,23 @@ export class AuthController {
     @Req() req: Request,
   ) {
     return this.authService.updateTenantTheme(user.tenantId!, dto, user.sub, getClientIp(req));
+  }
+
+  @Patch('tenant/group-terminology')
+  @UseGuards(JwtAuthGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Atualiza a nomenclatura denominacional dos grupos da igreja' })
+  async updateTenantGroupTerminology(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateGroupTerminologyDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.updateTenantGroupTerminology(
+      user.tenantId!,
+      dto,
+      user.sub,
+      getClientIp(req),
+    );
   }
 
   @Post('tenant/pwa-icon')

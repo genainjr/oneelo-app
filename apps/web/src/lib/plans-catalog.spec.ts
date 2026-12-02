@@ -41,12 +41,14 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
     assert.equal(free.financeiro, false);
     assert.equal(free.documentCenter, false);
     assert.equal(free.siteInstitucional, false);
+    assert.equal(free.gruposCrescimento, false);
 
     const essential = getDefaultPlanCapabilities('BASICO');
     assert.equal(essential.maxActiveMembers, 200);
     assert.equal(essential.maxAdminStaffUsers, 10);
     assert.equal(essential.maxActiveMinistries, null);
     assert.equal(essential.financeiro, true);
+    assert.equal(essential.gruposCrescimento, true);
     assert.equal(essential.memberCardIndividual, true);
     assert.equal(essential.memberCardBatchA4, false);
     assert.equal(essential.customDomain, false);
@@ -56,6 +58,7 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
     assert.equal(pro.customDomain, true);
     assert.equal(pro.customHexTheme, true);
     assert.equal(pro.memberCardBatchA4, true);
+    assert.equal(pro.gruposCrescimento, true);
   });
 
   it('sinaliza itens de roadmap explicitamente com comingSoon na matriz comparativa', () => {
@@ -71,6 +74,12 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
     assert.ok(excelRow);
     assert.equal(excelRow.values.BASICO.included, true);
     assert.equal(excelRow.values.BASICO.label, 'Incluso');
+
+    const gruposRow = allRows.find((r) => r.feature.includes('Grupos de Crescimento'));
+    assert.ok(gruposRow);
+    assert.equal(Boolean(gruposRow.comingSoon), false);
+    assert.equal(gruposRow.values.BASICO.included, true);
+    assert.equal(gruposRow.values.GRATUITO.included, false);
   });
 
   it('monta URL de WhatsApp comercial interpolando plano, ciclo e igreja', () => {

@@ -25,7 +25,9 @@ import {
   isNavSectionActive,
   type NavIconKey,
   type NavItemSpec,
+  type NavLabelKey,
 } from '@/lib/sidebar-navigation';
+import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'oneelo.sidebar.collapsed';
 
@@ -105,6 +107,11 @@ const ICONS: Record<NavIconKey, React.ReactNode> = {
   ministries: (
     <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+    </svg>
+  ),
+  groups: (
+    <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
     </svg>
   ),
   schedules: (
@@ -240,6 +247,7 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     '/membros': false,
     '/ministerios': false,
+    '/grupos': false,
     '/escalas': false,
     '/agenda': false,
     '/financeiro': false,
@@ -308,7 +316,15 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
     if (!planCaps.financeiro) lockedRoutes.add('/financeiro');
     if (!planCaps.siteInstitucional) lockedRoutes.add('/configuracoes/site');
     if (!planCaps.documentCenter) lockedRoutes.add('/documentos');
+    if (!planCaps.gruposCrescimento) lockedRoutes.add('/grupos');
   }
+
+  const groupLabels = getGroupTerminologyLabels(
+    user?.tenant?.groupTerminology,
+    activeLocale,
+  );
+  const resolveNavLabel = (labelKey: NavLabelKey) =>
+    labelKey === 'groups' ? groupLabels.shortPlural : t(labelKey);
 
   const navGroups = buildSidebarGroups({
     user,
@@ -551,7 +567,7 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
                 const active = isNavHrefActive(pathname, item.href);
                 const sectionOpen = openSections[item.href] ?? false;
                 const sectionActive = isNavSectionActive(pathname, item);
-                const itemLabel = t(item.labelKey);
+                const itemLabel = resolveNavLabel(item.labelKey);
                 const itemIcon = ICONS[item.iconKey];
 
                 if (hasChildren) {
@@ -713,7 +729,7 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
           <div
             ref={flyoutRef}
             role="menu"
-            aria-label={t(activeCollapsedItem.labelKey)}
+            aria-label={resolveNavLabel(activeCollapsedItem.labelKey)}
             className="fixed z-50 w-56 rounded-xl bg-sidebar-surface border border-sidebar-popover-border shadow-xl overflow-hidden"
             style={{
               top: collapsedSectionOpen.top,
@@ -722,7 +738,7 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
             }}
           >
             <div className="px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-sidebar-muted border-b border-sidebar-popover-border">
-              {t(activeCollapsedItem.labelKey)}
+              {resolveNavLabel(activeCollapsedItem.labelKey)}
             </div>
             <div className="py-1">
               {activeCollapsedItem.children!.map((child) => (

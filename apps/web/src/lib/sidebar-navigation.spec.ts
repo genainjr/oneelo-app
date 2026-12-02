@@ -101,7 +101,7 @@ describe('sidebar-navigation — ADMIN, STAFF e SUPER_ADMIN', () => {
     const management = findGroup(groups, 'management')!;
     assert.deepEqual(
       management.items.map((i) => i.href),
-      ['/membros', '/ministerios', '/escalas', '/agenda', '/financeiro', '/documentos'],
+      ['/membros', '/ministerios', '/escalas', '/agenda', '/grupos', '/financeiro', '/documentos'],
     );
 
     // Ministérios não deve mais conter subitens comingSoon (louvor/infantil/midia)
@@ -131,9 +131,9 @@ describe('sidebar-navigation — ADMIN, STAFF e SUPER_ADMIN', () => {
       ],
     );
 
-    // Sem /grupos, /integracoes ou /meu-perfil duplicado na lista
+    // Sem /integracoes ou /meu-perfil duplicado na lista
     const allHrefs = groups.flatMap((g) => g.items.map((i) => i.href));
-    assert.equal(allHrefs.includes('/grupos'), false);
+    assert.equal(allHrefs.includes('/grupos'), true);
     assert.equal(allHrefs.includes('/integracoes'), false);
     assert.equal(allHrefs.includes('/meu-perfil'), false);
   });
@@ -216,6 +216,8 @@ describe('sidebar-navigation — BASIC (todas as variações)', () => {
       basicHasLeadership: true,
       basicHasScheduleLeadership: true,
       hasActiveMinistry: true,
+      basicHasGroupLeadership: false,
+      hasActiveGroup: false,
     });
 
     const groups = buildSidebarGroups({
@@ -535,5 +537,97 @@ describe('sidebar-navigation — isNavHrefActive e isNavSectionActive', () => {
     };
     assert.equal(isNavSectionActive('/configuracoes', configItem), true);
     assert.equal(isNavSectionActive('/configuracoes/site', configItem), false);
+  });
+
+  it('oculta /grupos para BASIC sem participação, exibe visualização para participante e gestão para líder', () => {
+    const basicMember = makeUser({
+      role: 'BASIC',
+      membro: {
+        id: 'm-1',
+        nome: 'Membro',
+        status: 'ATIVO',
+        grupos: [
+          {
+            grupoId: 'g-1',
+            role: 'MEMBER',
+            isHost: false,
+            grupo: { id: 'g-1', nome: 'Grupo Vida', status: 'ATIVO' },
+          },
+        ],
+      },
+    });
+    const memberGroups = buildSidebarGroups({
+      user: basicMember,
+      hasMySchedules: false,
+      hasSchedulesView: false,
+    });
+    assert.ok(
+      findItem(findGroup(memberGroups, 'personal'), '/grupos/visualizacao'),
+    );
+    assert.equal(findGroup(memberGroups, 'management'), undefined);
+
+    const basicLeader = makeUser({
+      role: 'BASIC',
+      membro: {
+        id: 'm-2',
+        nome: 'Líder',
+        status: 'ATIVO',
+        grupos: [
+          {
+            grupoId: 'g-1',
+            role: 'LEADER',
+            isHost: true,
+            grupo: { id: 'g-1', nome: 'Grupo Vida', status: 'ATIVO' },
+          },
+        ],
+      },
+    });
+    const leaderGroups = buildSidebarGroups({
+      user: basicLeader,
+      hasMySchedules: false,
+      hasSchedulesView: false,
+    });
+    const leaderMgmt = findItem(findGroup(leaderGroups, 'management'), '/grupos');
+    assert.ok(leaderMgmt);
+    assert.deepEqual(
+      leaderMgmt.children?.map((c) => c.href),
+      ['/grupos', '/grupos/visualizacao'],
+    );
+  });
+
+  it('bloqueia /grupos por plano (GRATUITO): exibe cadeado para ADMIN e oculta para BASIC', () => {
+    const locked = new Set(['/grupos']);
+    const adminGroups = buildSidebarGroups({
+      user: makeUser({ role: 'ADMIN' }),
+      hasMySchedules: false,
+      hasSchedulesView: false,
+      lockedRoutes: locked,
+    });
+    const adminItem = findItem(findGroup(adminGroups, 'management'), '/grupos');
+    assert.equal(adminItem?.lockedByPlan, true);
+
+    const basicLeader = makeUser({
+      role: 'BASIC',
+      membro: {
+        id: 'm-2',
+        nome: 'Líder',
+        status: 'ATIVO',
+        grupos: [
+          {
+            grupoId: 'g-1',
+            role: 'LEADER',
+            isHost: false,
+            grupo: { id: 'g-1', nome: 'Grupo Vida', status: 'ATIVO' },
+          },
+        ],
+      },
+    });
+    const basicGroups = buildSidebarGroups({
+      user: basicLeader,
+      hasMySchedules: false,
+      hasSchedulesView: false,
+      lockedRoutes: locked,
+    });
+    assert.equal(findItem(findGroup(basicGroups, 'management'), '/grupos'), undefined);
   });
 });

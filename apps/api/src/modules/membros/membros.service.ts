@@ -480,11 +480,22 @@ export class MembrosService {
       (existing.user!.status === UserStatus.DISABLED || !existing.user!.ativo);
 
     if (!canDisableBasic && !canReactivateBasic) {
-      return this.prisma.client.membro.update({
+      const updated = await this.prisma.client.membro.update({
         where: { id },
         data: memberData,
         include: memberListInclude,
       });
+      if (
+        (memberData.status === StatusMembro.INATIVO ||
+          memberData.status === StatusMembro.TRANSFERIDO) &&
+        (this.prisma as any).grupoMembro
+      ) {
+        await (this.prisma as any).grupoMembro.updateMany({
+          where: { tenantId, membroId: id, ativo: true },
+          data: { ativo: false, saiuEm: new Date() },
+        });
+      }
+      return updated;
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -554,6 +565,17 @@ export class MembrosService {
           },
         );
         activationLink = reactivated.activationLink;
+      }
+
+      if (
+        (memberData.status === StatusMembro.INATIVO ||
+          memberData.status === StatusMembro.TRANSFERIDO) &&
+        (tx as any).grupoMembro
+      ) {
+        await (tx as any).grupoMembro.updateMany({
+          where: { tenantId, membroId: id, ativo: true },
+          data: { ativo: false, saiuEm: new Date() },
+        });
       }
 
       const updated = await tx.membro.update({
@@ -1043,6 +1065,12 @@ export class MembrosService {
       await tx.ministerioMembro.deleteMany({
         where: { membroId: id },
       });
+      if ((tx as any).grupoMembro) {
+        await (tx as any).grupoMembro.updateMany({
+          where: { tenantId, membroId: id, ativo: true },
+          data: { ativo: false, saiuEm: deletedAt },
+        });
+      }
       if ((tx as any).membroTag) {
         await tx.membroTag.deleteMany({
           where: { membroId: id },
@@ -1151,6 +1179,14 @@ export class MembrosService {
       await tx.ministerioMembro.deleteMany({
         where: { membroId: { in: targetIds } },
       });
+
+      // Encerrar vínculos ativos em grupos preservando histórico
+      if ((tx as any).grupoMembro) {
+        await (tx as any).grupoMembro.updateMany({
+          where: { tenantId, membroId: { in: targetIds }, ativo: true },
+          data: { ativo: false, saiuEm: deletedAt },
+        });
+      }
 
       // Remover vínculos com tags
       await tx.membroTag.deleteMany({

@@ -17,7 +17,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
-| 01/12/2026 | [pequenos-grupos-celulas-plan.md](pequenos-grupos-celulas-plan.md) | Módulo de Grupos de Crescimento / Pequenos Grupos / Células (FT-028 — Planejado) |
+| 01/12/2026 | [pequenos-grupos-celulas-plan.md](pequenos-grupos-celulas-plan.md) | Módulo de Grupos de Crescimento / Pequenos Grupos / Células (FT-028 — Concluído em 02/12/2026) |
 | 01/12/2026 | [checklist-primeiros-passos-dashboard-plan.md](checklist-primeiros-passos-dashboard-plan.md) | Checklist Guiado de Primeiros Passos da Igreja no Dashboard (FT-029 — Planejado) |
 | 01/12/2026 | [escalas-ministerios-performance-plan.md](escalas-ministerios-performance-plan.md) | Otimização de Performance no Gerenciamento de Escalas e Ministérios (IMP-013 — Concluído) |
 | 01/12/2026 | [exportacao-excel-xlsx-plan.md](exportacao-excel-xlsx-plan.md) | Exportação para Excel (`.xlsx`) além de CSV nos 5 Módulos (FT-024 — Concluído) |

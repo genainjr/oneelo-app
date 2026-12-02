@@ -92,7 +92,7 @@
     "expandModules": "Expand modules",
     "view": "View",
     "export": "Export",
-    "groups": "Growth Groups",
+    "groups": "Groups",
     "finance": "Financial",
     "overview": "Overview",
     "documents": "Documents",
@@ -945,5 +945,29 @@
     "defaultTitle": "Feature in development",
     "defaultDescription": "This feature will be available soon.",
     "backToDashboard": "Back to Dashboard"
+  },
+  "groups": {
+    "subtitle": "Pastoral care, weekly meetings, and 30s attendance",
+    "newGroup": "New Group",
+    "editGroup": "Edit Group",
+    "recordAttendance": "Record Meeting",
+    "manageMembers": "Manage Participants",
+    "searchPlaceholder": "Search by name or neighborhood...",
+    "allStatuses": "All statuses",
+    "allDays": "All days",
+    "allProfiles": "All profiles",
+    "kpiActiveGroups": "Active Groups",
+    "kpiAvgAttendance": "Weekly Attendance",
+    "kpiVisitorsWeek": "Weekly Visitors",
+    "kpiPendingReports": "Pending Reports",
+    "kpiUnassignedMembers": "Unassigned Members",
+    "absenceAlertsTitle": "Pastoral Care Alerts (3+ consecutive absences)",
+    "reportDelivered": "Report Submitted",
+    "reportWaitingDay": "Waiting for meeting day",
+    "reportPending": "Report Pending",
+    "reportNotApplicable": "Not applicable",
+    "pastoralNotesPrivacy": "Pastoral notes are restricted to group leadership.",
+    "emptyTitle": "No groups created yet",
+    "emptyDescription": "Create your first group to start tracking weekly meetings and pastoral care."
   }
 }
