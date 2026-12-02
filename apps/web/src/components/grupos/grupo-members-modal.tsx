@@ -22,7 +22,7 @@ interface SimpleMemberOption {
 const ROLE_LABELS: Record<GrupoMembroRole, string> = {
   LEADER: 'Líder',
   CO_LEADER: 'Co-líder',
-  MEMBER: 'Participante',
+  MEMBER: 'Membro',
 };
 
 interface GrupoMembersModalProps {
@@ -65,7 +65,7 @@ export function GrupoMembersModal({
       setChurchMembers(list);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Erro ao carregar participantes.',
+        err instanceof Error ? err.message : 'Erro ao carregar membros.',
       );
     } finally {
       setLoading(false);
@@ -101,7 +101,7 @@ export function GrupoMembersModal({
       await loadData();
       onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao adicionar participante.');
+      setError(err instanceof Error ? err.message : 'Erro ao adicionar membro.');
     } finally {
       setSubmitting(false);
     }
@@ -136,7 +136,7 @@ export function GrupoMembersModal({
       await loadData();
       onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao remover participante.');
+      setError(err instanceof Error ? err.message : 'Erro ao remover membro.');
     }
   }
 
@@ -151,10 +151,10 @@ export function GrupoMembersModal({
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <div>
             <h2 id="grupo-members-modal-title" className="text-base font-semibold text-gray-900">
-              Gerenciar Participantes e Líderes {grupoNome ? `— ${grupoNome}` : ''}
+              Gerenciar Membros e Líderes {grupoNome ? `— ${grupoNome}` : ''}
             </h2>
             <p className="text-xs text-gray-500">
-              Defina líderes, co-líderes, anfitriões e participantes do grupo.
+              Defina líderes, co-líderes, anfitriões e membros do grupo.
             </p>
           </div>
           <button
@@ -174,7 +174,7 @@ export function GrupoMembersModal({
             </div>
           )}
 
-          {/* Adicionar participante */}
+          {/* Adicionar membro */}
           <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3.5">
             <p className="mb-2.5 text-xs font-semibold text-gray-700">
               Adicionar membro ativo
@@ -198,7 +198,7 @@ export function GrupoMembersModal({
                 onChange={(e) => setSelectedRole(e.target.value as GrupoMembroRole)}
                 className="sm:col-span-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
               >
-                <option value="MEMBER">Participante</option>
+                <option value="MEMBER">Membro</option>
                 <option value="CO_LEADER">Co-líder</option>
                 <option value="LEADER">Líder</option>
               </select>
@@ -224,14 +224,14 @@ export function GrupoMembersModal({
             </label>
           </div>
 
-          {/* Lista de participantes */}
+          {/* Lista de membros */}
           {loading ? (
             <div className="flex items-center justify-center py-8 text-gray-400">
               <Loader2 className="h-5 w-5 animate-spin" />
             </div>
           ) : (detail?.membros.length ?? 0) === 0 ? (
             <p className="py-6 text-center text-sm text-gray-500">
-              Nenhum participante vinculado a este grupo ainda.
+              Nenhum membro vinculado a este grupo ainda.
             </p>
           ) : (
             <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">
@@ -269,7 +269,7 @@ export function GrupoMembersModal({
                     >
                       <option value="LEADER">Líder</option>
                       <option value="CO_LEADER">Co-líder</option>
-                      <option value="MEMBER">Participante</option>
+                      <option value="MEMBER">Membro</option>
                     </select>
 
                     <button

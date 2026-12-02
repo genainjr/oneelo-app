@@ -423,8 +423,8 @@ export default function GruposPage() {
                       <Users className="h-3.5 w-3.5 text-gray-400" />
                       {grupo.activeMembersCount ?? grupo.membros?.length ?? 0}{' '}
                       {(grupo.activeMembersCount ?? grupo.membros?.length ?? 0) === 1
-                        ? 'participante'
-                        : 'participantes'}
+                        ? 'membro'
+                        : 'membros'}
                     </p>
                     {formatLastMeeting(grupo.lastMeetingDate) && (
                       <p className="flex items-center gap-1.5 text-gray-500">
@@ -481,7 +481,7 @@ export default function GruposPage() {
                     <button
                       type="button"
                       onClick={() => setMembersTarget(grupo)}
-                      title="Gerenciar participantes e líderes"
+                      title="Gerenciar membros e líderes"
                       className="rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
                     >
                       Gerenciar

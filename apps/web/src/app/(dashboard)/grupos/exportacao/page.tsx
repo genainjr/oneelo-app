@@ -27,7 +27,7 @@ const ALL_FIELDS: ExportField[] = [
   { key: 'horario', label: 'Horário', type: 'text' },
   { key: 'bairro', label: 'Bairro', type: 'text' },
   { key: 'cidade', label: 'Cidade', type: 'text' },
-  { key: 'participantesAtivos', label: 'Participantes Ativos', type: 'number' },
+  { key: 'membrosAtivos', label: 'Membros Ativos', type: 'number' },
   { key: 'lideres', label: 'Líderes', type: 'text' },
   { key: 'weeklyReportStatus', label: 'Relatório da Semana', type: 'text' },
 ];
@@ -53,7 +53,7 @@ export default function GruposExportacaoPage() {
           ? WEEKDAY_NAMES[g.diaSemana] ?? ''
           : '';
       }
-      if (f.key === 'participantesAtivos') {
+      if (f.key === 'membrosAtivos') {
         const count = g.activeMembersCount ?? g.membros?.length ?? 0;
         return { csv: String(count), xlsx: count };
       }

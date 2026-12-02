@@ -59,7 +59,7 @@ const FREQUENCIA_LABELS: Record<FrequenciaGrupo, string> = {
 const ROLE_LABELS: Record<GrupoMembroRole, string> = {
   LEADER: 'Líder',
   CO_LEADER: 'Co-líder',
-  MEMBER: 'Participante',
+  MEMBER: 'Membro',
 };
 
 interface ViewFilters {
@@ -169,7 +169,7 @@ export default function GruposVisualizacaoPage() {
     ? items.filter((g) => myGroupIds.has(g.id))
     : items;
 
-  const totalParticipantes = rawItems.reduce(
+  const totalMembros = rawItems.reduce(
     (acc, g) => acc + (g.activeMembersCount ?? g.membros?.length ?? 0),
     0,
   );
@@ -215,8 +215,8 @@ export default function GruposVisualizacaoPage() {
           color="brand"
         />
         <StatCard
-          title="Participantes"
-          value={totalParticipantes}
+          title="Membros"
+          value={totalMembros}
           icon={<Users className="h-5 w-5" />}
           color="blue"
         />
@@ -353,7 +353,7 @@ export default function GruposVisualizacaoPage() {
 
                     {isParticipant && (
                       <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
-                        Participante
+                        Membro
                       </span>
                     )}
                   </div>
@@ -383,7 +383,7 @@ export default function GruposVisualizacaoPage() {
                     <p className="flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-gray-400" />
                       {membersCount}{' '}
-                      {membersCount === 1 ? 'participante' : 'participantes'}
+                      {membersCount === 1 ? 'membro' : 'membros'}
                     </p>
                   </div>
 
@@ -425,12 +425,12 @@ export default function GruposVisualizacaoPage() {
                   </button>
                 </div>
 
-                {/* Painel expansível: Participantes */}
+                {/* Painel expansível: Membros */}
                 {isMembersOpen && (
                   <div className="mt-3 rounded-xl border border-gray-100 bg-gray-50/70 p-3">
                     {members.length === 0 ? (
                       <p className="text-xs text-gray-500">
-                        Nenhum participante vinculado ainda.
+                        Nenhum membro vinculado ainda.
                       </p>
                     ) : (
                       <ul className="space-y-1.5">
