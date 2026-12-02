@@ -173,7 +173,7 @@ export default function GruposPage() {
 
   if (!isPlanEnabled) {
     return (
-      <div className="space-y-6">
+      <div className="p-6 space-y-6">
         <PageHeader
           title={groupLabels.plural}
           description={t('subtitle')}
@@ -204,7 +204,7 @@ export default function GruposPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="p-6 space-y-6">
       <PageHeader
         title={groupLabels.plural}
         description={t('subtitle')}
