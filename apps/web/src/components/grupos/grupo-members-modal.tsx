@@ -1,7 +1,12 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { Home, Loader2, Trash2, UserPlus, X } from 'lucide-react';
+import { Home, Loader2, Search, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  getMembroPrintName,
+  type MembroOption,
+} from '@/components/app/membro-search-combobox';
+import { includesNormalizedText } from '@/lib/utils';
 import { api } from '@/lib/api';
 import {
   addGrupoMembro,
@@ -12,12 +17,15 @@ import {
 } from '@/hooks/use-grupos';
 import type { GrupoMembroRole, PaginatedItemsResponse } from '@/types';
 
-interface SimpleMemberOption {
-  id: string;
-  nome: string;
-  nomeExibicao?: string | null;
+interface SimpleMemberOption extends MembroOption {
   status: string;
 }
+
+const ROLE_ORDER: Record<GrupoMembroRole, number> = {
+  LEADER: 0,
+  CO_LEADER: 1,
+  MEMBER: 2,
+};
 
 const ROLE_LABELS: Record<GrupoMembroRole, string> = {
   LEADER: 'Líder',
@@ -43,7 +51,8 @@ export function GrupoMembersModal({
   const [detail, setDetail] = useState<GrupoDetail | null>(null);
   const [churchMembers, setChurchMembers] = useState<SimpleMemberOption[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selectedMembroId, setSelectedMembroId] = useState('');
+  const [selectedMembroIds, setSelectedMembroIds] = useState<string[]>([]);
+  const [membroSearch, setMembroSearch] = useState('');
   const [selectedRole, setSelectedRole] = useState<GrupoMembroRole>('MEMBER');
   const [selectedIsHost, setSelectedIsHost] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -75,6 +84,8 @@ export function GrupoMembersModal({
   useEffect(() => {
     if (open && grupoId) {
       queueMicrotask(() => {
+        setSelectedMembroIds([]);
+        setMembroSearch('');
         void loadData();
       });
     }
@@ -83,25 +94,58 @@ export function GrupoMembersModal({
   if (!open || !grupoId) return null;
 
   const activeMemberIds = new Set((detail?.membros ?? []).map((m) => m.membroId));
-  const availableMembers = churchMembers.filter((m) => !activeMemberIds.has(m.id));
+  const availableMembers = churchMembers
+    .filter((m) => !activeMemberIds.has(m.id))
+    .sort((a, b) =>
+      getMembroPrintName(a).localeCompare(getMembroPrintName(b), 'pt-BR', {
+        sensitivity: 'base',
+      }),
+    );
+  const filteredAvailableMembers = membroSearch.trim()
+    ? availableMembers.filter((m) =>
+        includesNormalizedText(getMembroPrintName(m), membroSearch),
+      )
+    : availableMembers;
+  const selectedIdSet = new Set(selectedMembroIds);
+  const sortedGroupMembers = [...(detail?.membros ?? [])].sort((a, b) => {
+    const roleDiff = ROLE_ORDER[a.role] - ROLE_ORDER[b.role];
+    if (roleDiff !== 0) return roleDiff;
+    return getMembroPrintName(a.membro).localeCompare(
+      getMembroPrintName(b.membro),
+      'pt-BR',
+      { sensitivity: 'base' },
+    );
+  });
+
+  function toggleMembroSelection(id: string) {
+    setSelectedMembroIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function selectAllFiltered() {
+    const filteredIds = filteredAvailableMembers.map((m) => m.id);
+    setSelectedMembroIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+  }
 
   async function handleAddMember() {
-    if (!grupoId || !selectedMembroId) return;
+    if (!grupoId || selectedMembroIds.length === 0) return;
     setSubmitting(true);
     setError(null);
     try {
       await addGrupoMembro(grupoId, {
-        membroId: selectedMembroId,
+        membroIds: selectedMembroIds,
         role: selectedRole,
         isHost: selectedIsHost,
       });
-      setSelectedMembroId('');
+      setSelectedMembroIds([]);
+      setMembroSearch('');
       setSelectedRole('MEMBER');
       setSelectedIsHost(false);
       await loadData();
       onUpdated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao adicionar membro.');
+      setError(err instanceof Error ? err.message : 'Erro ao adicionar membros.');
     } finally {
       setSubmitting(false);
     }
@@ -174,54 +218,136 @@ export function GrupoMembersModal({
             </div>
           )}
 
-          {/* Adicionar membro */}
-          <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3.5">
-            <p className="mb-2.5 text-xs font-semibold text-gray-700">
-              Adicionar membro ativo
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-              <select
-                value={selectedMembroId}
-                onChange={(e) => setSelectedMembroId(e.target.value)}
-                className="sm:col-span-6 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
-              >
-                <option value="">Selecione um membro...</option>
-                {availableMembers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nomeExibicao || m.nome}
-                  </option>
-                ))}
-              </select>
+          {/* Adicionar membros em lote */}
+          <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/70 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-gray-700">
+                Adicionar membros ativos
+              </p>
+              <div className="flex items-center gap-2 text-xs">
+                {selectedMembroIds.length > 0 && (
+                  <span className="rounded-full bg-brand/10 px-2.5 py-0.5 font-semibold text-brand">
+                    {selectedMembroIds.length}{' '}
+                    {selectedMembroIds.length === 1 ? 'selecionado' : 'selecionados'}
+                  </span>
+                )}
+                {filteredAvailableMembers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={selectAllFiltered}
+                    className="font-medium text-brand hover:underline"
+                  >
+                    Selecionar visíveis
+                  </button>
+                )}
+                {selectedMembroIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMembroIds([])}
+                    className="font-medium text-gray-500 hover:text-gray-700 hover:underline"
+                  >
+                    Limpar
+                  </button>
+                )}
+              </div>
+            </div>
 
-              <select
-                value={selectedRole}
-                onChange={(e) => setSelectedRole(e.target.value as GrupoMembroRole)}
-                className="sm:col-span-3 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
-              >
-                <option value="MEMBER">Membro</option>
-                <option value="CO_LEADER">Co-líder</option>
-                <option value="LEADER">Líder</option>
-              </select>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={membroSearch}
+                onChange={(e) => setMembroSearch(e.target.value)}
+                placeholder={loading ? 'Carregando membros...' : 'Buscar membro pelo nome...'}
+                disabled={loading}
+                className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-gray-100"
+              />
+              {membroSearch && (
+                <button
+                  type="button"
+                  onClick={() => setMembroSearch('')}
+                  aria-label="Limpar busca"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="max-h-44 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
+              {loading ? (
+                <div className="flex items-center justify-center py-6 text-gray-400">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                </div>
+              ) : filteredAvailableMembers.length === 0 ? (
+                <p className="px-3 py-4 text-center text-xs text-gray-500">
+                  Nenhum membro disponível encontrado.
+                </p>
+              ) : (
+                filteredAvailableMembers.map((m) => {
+                  const checked = selectedIdSet.has(m.id);
+                  return (
+                    <label
+                      key={m.id}
+                      className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm transition-colors hover:bg-gray-50 ${
+                        checked ? 'bg-brand/5' : ''
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleMembroSelection(m.id)}
+                        className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                      />
+                      <span className="truncate font-medium text-gray-800">
+                        {getMembroPrintName(m)}
+                      </span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="w-40 space-y-1">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-gray-600">
+                    Papel
+                  </label>
+                  <select
+                    value={selectedRole}
+                    onChange={(e) => setSelectedRole(e.target.value as GrupoMembroRole)}
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
+                  >
+                    <option value="MEMBER">Membro</option>
+                    <option value="CO_LEADER">Co-líder</option>
+                    <option value="LEADER">Líder</option>
+                  </select>
+                </div>
+
+                <label className="mt-4 inline-flex items-center gap-2 text-xs text-gray-600">
+                  <input
+                    type="checkbox"
+                    checked={selectedIsHost}
+                    onChange={(e) => setSelectedIsHost(e.target.checked)}
+                    className="rounded border-gray-300 text-brand focus:ring-brand"
+                  />
+                  Marcar como anfitrião do encontro
+                </label>
+              </div>
 
               <button
                 type="button"
-                disabled={!selectedMembroId || submitting}
+                disabled={selectedMembroIds.length === 0 || submitting}
                 onClick={() => void handleAddMember()}
-                className="sm:col-span-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 disabled:opacity-50"
               >
                 <UserPlus className="h-4 w-4" />
-                Adicionar
+                {selectedMembroIds.length > 0
+                  ? `Adicionar (${selectedMembroIds.length})`
+                  : 'Adicionar'}
               </button>
             </div>
-            <label className="mt-2.5 inline-flex items-center gap-2 text-xs text-gray-600">
-              <input
-                type="checkbox"
-                checked={selectedIsHost}
-                onChange={(e) => setSelectedIsHost(e.target.checked)}
-                className="rounded border-gray-300 text-brand focus:ring-brand"
-              />
-              Marcar como anfitrião do encontro
-            </label>
           </div>
 
           {/* Lista de membros */}
@@ -234,8 +360,8 @@ export function GrupoMembersModal({
               Nenhum membro vinculado a este grupo ainda.
             </p>
           ) : (
-            <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-              {detail!.membros.map((gm) => (
+            <div className="max-h-[45vh] divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
+              {sortedGroupMembers.map((gm) => (
                 <div
                   key={gm.id}
                   className="flex flex-wrap items-center justify-between gap-2 px-4 py-3"

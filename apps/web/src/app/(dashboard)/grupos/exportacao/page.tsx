@@ -19,6 +19,16 @@ const WEEKDAY_NAMES: Record<number, string> = {
   6: 'Sábado',
 };
 
+const PERFIL_LABELS: Record<string, string> = {
+  MISTO: 'Geral',
+  CASAIS: 'Casais',
+  JOVENS: 'Jovens',
+  ADOLESCENTES: 'Adolescentes (12–17)',
+  MULHERES: 'Mulheres',
+  HOMENS: 'Homens',
+  SENIOR: 'Idosos (60+)',
+};
+
 const ALL_FIELDS: ExportField[] = [
   { key: 'nome', label: 'Nome', type: 'text' },
   { key: 'perfil', label: 'Perfil', type: 'text' },
@@ -48,6 +58,11 @@ export default function GruposExportacaoPage() {
     items,
     'grupos',
     (g, f) => {
+      if (f.key === 'perfil') {
+        return (g.perfis ?? ['MISTO'])
+          .map((p) => PERFIL_LABELS[p] ?? p)
+          .join(', ');
+      }
       if (f.key === 'diaSemana') {
         return g.diaSemana !== null && g.diaSemana !== undefined
           ? WEEKDAY_NAMES[g.diaSemana] ?? ''

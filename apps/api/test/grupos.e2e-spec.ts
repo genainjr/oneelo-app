@@ -25,7 +25,7 @@ describe('Grupos de Crescimento, Chamada 30s, Window Function & LGPD (e2e)', () 
       .set('Cookie', ctx.admin.cookie)
       .send({
         nome: 'Célula Central E2E',
-        perfil: 'MISTO',
+        perfis: ['JOVENS', 'ADOLESCENTES'],
         modalidade: 'PRESENCIAL',
         diaSemana: 3,
         horario: '20:00',

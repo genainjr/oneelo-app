@@ -31,7 +31,7 @@ export interface GrupoListItem {
   id: string;
   nome: string;
   descricao?: string | null;
-  perfil: PerfilGrupo;
+  perfis: PerfilGrupo[];
   frequencia?: FrequenciaGrupo;
   status: StatusGrupo;
   diaSemana?: number | null;
@@ -131,7 +131,7 @@ export interface GrupoFilterParams {
 export interface SaveGrupoPayload {
   nome: string;
   descricao?: string | null;
-  perfil?: PerfilGrupo;
+  perfis?: PerfilGrupo[];
   frequencia?: FrequenciaGrupo;
   status?: StatusGrupo;
   diaSemana?: number | null;
@@ -295,7 +295,12 @@ export async function deleteGrupo(id: string) {
 
 export async function addGrupoMembro(
   grupoId: string,
-  payload: { membroId: string; role: GrupoMembroRole; isHost?: boolean },
+  payload: {
+    membroId?: string;
+    membroIds?: string[];
+    role: GrupoMembroRole;
+    isHost?: boolean;
+  },
 ) {
   return api.post(`/api/grupos/${grupoId}/membros`, payload);
 }

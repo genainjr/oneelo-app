@@ -269,7 +269,6 @@ export function buildSidebarGroups({
       basicHasLeadership,
       basicHasScheduleLeadership,
       basicHasGroupLeadership,
-      hasActiveGroup,
     } = getBasicLeadershipFlags(user);
 
     const personalItems: NavItemSpec[] = [
@@ -304,7 +303,7 @@ export function buildSidebarGroups({
       });
     }
 
-    if (!basicHasGroupLeadership && hasActiveGroup && !lockedRoutes?.has('/grupos')) {
+    if (!basicHasGroupLeadership && !lockedRoutes?.has('/grupos')) {
       personalItems.push({
         href: '/grupos/visualizacao',
         labelKey: 'groups',
