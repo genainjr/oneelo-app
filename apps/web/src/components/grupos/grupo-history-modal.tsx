@@ -170,23 +170,25 @@ export function GrupoHistoryModal({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => onEditEncontro(enc)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                        title="Editar"
+                        aria-label="Editar encontro"
+                        className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Editar
+                        <Pencil className="w-4 h-4 text-blue-600" />
                       </button>
                       <button
                         type="button"
                         disabled={deletingId === enc.id}
                         onClick={() => void handleDelete(enc.id)}
-                        className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                        title="Excluir"
                         aria-label="Excluir encontro"
+                        className="p-2 border border-gray-200 hover:border-red-200 rounded-xl bg-white hover:bg-red-50 text-red-500 transition-all flex items-center justify-center disabled:opacity-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="w-4 h-4 text-red-500" />
                       </button>
                     </div>
                   </div>

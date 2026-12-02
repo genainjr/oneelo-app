@@ -13,7 +13,7 @@ import type { FrequenciaGrupo, PerfilGrupo, StatusGrupo } from '@/types';
 const PERFIL_OPTIONS: Array<{ value: PerfilGrupo; label: string }> = [
   { value: 'MISTO', label: 'Geral (sem público específico)' },
   { value: 'CASAIS', label: 'Casais' },
-  { value: 'JOVENS', label: 'Jovens (18+)' },
+  { value: 'JOVENS', label: 'Jovens' },
   { value: 'ADOLESCENTES', label: 'Adolescentes (12–17)' },
   { value: 'MULHERES', label: 'Mulheres' },
   { value: 'HOMENS', label: 'Homens' },
