@@ -15,7 +15,6 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { PageHeader } from '@/components/app/page-header';
 import { StatCard } from '@/components/app/stat-card';
-import { EntityCard } from '@/components/app/entity-card';
 import { EmptyState } from '@/components/app/empty-state';
 import { PlanRestrictedNotice } from '@/components/app/plan-upgrade-gate';
 import { FilterActions, FilterShell } from '@/components/app/filter-shell';
@@ -145,8 +144,8 @@ export default function GruposVisualizacaoPage() {
 
   if (!isPlanEnabled) {
     return (
-      <div className="space-y-6">
-        <PageHeader title={groupLabels.viewTitle} />
+      <div className="p-6 space-y-6">
+        <PageHeader title={groupLabels.plural} />
         <PlanRestrictedNotice
           title={`${groupLabels.plural} disponível a partir do plano Básico`}
           description={`Faça o upgrade do plano da sua igreja para visualizar os ${groupLabels.plural.toLowerCase()} da comunidade.`}
@@ -188,7 +187,7 @@ export default function GruposVisualizacaoPage() {
   return (
     <div className="p-6 space-y-6">
       <PageHeader
-        title={groupLabels.viewTitle}
+        title={groupLabels.plural}
         description={t('subtitle')}
         action={
           myGroupIds.size > 0 ? (
@@ -321,103 +320,90 @@ export default function GruposVisualizacaoPage() {
             const encontros = historyById[grupo.id] ?? [];
 
             return (
-              <EntityCard
+              <div
                 key={grupo.id}
-                className="flex flex-col p-5 justify-between relative overflow-hidden"
+                className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-gray-300"
               >
-                <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">
-                  <span
-                    className={`inline-flex px-2 py-0.5 text-xs font-semibold rounded-full border ${
-                      grupo.status === 'ATIVO'
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                        : 'bg-amber-50 text-amber-700 border-amber-100'
-                    }`}
-                  >
-                    {grupo.status === 'ATIVO' ? 'Ativo' : 'Em pausa'}
-                  </span>
-                  <span className="inline-flex items-center rounded-lg border border-gray-100 bg-gray-50 px-2 py-1 text-[11px] font-semibold text-gray-600">
-                    {membersCount} {membersCount === 1 ? 'membro' : 'membros'}
-                  </span>
-                </div>
-
-                <div className="space-y-2 pr-28">
-                  <h3 className="text-base font-bold text-gray-800 tracking-tight">
-                    {grupo.nome}
-                  </h3>
-                  <p className="text-sm text-gray-500 line-clamp-2 min-h-[2.5rem]">
-                    {grupo.descricao || 'Sem descrição'}
-                  </p>
-                </div>
-
-                <div className="border-t border-gray-100 my-4 pt-3 text-xs text-gray-500 font-medium">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-xl border border-gray-100 bg-white p-3">
-                      <p className="mb-1.5 text-xs font-semibold text-gray-600">
-                        Lideranças
-                      </p>
-                      <div className="mt-2 space-y-1">
-                        {leaders.length > 0 ? (
-                          leaders.map((item) => (
-                            <div
-                              key={`${grupo.id}-${item.id}`}
-                              className="flex items-start justify-between gap-2"
-                            >
-                              <span className="min-w-0 flex-1 whitespace-normal break-words text-sm font-semibold leading-snug text-gray-800">
-                                {item.membro.nomeExibicao || item.membro.nome}
-                              </span>
-                              <span className="shrink-0 pt-0.5 text-[11px] font-semibold text-accent-ink">
-                                {ROLE_LABELS[item.role]}
-                              </span>
-                            </div>
-                          ))
-                        ) : (
-                          <p className="text-sm text-gray-400">Sem líder</p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl border border-gray-100 bg-white p-3">
-                      <p className="mb-1.5 text-xs font-semibold text-gray-600">
-                        Encontros e Local
-                      </p>
-                      <div className="mt-2 space-y-1.5 text-xs text-gray-600">
-                        <p className="flex items-center gap-1.5 font-semibold text-gray-800">
-                          <Clock className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-                          <span>{scheduleLabel}</span>
-                        </p>
-                        {locationLabel && (
-                          <p className="flex items-center gap-1.5">
-                            <MapPin className="h-3.5 w-3.5 text-gray-400 shrink-0" />
-                            <span>{locationLabel}</span>
-                          </p>
-                        )}
-                        {(isParticipant || isAdminOrStaff) && grupo.endereco && (
-                          <p className="text-[11px] text-gray-700">
-                            Endereço: {grupo.endereco}
-                          </p>
-                        )}
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          <span className="inline-flex items-center rounded-lg border border-accent-soft-border bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
-                            {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
+                <div>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-semibold text-gray-900">
+                        {grupo.nome}
+                      </h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                            grupo.status === 'ATIVO'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-700 border-amber-200'
+                          }`}
+                        >
+                          {grupo.status === 'ATIVO' ? 'Ativo' : 'Em pausa'}
+                        </span>
+                        {grupo.perfil !== 'MISTO' && (
+                          <span className="rounded-full border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                            {PERFIL_LABELS[grupo.perfil]}
                           </span>
-                          {grupo.perfil !== 'MISTO' && (
-                            <span className="inline-flex items-center rounded-lg border border-gray-200 bg-gray-50 px-2 py-0.5 text-[11px] font-semibold text-gray-600">
-                              {PERFIL_LABELS[grupo.perfil]}
-                            </span>
-                          )}
-                          {isParticipant && (
-                            <span className="inline-flex items-center rounded-lg bg-brand/10 px-2 py-0.5 text-[11px] font-semibold text-brand">
-                              Participante
-                            </span>
-                          )}
-                        </div>
+                        )}
+                        <span className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                          {FREQUENCIA_LABELS[grupo.frequencia ?? 'SEMANAL']}
+                        </span>
                       </div>
                     </div>
+
+                    {isParticipant && (
+                      <span className="rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+                        Participante
+                      </span>
+                    )}
                   </div>
+
+                  {grupo.descricao && (
+                    <p className="mt-3 text-xs text-gray-500 line-clamp-2">
+                      {grupo.descricao}
+                    </p>
+                  )}
+
+                  <div className="mt-4 space-y-1.5 text-xs text-gray-600">
+                    <p className="flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-gray-400" />
+                      {scheduleLabel}
+                    </p>
+                    {locationLabel && (
+                      <p className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-gray-400" />
+                        {locationLabel}
+                      </p>
+                    )}
+                    {(isParticipant || isAdminOrStaff) && grupo.endereco && (
+                      <p className="text-xs font-medium text-gray-700">
+                        Endereço: {grupo.endereco}
+                      </p>
+                    )}
+                    <p className="flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-gray-400" />
+                      {membersCount}{' '}
+                      {membersCount === 1 ? 'participante' : 'participantes'}
+                    </p>
+                  </div>
+
+                  {leaders.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {leaders.map((item) => (
+                        <span
+                          key={`${grupo.id}-${item.id}`}
+                          className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700"
+                        >
+                          {item.role === 'LEADER' ? 'Líder: ' : 'Co-líder: '}
+                          {item.membro.nomeExibicao || item.membro.nome}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/* Ações inline padrão Ministérios Visualização */}
-                <div className="mt-4 flex flex-wrap justify-end gap-2">
+                {/* Ações inline padrão Gerenciar */}
+                <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-3">
                   {canViewHistory && (
                     <button
                       type="button"
@@ -565,7 +551,7 @@ export default function GruposVisualizacaoPage() {
                     )}
                   </div>
                 )}
-              </EntityCard>
+              </div>
             );
           })}
         </div>
