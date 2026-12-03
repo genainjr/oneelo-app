@@ -62,6 +62,43 @@ export function hasCustomTenantPwa(tenant?: TenantPwaBranding | null): boolean {
   );
 }
 
+export function getTenantManifestHref(slug: string): string {
+  return `/api/pwa/${encodeURIComponent(slug)}/manifest.webmanifest`;
+}
+
+export function getTenantAppleTouchIconHref(
+  pwaIconUrl?: string | null,
+  fallback = '/apple-touch-icon.png',
+): string {
+  return pwaIconUrl ? pwaIconUrl.replace(/icon-512\.png$/, 'icon-180.png') : fallback;
+}
+
+export function buildTenantPwaHeadMetadata(tenant?: TenantPwaBranding | null): {
+  isCustomPwa: boolean;
+  manifest: string;
+  appTitle: string;
+  iconUrl: string;
+  appleIconUrl: string;
+} {
+  const isCustomPwa = hasCustomTenantPwa(tenant);
+  const manifest = isCustomPwa
+    ? getTenantManifestHref(tenant!.slug)
+    : '/manifest.webmanifest';
+  const iconUrl = isCustomPwa ? tenant!.pwaIconUrl! : '/icon-512.png';
+  const appleIconUrl = isCustomPwa
+    ? getTenantAppleTouchIconHref(tenant!.pwaIconUrl)
+    : '/apple-touch-icon.png';
+  const appTitle = isCustomPwa ? tenant!.pwaShortName!.trim() : 'One Elo';
+
+  return {
+    isCustomPwa,
+    manifest,
+    appTitle,
+    iconUrl,
+    appleIconUrl,
+  };
+}
+
 function readTenantBrandCookieClient(): TenantPwaBranding | null {
   if (typeof document === 'undefined' || !document.cookie) return null;
   const prefix = `${TENANT_BRAND_COOKIE}=`;
@@ -112,15 +149,25 @@ export function saveCachedTenantPwa(tenant?: TenantPwaBranding | null): void {
 
 export function readCachedTenantPwa(): TenantPwaBranding | null {
   if (typeof window === 'undefined') return null;
+  const cookieBrand = readTenantBrandCookieClient();
   try {
     const raw = localStorage.getItem(TENANT_PWA_CACHE_KEY);
     if (raw) {
-      return JSON.parse(raw) as TenantPwaBranding;
+      const parsed = JSON.parse(raw) as TenantPwaBranding;
+      if (
+        cookieBrand &&
+        cookieBrand.slug === parsed?.slug &&
+        !hasCustomTenantPwa(parsed) &&
+        hasCustomTenantPwa(cookieBrand)
+      ) {
+        return cookieBrand;
+      }
+      return parsed;
     }
   } catch {
     // ignore storage errors
   }
-  return readTenantBrandCookieClient();
+  return cookieBrand;
 }
 
 export function clearCachedTenantPwa(): void {
@@ -156,17 +203,12 @@ export function syncThemeColorMeta(themeColor: string): void {
 export function syncTenantPwaHead(tenant?: TenantPwaBranding | null): void {
   if (typeof document === 'undefined') return;
 
-  const customPwa = hasCustomTenantPwa(tenant);
-  const version = customPwa
-    ? encodeURIComponent(`${tenant!.pwaUpdatedAt!}:${TENANT_MANIFEST_REVISION}`)
-    : null;
-  const manifestHref = customPwa
-    ? `/api/pwa/${encodeURIComponent(tenant!.slug)}/manifest.webmanifest?v=${version}`
-    : '/manifest.webmanifest';
-  const appleIconHref = customPwa
-    ? tenant!.pwaIconUrl!.replace(/icon-512\.png$/, 'icon-180.png')
-    : '/apple-touch-icon.png';
-  const appTitle = customPwa ? tenant!.pwaShortName! : 'One Elo';
+  const {
+    isCustomPwa: customPwa,
+    manifest: manifestHref,
+    appTitle,
+    appleIconUrl: appleIconHref,
+  } = buildTenantPwaHeadMetadata(tenant);
 
   let manifestLink = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
   if (!manifestLink) {

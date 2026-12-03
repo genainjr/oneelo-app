@@ -428,8 +428,18 @@ export class AuthController {
     @UploadedFile() file: any,
     @CurrentUser() user: JwtPayload,
     @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.updateTenantLogo(user.tenantId!, file, user.sub, getClientIp(req));
+    const updated = await this.authService.updateTenantLogo(
+      user.tenantId!,
+      file,
+      user.sub,
+      getClientIp(req),
+    );
+    if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
   }
 
   @Delete('tenant/logo')
@@ -438,8 +448,17 @@ export class AuthController {
   async removeTenantLogo(
     @CurrentUser() user: JwtPayload,
     @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.removeTenantLogo(user.tenantId!, user.sub, getClientIp(req));
+    const updated = await this.authService.removeTenantLogo(
+      user.tenantId!,
+      user.sub,
+      getClientIp(req),
+    );
+    if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
   }
 
   @Patch('tenant/pwa-settings')
@@ -449,8 +468,18 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateTenantPwaSettingsDto,
     @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.updateTenantPwaSettings(user.tenantId!, dto, user.sub, getClientIp(req));
+    const updated = await this.authService.updateTenantPwaSettings(
+      user.tenantId!,
+      dto,
+      user.sub,
+      getClientIp(req),
+    );
+    if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
   }
 
   @Patch('tenant/theme')
@@ -461,8 +490,18 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @Body() dto: UpdateTenantThemeDto,
     @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.updateTenantTheme(user.tenantId!, dto, user.sub, getClientIp(req));
+    const updated = await this.authService.updateTenantTheme(
+      user.tenantId!,
+      dto,
+      user.sub,
+      getClientIp(req),
+    );
+    if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
   }
 
   @Patch('tenant/group-terminology')
@@ -495,8 +534,18 @@ export class AuthController {
     @CurrentUser() user: JwtPayload,
     @UploadedFile() file: Multer.File,
     @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.updateTenantPwaIcon(user.tenantId!, file, user.sub, getClientIp(req));
+    const updated = await this.authService.updateTenantPwaIcon(
+      user.tenantId!,
+      file,
+      user.sub,
+      getClientIp(req),
+    );
+    if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
   }
 
   @Delete('tenant/pwa-icon')
@@ -505,8 +554,17 @@ export class AuthController {
   async removeTenantPwaIcon(
     @CurrentUser() user: JwtPayload,
     @Req() req: Request,
+    @Res({ passthrough: true }) res?: Response,
   ) {
-    return this.authService.removeTenantPwaIcon(user.tenantId!, user.sub, getClientIp(req));
+    const updated = await this.authService.removeTenantPwaIcon(
+      user.tenantId!,
+      user.sub,
+      getClientIp(req),
+    );
+    if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
   }
 
   @Get('users')

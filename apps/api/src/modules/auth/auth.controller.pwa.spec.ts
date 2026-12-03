@@ -1,6 +1,7 @@
 import { Role } from '@prisma/client';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { ROLES_KEY } from '../../common/decorators/roles.decorator';
+import { TENANT_BRAND_COOKIE } from '../../common/utils/auth-cookie.util';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { AuthController } from './auth.controller';
 
@@ -84,6 +85,33 @@ describe('AuthController tenant PWA routes', () => {
       'tenant-a',
       'admin-a',
       '127.0.0.1',
+    );
+  });
+
+  it('atualiza o cookie oneelo_tenant_brand ao alterar PWA settings ou icone', async () => {
+    const cookie = jest.fn();
+    const res = { cookie } as unknown as Response;
+    const pwaUpdatedAt = new Date('2026-07-18T12:00:00.000Z');
+    authService.updateTenantPwaSettings.mockResolvedValue({
+      slug: 'ccrv',
+      nome: 'Comunidade Cristã',
+      pwaShortName: 'CCRV',
+      pwaIconUrl: 'https://cdn.example.com/tenants/a/pwa/v1/icon-512.png',
+      pwaIconKey: 'tenants/a/pwa/v1/icon-512.png',
+      pwaUpdatedAt,
+    });
+
+    await controller.updateTenantPwaSettings(
+      user,
+      { shortName: 'CCRV' },
+      request,
+      res,
+    );
+
+    expect(cookie).toHaveBeenCalledWith(
+      TENANT_BRAND_COOKIE,
+      expect.stringContaining('"pwaShortName":"CCRV"'),
+      expect.objectContaining({ path: '/' }),
     );
   });
 });

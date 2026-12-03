@@ -40,7 +40,10 @@ export const resolveServerTenantBrand = cache(
           slug: publicInfo.slug,
           nome: publicInfo.nome,
           logoUrl: publicInfo.logoUrl ?? null,
+          pwaShortName: publicInfo.pwaShortName ?? null,
           pwaIconUrl: publicInfo.pwaIconUrl ?? null,
+          pwaIconKey: publicInfo.pwaIconKey ?? null,
+          pwaUpdatedAt: publicInfo.pwaUpdatedAt ?? null,
           themePalette: publicInfo.themePalette ?? null,
           primaryColor: publicInfo.primaryColor ?? null,
         };

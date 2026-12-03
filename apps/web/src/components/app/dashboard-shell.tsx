@@ -16,6 +16,7 @@ import {
   resolveTenantBrandTheme,
 } from '@/lib/brand-theme';
 import {
+  hasCustomTenantPwa,
   readCachedTenantPwa,
   saveCachedTenantPwa,
   syncTenantPwaHead,
@@ -108,7 +109,7 @@ export function DashboardShell({
     }
 
     const cachedTenant = readCachedTenantPwa() ?? ssrFallbackBrand;
-    if (cachedTenant) {
+    if (cachedTenant && (hasCustomTenantPwa(cachedTenant) || !loadingUser)) {
       syncTenantPwaHead(cachedTenant);
       return;
     }
