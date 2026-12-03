@@ -26,13 +26,40 @@ describe('tenant-brand-cookie', () => {
       slug: 'ccrv',
       nome: 'Comunidade Cristã Resgate de Vida',
       logoUrl: 'https://cdn.example.com/logo.png',
+      pwaShortName: null,
       pwaIconUrl: null,
+      pwaIconKey: null,
+      pwaUpdatedAt: null,
       themePalette: 'royal-blue',
       primaryColor: '#1d4ed8',
     };
 
     assert.deepEqual(parseTenantBrandCookie(serialized), expected);
     assert.deepEqual(parseTenantBrandCookie(encoded), expected);
+  });
+
+  it('preserva pwaShortName, pwaIconKey e pwaUpdatedAt para SSR de PWA customizado', () => {
+    const serialized = serializeTenantBrandCookie({
+      slug: 'ccrv',
+      nome: 'Comunidade Cristã Resgate de Vida',
+      pwaShortName: ' CCRV ',
+      pwaIconUrl: 'https://cdn.example.com/tenants/t1/pwa/v1/icon-512.png',
+      pwaIconKey: 'tenants/t1/pwa/v1/icon-512.png',
+      pwaUpdatedAt: '2026-07-18T12:00:00.000Z',
+    });
+
+    assert.ok(serialized);
+    assert.deepEqual(parseTenantBrandCookie(serialized), {
+      slug: 'ccrv',
+      nome: 'Comunidade Cristã Resgate de Vida',
+      logoUrl: null,
+      pwaShortName: 'CCRV',
+      pwaIconUrl: 'https://cdn.example.com/tenants/t1/pwa/v1/icon-512.png',
+      pwaIconKey: 'tenants/t1/pwa/v1/icon-512.png',
+      pwaUpdatedAt: '2026-07-18T12:00:00.000Z',
+      themePalette: null,
+      primaryColor: null,
+    });
   });
 
   it('rejeita payloads corrompidos ou sem slug/nome válidos', () => {

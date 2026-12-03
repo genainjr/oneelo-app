@@ -8,7 +8,10 @@ export interface TenantBrandCookieSource {
   slug?: string | null;
   nome?: string | null;
   logoUrl?: string | null;
+  pwaShortName?: string | null;
   pwaIconUrl?: string | null;
+  pwaIconKey?: string | null;
+  pwaUpdatedAt?: Date | string | null;
   themePalette?: string | null;
   primaryColor?: string | null;
 }
@@ -44,11 +47,21 @@ export function syncTenantBrandCookie(
     return;
   }
 
+  const normalizedPwaUpdatedAt =
+    tenant.pwaUpdatedAt instanceof Date
+      ? tenant.pwaUpdatedAt.toISOString()
+      : typeof tenant.pwaUpdatedAt === 'string' && tenant.pwaUpdatedAt.trim()
+        ? tenant.pwaUpdatedAt.trim()
+        : null;
+
   const payload = JSON.stringify({
     slug: tenant.slug,
     nome: tenant.nome,
     logoUrl: tenant.logoUrl ?? null,
+    pwaShortName: tenant.pwaShortName ?? null,
     pwaIconUrl: tenant.pwaIconUrl ?? null,
+    pwaIconKey: tenant.pwaIconKey ?? null,
+    pwaUpdatedAt: normalizedPwaUpdatedAt,
     themePalette: tenant.themePalette ?? null,
     primaryColor: tenant.primaryColor ?? null,
   });

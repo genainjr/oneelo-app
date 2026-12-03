@@ -4,7 +4,10 @@ export interface PublicTenantInfo {
   nome: string;
   slug: string;
   logoUrl?: string | null;
+  pwaShortName?: string | null;
   pwaIconUrl?: string | null;
+  pwaIconKey?: string | null;
+  pwaUpdatedAt?: string | null;
   themePalette?: string | null;
   primaryColor?: string | null;
   customDomain?: string | null;

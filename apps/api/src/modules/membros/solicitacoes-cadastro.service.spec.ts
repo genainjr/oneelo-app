@@ -74,7 +74,10 @@ describe('SolicitacoesCadastroService (Public)', () => {
         nome: mockTenant.nome,
         slug: mockTenant.slug,
         logoUrl: mockTenant.logoUrl,
+        pwaShortName: null,
         pwaIconUrl: mockTenant.pwaIconUrl,
+        pwaIconKey: null,
+        pwaUpdatedAt: null,
         themePalette: null,
         primaryColor: null,
         customDomain: null,
@@ -102,10 +105,15 @@ describe('SolicitacoesCadastroService (Public)', () => {
       expect(result.customDomain).toBeNull();
     });
 
-    it('deve usar pwaIconUrl como fallback de logoUrl quando logoUrl for nulo', async () => {
+    it('deve usar pwaIconUrl como fallback de logoUrl e retornar metadados customizados de PWA quando configurados', async () => {
+      const pwaUpdatedAt = new Date('2026-07-18T12:00:00.000Z');
       prisma.tenant.findUnique.mockResolvedValue({
         ...mockTenant,
         logoUrl: null,
+        pwaShortName: 'Vida Nova',
+        pwaIconUrl: 'https://cdn.oneelo.com/tenants/tenant-123/pwa/v1/icon-512.png',
+        pwaIconKey: 'tenants/tenant-123/pwa/v1/icon-512.png',
+        pwaUpdatedAt,
         themePalette: 'royal-blue',
         primaryColor: '#1d4ed8',
       });
@@ -115,8 +123,11 @@ describe('SolicitacoesCadastroService (Public)', () => {
       expect(result).toEqual({
         nome: mockTenant.nome,
         slug: mockTenant.slug,
-        logoUrl: mockTenant.pwaIconUrl,
-        pwaIconUrl: mockTenant.pwaIconUrl,
+        logoUrl: 'https://cdn.oneelo.com/tenants/tenant-123/pwa/v1/icon-512.png',
+        pwaShortName: 'Vida Nova',
+        pwaIconUrl: 'https://cdn.oneelo.com/tenants/tenant-123/pwa/v1/icon-512.png',
+        pwaIconKey: 'tenants/tenant-123/pwa/v1/icon-512.png',
+        pwaUpdatedAt: '2026-07-18T12:00:00.000Z',
         themePalette: 'royal-blue',
         primaryColor: '#1d4ed8',
         customDomain: null,

@@ -1,8 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildTenantPwaHeadMetadata,
   canUseCachedTenantOnLogin,
+  hasCustomTenantPwa,
   isStandalonePwaContext,
+  syncTenantPwaHead,
 } from './pwa-branding';
 
 describe('canUseCachedTenantOnLogin', () => {
@@ -90,6 +93,126 @@ describe('isStandalonePwaContext', () => {
         delete (globalThis as { window?: unknown }).window;
       } else {
         (globalThis as { window?: unknown }).window = originalWindow;
+      }
+    }
+  });
+});
+
+describe('buildTenantPwaHeadMetadata e syncTenantPwaHead', () => {
+  const fullTenant = {
+    nome: 'Comunidade Cristã Resgate de Vida',
+    slug: 'ccrv',
+    logoUrl: 'https://cdn.example.com/logo.png',
+    pwaShortName: ' CCRV ',
+    pwaIconUrl: 'https://cdn.example.com/tenants/t1/pwa/v1/icon-512.png',
+    pwaIconKey: 'tenants/t1/pwa/v1/icon-512.png',
+    pwaUpdatedAt: '2026-07-18T12:00:00.000Z',
+  };
+
+  it('gera metadados customizados com manifest estavel (sem query ?v=) e icone 180x180', () => {
+    assert.equal(hasCustomTenantPwa(fullTenant), true);
+    assert.deepEqual(buildTenantPwaHeadMetadata(fullTenant), {
+      isCustomPwa: true,
+      manifest: '/api/pwa/ccrv/manifest.webmanifest',
+      appTitle: 'CCRV',
+      iconUrl: 'https://cdn.example.com/tenants/t1/pwa/v1/icon-512.png',
+      appleIconUrl: 'https://cdn.example.com/tenants/t1/pwa/v1/icon-180.png',
+    });
+  });
+
+  it('faz fallback para One Elo quando identidade PWA da igreja esta incompleta', () => {
+    assert.equal(hasCustomTenantPwa({ ...fullTenant, pwaIconKey: null }), false);
+    assert.deepEqual(buildTenantPwaHeadMetadata({ ...fullTenant, pwaIconKey: null }), {
+      isCustomPwa: false,
+      manifest: '/manifest.webmanifest',
+      appTitle: 'One Elo',
+      iconUrl: '/icon-512.png',
+      appleIconUrl: '/apple-touch-icon.png',
+    });
+  });
+
+  it('sincroniza tags no document.head preservando URL de manifest estavel para Android e iOS', () => {
+    const originalDocument = (globalThis as { document?: unknown }).document;
+    type StubEl = {
+      tag: string;
+      rel?: string;
+      sizes?: string;
+      type?: string;
+      name?: string;
+      content?: string;
+      href?: string;
+      setAttribute: (k: string, v: string) => void;
+      getAttribute: (k: string) => string | null;
+    };
+    const elements: StubEl[] = [];
+    const makeEl = (tag: string): StubEl => {
+      const el: StubEl = {
+        tag,
+        content: '',
+        setAttribute(k, v) {
+          (this as Record<string, unknown>)[k] = v;
+        },
+        getAttribute(k) {
+          const val = (this as Record<string, unknown>)[k];
+          return typeof val === 'string' ? val : null;
+        },
+      };
+      return el;
+    };
+
+    try {
+      (globalThis as { document?: unknown }).document = {
+        title: 'Dashboard',
+        head: {
+          querySelector(selector: string) {
+            if (selector === 'link[rel="manifest"]') {
+              return elements.find((e) => e.tag === 'link' && e.rel === 'manifest') ?? null;
+            }
+            if (selector === 'link[rel="apple-touch-icon"]') {
+              return elements.find((e) => e.tag === 'link' && e.rel === 'apple-touch-icon') ?? null;
+            }
+            if (selector === 'meta[name="apple-mobile-web-app-title"]') {
+              return (
+                elements.find((e) => e.tag === 'meta' && e.name === 'apple-mobile-web-app-title') ??
+                null
+              );
+            }
+            if (selector === 'meta[name="application-name"]') {
+              return elements.find((e) => e.tag === 'meta' && e.name === 'application-name') ?? null;
+            }
+            if (selector === 'meta[name="theme-color"]') {
+              return elements.find((e) => e.tag === 'meta' && e.name === 'theme-color') ?? null;
+            }
+            return null;
+          },
+          appendChild(el: StubEl) {
+            elements.push(el);
+            return el;
+          },
+        },
+        createElement: makeEl,
+      };
+
+      syncTenantPwaHead(fullTenant);
+
+      assert.equal(
+        elements.find((e) => e.rel === 'manifest')?.getAttribute('href'),
+        '/api/pwa/ccrv/manifest.webmanifest',
+      );
+      assert.equal(
+        elements.find((e) => e.rel === 'apple-touch-icon')?.getAttribute('href'),
+        'https://cdn.example.com/tenants/t1/pwa/v1/icon-180.png',
+      );
+      assert.equal(
+        elements.find((e) => e.name === 'apple-mobile-web-app-title')?.content,
+        'CCRV',
+      );
+      assert.equal(elements.find((e) => e.name === 'application-name')?.content, 'CCRV');
+    } finally {
+      if (originalDocument === undefined) {
+        delete (globalThis as { document?: unknown }).document;
+      } else {
+        (globalThis as { document?: unknown }).document = originalDocument;
       }
     }
   });
