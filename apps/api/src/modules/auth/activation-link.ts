@@ -1,5 +1,5 @@
 const DEFAULT_LOCAL_FRONTEND_URL = 'http://localhost:3001';
-const DEFAULT_PRODUCTION_FRONTEND_URL = 'https://oneelo.vercel.app';
+const DEFAULT_PRODUCTION_FRONTEND_URL = 'https://oneelo.com.br';
 
 export function buildActivationLink(
   token: string,

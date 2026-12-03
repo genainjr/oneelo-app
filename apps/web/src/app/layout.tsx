@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getLocale } from 'next-intl/server';
+import { LegacyDomainMigrationBanner } from '@/components/app/legacy-domain-migration-banner';
 import { resolveRequestOrigin } from '@/lib/request-origin';
 
 const inter = Inter({
@@ -89,6 +90,7 @@ export default async function RootLayout({
     <html lang={locale} className={`${inter.variable} h-full`}>
       <body className="min-h-full bg-gray-50 font-sans antialiased">
         <NextIntlClientProvider messages={messages}>
+          <LegacyDomainMigrationBanner />
           {children}
         </NextIntlClientProvider>
       </body>

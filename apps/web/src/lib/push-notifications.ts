@@ -103,3 +103,28 @@ export async function disablePushNotifications() {
 
   await subscription.unsubscribe();
 }
+
+export async function cleanupLegacyPushSubscriptionBestEffort(): Promise<void> {
+  if (!isPushSupported()) return;
+
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return;
+
+    const endpoint = subscription.endpoint;
+
+    await subscription.unsubscribe().catch(() => undefined);
+
+    if (endpoint) {
+      await fetch('/api/notifications/subscriptions', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint }),
+      }).catch(() => undefined);
+    }
+  } catch {
+    // Best-effort cleanup: never block migration navigation
+  }
+}

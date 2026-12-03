@@ -16,7 +16,7 @@ describe('buildActivationLink', () => {
 
   it('usa o frontend vigente e nao a API como fallback em producao', () => {
     expect(buildActivationLink('token-123', undefined, 'production'))
-      .toBe('https://oneelo.vercel.app/activate/token-123');
+      .toBe('https://oneelo.com.br/activate/token-123');
   });
 
   it('usa o frontend local fora de producao', () => {

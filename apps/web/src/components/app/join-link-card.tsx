@@ -52,7 +52,7 @@ export function JoinLinkCard({
     : null;
 
   const churchName = tenantName || 'sua igreja';
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://oneelo.vercel.app';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://oneelo.com.br';
 
   const joinUrl = (() => {
     if (!slug) return '';
