@@ -10,7 +10,7 @@ async function resolveOriginInfo() {
   const host =
     headersList.get('x-forwarded-host') ||
     headersList.get('host') ||
-    'oneelo.vercel.app';
+    'oneelo.com.br';
   const proto =
     headersList.get('x-forwarded-proto') ||
     (host.includes('localhost') ? 'http' : 'https');

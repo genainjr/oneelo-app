@@ -296,7 +296,7 @@ export default function ConfiguracoesSitePage() {
   function getPublicSiteUrl(): string {
     if (!tenantSlug) return '';
     const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://oneelo.vercel.app';
+      typeof window !== 'undefined' ? window.location.origin : 'https://oneelo.com.br';
     return `${origin}/${tenantSlug}`;
   }
 

@@ -178,8 +178,23 @@ export class AuthController {
     @Res() res: Response,
     @Req() req: Request,
   ) {
+    const headerValue = (name: string): string | undefined => {
+      const value = req.headers[name];
+      return Array.isArray(value) ? value[0] : value;
+    };
+
     const { authorizationUrl, stateToken, maxAgeMs } =
-      await this.socialAuthService.createGoogleAuthorizationUrl(redirect, activationToken);
+      await this.socialAuthService.createGoogleAuthorizationUrl(
+        redirect,
+        activationToken,
+        {
+          explicitOAuthOrigin: headerValue('x-oneelo-oauth-origin'),
+          forwardedHost: headerValue('x-forwarded-host'),
+          forwardedProto: headerValue('x-forwarded-proto'),
+          host: headerValue('host'),
+          referer: headerValue('referer'),
+        },
+      );
 
     this.setTransientCookie(res, req, OAUTH_STATE_COOKIE, stateToken, maxAgeMs);
 
