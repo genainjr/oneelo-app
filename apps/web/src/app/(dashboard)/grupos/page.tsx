@@ -214,7 +214,7 @@ export default function GruposPage() {
     <div className="p-6 space-y-6">
       <PageHeader
         title={groupLabels.plural}
-        description={t('subtitle')}
+        description={t('manageSubtitle')}
         action={
           isAdminOrStaff ? (
             <button
