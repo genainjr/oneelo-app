@@ -614,6 +614,35 @@ describe('sidebar-navigation — isNavHrefActive e isNavSectionActive', () => {
       leaderMgmt.children?.map((c) => c.href),
       ['/grupos', '/grupos/visualizacao'],
     );
+
+    const basicCoLeader = makeUser({
+      role: 'BASIC',
+      membro: {
+        id: 'm-3',
+        nome: 'Co-líder',
+        status: 'ATIVO',
+        grupos: [
+          {
+            grupoId: 'g-1',
+            role: 'CO_LEADER',
+            isHost: false,
+            grupo: { id: 'g-1', nome: 'Grupo Vida', status: 'ATIVO' },
+          },
+        ],
+      },
+    });
+    assert.equal(getBasicLeadershipFlags(basicCoLeader).basicHasGroupLeadership, true);
+    const coLeaderGroups = buildSidebarGroups({
+      user: basicCoLeader,
+      hasMySchedules: false,
+      hasSchedulesView: false,
+    });
+    const coLeaderMgmt = findItem(findGroup(coLeaderGroups, 'management'), '/grupos');
+    assert.ok(coLeaderMgmt);
+    assert.deepEqual(
+      coLeaderMgmt.children?.map((c) => c.href),
+      ['/grupos', '/grupos/visualizacao'],
+    );
   });
 
   it('bloqueia /grupos por plano (GRATUITO): exibe cadeado para ADMIN e oculta para BASIC', () => {

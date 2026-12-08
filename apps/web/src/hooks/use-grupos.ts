@@ -273,8 +273,23 @@ export function useGruposVisualizacao(enabled = true) {
   return { items, loading, error, refetch };
 }
 
+export interface AvailableGrupoMembroOption {
+  id: string;
+  nome: string;
+  nomeExibicao?: string | null;
+  status: string;
+}
+
 export async function getGrupoDetail(id: string): Promise<GrupoDetail> {
   return api.get<GrupoDetail>(`/api/grupos/${id}`);
+}
+
+export async function getGrupoMembrosDisponiveis(
+  id: string,
+): Promise<AvailableGrupoMembroOption[]> {
+  return api.get<AvailableGrupoMembroOption[]>(
+    `/api/grupos/${id}/membros-disponiveis`,
+  );
 }
 
 export async function getGrupoEncontros(id: string): Promise<GrupoEncontroItem[]> {

@@ -7,15 +7,15 @@ import {
   type MembroOption,
 } from '@/components/app/membro-search-combobox';
 import { includesNormalizedText } from '@/lib/utils';
-import { api } from '@/lib/api';
 import {
   addGrupoMembro,
   getGrupoDetail,
+  getGrupoMembrosDisponiveis,
   removeGrupoMembro,
   updateGrupoMembro,
   type GrupoDetail,
 } from '@/hooks/use-grupos';
-import type { GrupoMembroRole, PaginatedItemsResponse } from '@/types';
+import type { GrupoMembroRole } from '@/types';
 
 interface SimpleMemberOption extends MembroOption {
   status: string;
@@ -65,13 +65,10 @@ export function GrupoMembersModal({
     try {
       const [gDetail, membersRes] = await Promise.all([
         getGrupoDetail(grupoId),
-        api.get<PaginatedItemsResponse<SimpleMemberOption> | SimpleMemberOption[]>(
-          '/api/membros?status=ATIVO',
-        ),
+        getGrupoMembrosDisponiveis(grupoId),
       ]);
       setDetail(gDetail);
-      const list = Array.isArray(membersRes) ? membersRes : membersRes.items ?? [];
-      setChurchMembers(list);
+      setChurchMembers(Array.isArray(membersRes) ? membersRes : []);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Erro ao carregar membros.',

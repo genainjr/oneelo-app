@@ -465,6 +465,53 @@ export class GruposService {
     });
   }
 
+  async listMembrosDisponiveis(
+    tenantId: string,
+    grupoId: string,
+    user: JwtPayload,
+  ): Promise<
+    Array<{
+      id: string;
+      nome: string;
+      nomeExibicao: string | null;
+      status: StatusMembro;
+    }>
+  > {
+    const grupo = await this.prisma.grupo.findFirst({
+      where: { id: grupoId, tenantId },
+      select: { id: true },
+    });
+    if (!grupo) {
+      throw new NotFoundException('Grupo não encontrado.');
+    }
+
+    await this.authorization.assertCanManageGroup(user, grupoId);
+
+    const membros = (await this.prisma.client.membro.findMany({
+      where: {
+        tenantId,
+        status: StatusMembro.ATIVO,
+        grupos: {
+          none: { grupoId, ativo: true },
+        },
+      },
+      select: {
+        id: true,
+        nome: true,
+        nomeExibicao: true,
+        status: true,
+      },
+      orderBy: { nome: 'asc' },
+    })) as Array<{
+      id: string;
+      nome: string;
+      nomeExibicao: string | null;
+      status: StatusMembro;
+    }>;
+
+    return membros;
+  }
+
   async listEncontros(tenantId: string, grupoId: string, user: JwtPayload) {
     await this.authorization.assertCanManageGroup(user, grupoId);
 
@@ -848,7 +895,8 @@ export class GruposService {
       ORDER BY COUNT(*) DESC, MAX(ra.meeting_date) DESC
     `;
 
-    if (allowedGroupIds && allowedGroupIds.length > 0) {
+    if (allowedGroupIds) {
+      if (allowedGroupIds.length === 0) return [];
       const allowed = new Set(allowedGroupIds);
       return rawAlerts.filter((a) => allowed.has(a.grupoId));
     }
