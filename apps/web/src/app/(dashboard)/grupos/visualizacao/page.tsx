@@ -213,24 +213,28 @@ export default function GruposVisualizacaoPage() {
           value={rawItems.length}
           icon={<Users2 className="h-5 w-5" />}
           color="brand"
+          loading={loading}
         />
         <StatCard
-          title="Membros"
+          title={t('viewStatsMembers')}
           value={totalMembros}
           icon={<Users className="h-5 w-5" />}
           color="blue"
+          loading={loading}
         />
         <StatCard
-          title="Encontros Semanais"
+          title={t('viewStatsWeekly')}
           value={totalSemanais}
           icon={<Calendar className="h-5 w-5" />}
           color="emerald"
+          loading={loading}
         />
         <StatCard
-          title="Líderes e Co-líderes"
+          title={t('viewStatsLeaders')}
           value={totalLideres}
           icon={<Sparkles className="h-5 w-5" />}
           color="amber"
+          loading={loading}
         />
       </div>
 

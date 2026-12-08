@@ -296,4 +296,101 @@ describe('GruposService', () => {
 
     await expect(service.getConsecutiveAbsenceAlerts(tenantId, [])).resolves.toEqual([]);
   });
+
+  it('getHealthSummary retorna KPIs completos para ADMIN e filtra por managedIds zerando membrosSemGrupo para BASIC líder', async () => {
+    const adminPrisma = {
+      grupo: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'g-1',
+            status: StatusGrupo.ATIVO,
+            frequencia: 'SEMANAL',
+            diaSemana: 3,
+            horario: '20:00',
+            encontros: [{ dataEncontro: new Date('2026-12-07T00:00:00.000Z') }],
+          },
+          {
+            id: 'g-2',
+            status: StatusGrupo.ATIVO,
+            frequencia: 'SOB_DEMANDA',
+            diaSemana: null,
+            horario: null,
+            encontros: [],
+          },
+        ]),
+      },
+      grupoEncontro: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            grupoId: 'g-1',
+            status: StatusEncontroGrupo.REALIZADO,
+            presencas: [
+              { status: StatusPresencaGrupo.PRESENTE, isVisitor: false },
+              { status: StatusPresencaGrupo.PRESENTE, isVisitor: false },
+              { status: StatusPresencaGrupo.AUSENTE, isVisitor: false },
+              { status: StatusPresencaGrupo.PRESENTE, isVisitor: true },
+            ],
+          },
+        ]),
+      },
+      client: {
+        membro: { count: jest.fn().mockResolvedValue(9) },
+      },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+    };
+    const adminService = new GruposService(
+      adminPrisma as unknown as PrismaService,
+      {} as AuthorizationService,
+    );
+
+    const adminSummary = await adminService.getHealthSummary(tenantId, admin);
+    expect(adminSummary).toEqual({
+      gruposAtivos: 2,
+      mediaPresencaSemana: 67,
+      visitantesSemana: 1,
+      relatoriosPendentes: 0,
+      membrosSemGrupo: 9,
+      alertasAusencia: [],
+    });
+
+    const basicPrisma = {
+      grupo: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'g-led',
+            status: StatusGrupo.ATIVO,
+            frequencia: 'SEMANAL',
+            diaSemana: 3,
+            horario: '20:00',
+            encontros: [],
+          },
+        ]),
+      },
+      grupoEncontro: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      client: {
+        membro: { count: jest.fn() },
+      },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+    };
+    const basicAuth = {
+      getManagedGroupIds: jest.fn().mockResolvedValue(['g-led']),
+    };
+    const basicService = new GruposService(
+      basicPrisma as unknown as PrismaService,
+      basicAuth as unknown as AuthorizationService,
+    );
+
+    const basicSummary = await basicService.getHealthSummary(tenantId, basicMember);
+    expect(basicPrisma.grupo.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ['g-led'] } }),
+      }),
+    );
+    expect(basicPrisma.client.membro.count).not.toHaveBeenCalled();
+    expect(basicSummary.gruposAtivos).toBe(1);
+    expect(basicSummary.mediaPresencaSemana).toBeNull();
+    expect(basicSummary.membrosSemGrupo).toBe(0);
+  });
 });
