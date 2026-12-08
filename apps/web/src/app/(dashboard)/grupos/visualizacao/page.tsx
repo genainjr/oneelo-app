@@ -3,7 +3,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   Calendar,
-  ChevronRight,
   ClipboardCheck,
   Clock,
   Home,
@@ -236,7 +235,7 @@ export default function GruposVisualizacaoPage() {
       title: string;
       description: string;
       icon: React.ReactNode;
-      action?: React.ReactNode;
+      onClick?: () => void;
     }
   > = {
     gruposAtivos: {
@@ -265,16 +264,7 @@ export default function GruposVisualizacaoPage() {
       title: groupLabels.unassignedLabel,
       description: t('kpiUnassignedMembersDesc'),
       icon: <Users className="h-5 w-5" />,
-      action: (
-        <button
-          type="button"
-          onClick={() => setUnassignedModalOpen(true)}
-          className="inline-flex items-center gap-1 rounded text-xs font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
-        >
-          {t('viewUnassignedMembers')}
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      ),
+      onClick: () => setUnassignedModalOpen(true),
     },
   };
 
@@ -333,8 +323,8 @@ export default function GruposVisualizacaoPage() {
         <div
           className={
             isAdminOrStaff
-              ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5'
-              : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'
+              ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-5'
+              : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
           }
         >
           {summaryCards.map((card) => {
@@ -342,14 +332,13 @@ export default function GruposVisualizacaoPage() {
             return (
               <StatCard
                 key={card.key}
-                compact
                 title={meta.title}
                 value={card.value}
                 description={meta.description}
                 icon={meta.icon}
                 color={card.color}
                 loading={loadingMetrics}
-                action={meta.action}
+                onClick={meta.onClick}
               />
             );
           })}
