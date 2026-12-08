@@ -10,6 +10,7 @@ Os documentos abaixo estão ordenados pela data em que foram adicionados ao repo
 
 | Criação | Documento | Assunto | Status no Código |
 |---|---|---|---|
+| 08/12/2026 | [improvements.md](improvements.md) | **IMP-019: Evolução Tipográfica do One Elo (`Inter` → `Plus Jakarta Sans`)** | ✅ **Concluído** (Troca de `Inter` por `Plus Jakarta Sans` via `next/font/google` em `layout.tsx` com pesos `400`–`800` e `variable: '--font-sans'`, atualização de `:root`/`@theme inline`/`body`/`@media print` em `globals.css` sem referências a `--font-inter`/`'Inter'`, e garantia de `tabular-nums` alinhado nas tabelas e cartões do Financeiro via `feat/tipografia-plus-jakarta-sans`) |
 | 03/12/2026 | [migracao-pwa-e-oauth-dinamico.md](migracao-pwa-e-oauth-dinamico.md) | **IMP-016: Aviso de Migração de Domínio no PWA Antigo (`oneelo.vercel.app`) e Callback Dinâmico Google OAuth** | 🟢 **Implementado** (Banner não-bloqueante em `oneelo.vercel.app` com dispensa na sessão, preservação de `?igreja=<slug>`/rotas, limpeza best-effort do Push legado sem `401`/bloqueio iOS, Route Handler `/api/auth/oauth/google/start` + `callbackUrl` assinado no `state` JWT validado contra `CORS_ORIGIN`, `X-Robots-Tag: noindex` em `*.vercel.app` e limpeza de fallbacks legados — plano em [migracao-pwa-e-oauth-dinamico-plan.md](../plans/migracao-pwa-e-oauth-dinamico-plan.md)) |
 | 02/12/2026 | [improvements.md](improvements.md) | **IMP-017: Melhorar UX do modal de inserção/gestão de pessoas em Ministérios seguindo padrão de Grupos** | ⚪ **Pendente** (Alinhar inclusão/gestão de membros em `/ministerios` ao padrão enxuto e responsivo de `grupo-members-modal.tsx`, mantendo as funções ministeriais) |
 | 01/12/2026 | [improvements.md](improvements.md) | **IMP-015: Exportação / impressão de comprovante anual em PDF em `/minhas-contribuicoes`** | ⚪ **Pendente** (Informe anual consolidado em PDF para o próprio membro em `/minhas-contribuicoes`, reutilizando `ExportModule` com isolamento estrito por `memberId` e status `CONFIRMED`) |
@@ -71,7 +72,7 @@ Os documentos abaixo estão ordenados pela data em que foram adicionados ao repo
 | 05/06/2026 | [features-roadmap.md](features-roadmap.md) | Features de produto pós-MVP & Super Admin | 🟡 **FT-000 Super Admin e FT-002 Calendários Implementados**; demais pós-MVP despriorizados |
 | 03/06/2026 | [security.md](security.md) | Correções de segurança pendentes | ✅ **Implementado** (IP real em auditoria `SEC-001` e cookies seguros `SEC-002`) |
 | 03/06/2026 | [permissions-matrix.md](permissions-matrix.md) | Matriz de permissões por role e recurso | 📖 **Documentado** (Referência ativa de RBAC) |
-| 03/06/2026 | [improvements.md](improvements.md) | Melhorias gerais e débito técnico | 🟡 **10 implementados, 2 pendentes** (`IMP-001` a `IMP-010` concluídos; `IMP-015` e `IMP-017` pendentes — detalhados em Dezembro/2026) |
+| 03/06/2026 | [improvements.md](improvements.md) | Melhorias gerais e débito técnico | 🟡 **11 implementados, 2 pendentes** (`IMP-001` a `IMP-010` e `IMP-019` concluídos; `IMP-015` e `IMP-017` pendentes — detalhados em Dezembro/2026) |
 
 ---
 

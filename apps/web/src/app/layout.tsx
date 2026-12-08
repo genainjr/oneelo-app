@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getLocale } from 'next-intl/server';
 import { LegacyDomainMigrationBanner } from '@/components/app/legacy-domain-migration-banner';
 import { resolveRequestOrigin } from '@/lib/request-origin';
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-sans',
   display: 'swap',
 });
 
@@ -87,7 +88,7 @@ export default async function RootLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} className={`${inter.variable} h-full`}>
+    <html lang={locale} className={`${plusJakartaSans.variable} h-full`}>
       <body className="min-h-full bg-gray-50 font-sans antialiased">
         <NextIntlClientProvider messages={messages}>
           <LegacyDomainMigrationBanner />
