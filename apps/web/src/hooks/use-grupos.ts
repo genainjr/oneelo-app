@@ -280,6 +280,19 @@ export interface AvailableGrupoMembroOption {
   status: string;
 }
 
+export interface MembroSemGrupoItem {
+  id: string;
+  nome: string;
+  nomeExibicao?: string | null;
+  email?: string | null;
+  whatsapp?: string | null;
+  fotoUrl?: string | null;
+}
+
+export async function getMembrosSemGrupo(): Promise<MembroSemGrupoItem[]> {
+  return api.get<MembroSemGrupoItem[]>('/api/grupos/membros-sem-grupo');
+}
+
 export async function getGrupoDetail(id: string): Promise<GrupoDetail> {
   return api.get<GrupoDetail>(`/api/grupos/${id}`);
 }
