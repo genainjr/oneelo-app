@@ -25,6 +25,7 @@ import { UpdateGrupoDto, UpdateGrupoStatusDto } from './dto/update-grupo.dto';
 import {
   classifyWeeklyReportStatus,
   getOperationalWeekBounds,
+  getRollingDaysBounds,
   parseCivilDateToUtcDate,
 } from './grupos-health.helper';
 
@@ -711,6 +712,10 @@ export class GruposService {
 
   async getHealthSummary(tenantId: string, user: JwtPayload) {
     const { weekStart, weekEnd } = getOperationalWeekBounds();
+    const { startDate: rollingStart, endDate: rollingEnd } = getRollingDaysBounds(30);
+    const meetingsQueryStart = rollingStart < weekStart ? rollingStart : weekStart;
+    const meetingsQueryEnd = rollingEnd > weekEnd ? rollingEnd : weekEnd;
+
     const isBasic = user.role === Role.BASIC;
     const managedIds = isBasic ? await this.authorization.getManagedGroupIds(user) : null;
 
@@ -731,7 +736,7 @@ export class GruposService {
       ...(managedIds ? { id: { in: managedIds } } : {}),
     };
 
-    const [activeGroups, weekMeetings, membrosSemGrupo, alertasAusencia] = await Promise.all([
+    const [activeGroups, recentMeetings, membrosSemGrupo, alertasAusencia] = await Promise.all([
       this.prisma.grupo.findMany({
         where: groupWhere,
         select: {
@@ -751,10 +756,11 @@ export class GruposService {
         where: {
           tenantId,
           ...(managedIds ? { grupoId: { in: managedIds } } : {}),
-          dataEncontro: { gte: weekStart, lte: weekEnd },
+          dataEncontro: { gte: meetingsQueryStart, lte: meetingsQueryEnd },
         },
         select: {
           grupoId: true,
+          dataEncontro: true,
           status: true,
           presencas: {
             select: { status: true, isVisitor: true },
@@ -778,7 +784,11 @@ export class GruposService {
       this.getConsecutiveAbsenceAlerts(tenantId, managedIds),
     ]);
 
-    const reportedGroupIds = new Set(weekMeetings.map((m) => m.grupoId));
+    const reportedGroupIds = new Set(
+      recentMeetings
+        .filter((m) => m.dataEncontro >= weekStart && m.dataEncontro <= weekEnd)
+        .map((m) => m.grupoId),
+    );
     let relatoriosPendentes = 0;
     for (const g of activeGroups) {
       const lastMeetingDate = g.encontros[0]?.dataEncontro ?? null;
@@ -797,7 +807,14 @@ export class GruposService {
     let totalPresentMarks = 0;
     let visitantesSemana = 0;
 
-    for (const m of weekMeetings) {
+    for (const m of recentMeetings) {
+      if (
+        m.status !== StatusEncontroGrupo.REALIZADO ||
+        m.dataEncontro < rollingStart ||
+        m.dataEncontro > rollingEnd
+      ) {
+        continue;
+      }
       for (const p of m.presencas) {
         if (p.isVisitor) {
           visitantesSemana += 1;

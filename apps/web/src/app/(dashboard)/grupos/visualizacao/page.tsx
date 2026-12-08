@@ -180,8 +180,8 @@ export default function GruposVisualizacaoPage() {
         .map((m) => m.membroId),
     ),
   ).size;
-  const totalSemanais = rawItems.filter(
-    (g) => (g.frequencia ?? 'SEMANAL') === 'SEMANAL',
+  const totalRecorrentes = rawItems.filter(
+    (g) => (g.frequencia ?? 'SEMANAL') !== 'SOB_DEMANDA',
   ).length;
 
   return (
@@ -223,8 +223,9 @@ export default function GruposVisualizacaoPage() {
           loading={loading}
         />
         <StatCard
-          title={t('viewStatsWeekly')}
-          value={totalSemanais}
+          title={t('viewStatsRecurring')}
+          value={totalRecorrentes}
+          description={t('viewStatsRecurringDesc')}
           icon={<Calendar className="h-5 w-5" />}
           color="emerald"
           loading={loading}
@@ -250,11 +251,7 @@ export default function GruposVisualizacaoPage() {
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 items-end">
           <FilterInput
             type="search"
-            label={
-              groupLabels.singular === 'Célula'
-                ? 'Nome da célula'
-                : `Nome do ${groupLabels.singular.toLowerCase()}`
-            }
+            label={groupLabels.searchNameLabel}
             value={formState.search}
             onChange={(e) =>
               setFormState((prev) => ({ ...prev, search: e.target.value }))

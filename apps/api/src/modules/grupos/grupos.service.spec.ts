@@ -10,6 +10,7 @@ import {
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { getRollingDaysBounds } from './grupos-health.helper';
 import { GruposService } from './grupos.service';
 
 describe('GruposService', () => {
@@ -298,6 +299,7 @@ describe('GruposService', () => {
   });
 
   it('getHealthSummary retorna KPIs completos para ADMIN e filtra por managedIds zerando membrosSemGrupo para BASIC líder', async () => {
+    const { endDate: todayCivilUtc } = getRollingDaysBounds(30);
     const adminPrisma = {
       grupo: {
         findMany: jest.fn().mockResolvedValue([
@@ -307,7 +309,7 @@ describe('GruposService', () => {
             frequencia: 'SEMANAL',
             diaSemana: 3,
             horario: '20:00',
-            encontros: [{ dataEncontro: new Date('2026-12-07T00:00:00.000Z') }],
+            encontros: [{ dataEncontro: todayCivilUtc }],
           },
           {
             id: 'g-2',
@@ -323,6 +325,7 @@ describe('GruposService', () => {
         findMany: jest.fn().mockResolvedValue([
           {
             grupoId: 'g-1',
+            dataEncontro: todayCivilUtc,
             status: StatusEncontroGrupo.REALIZADO,
             presencas: [
               { status: StatusPresencaGrupo.PRESENTE, isVisitor: false },
