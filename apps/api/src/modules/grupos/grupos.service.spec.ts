@@ -1,9 +1,10 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
   GrupoMembroRole,
   Role,
   StatusEncontroGrupo,
   StatusGrupo,
+  StatusMembro,
   StatusPresencaGrupo,
 } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
@@ -213,5 +214,86 @@ describe('GruposService', () => {
     expect(result[1].endereco).toBeNull();
     expect(result[1].complemento).toBeNull();
     expect(result[1].linkOnline).toBeNull();
+  });
+
+  it('listMembrosDisponiveis autoriza BASIC CO_LEADER do grupo e bloqueia BASIC comum sem vazar membros', async () => {
+    const availableMembers = [
+      { id: 'm-disponivel-1', nome: 'Carlos Souza', nomeExibicao: 'Carlos', status: StatusMembro.ATIVO },
+    ];
+    const prisma = {
+      grupo: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValueOnce({ id: grupoId })
+          .mockResolvedValueOnce({ id: grupoId })
+          .mockResolvedValueOnce(null),
+      },
+      client: {
+        membro: {
+          findMany: jest.fn().mockResolvedValue(availableMembers),
+        },
+      },
+    };
+    const authorization = {
+      assertCanManageGroup: jest
+        .fn()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new ForbiddenException('Acesso negado: você não lidera este grupo.')),
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    const coLeaderResult = await service.listMembrosDisponiveis(tenantId, grupoId, basicMember);
+    expect(coLeaderResult).toEqual(availableMembers);
+    expect(prisma.client.membro.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId,
+        status: StatusMembro.ATIVO,
+        grupos: {
+          none: { grupoId, ativo: true },
+        },
+      },
+      select: {
+        id: true,
+        nome: true,
+        nomeExibicao: true,
+        status: true,
+      },
+      orderBy: { nome: 'asc' },
+    });
+
+    await expect(
+      service.listMembrosDisponiveis(tenantId, grupoId, basicMember),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(prisma.client.membro.findMany).toHaveBeenCalledTimes(1);
+
+    await expect(
+      service.listMembrosDisponiveis(tenantId, 'grupo-inexistente', basicMember),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(authorization.assertCanManageGroup).toHaveBeenCalledTimes(2);
+  });
+
+  it('getConsecutiveAbsenceAlerts retorna lista vazia quando allowedGroupIds for []', async () => {
+    const prisma = {
+      $queryRaw: jest.fn().mockResolvedValue([
+        {
+          grupoId,
+          grupoNome: 'Célula Vida',
+          membroId,
+          membroNome: 'João',
+          membroWhatsapp: null,
+          faltasSeguidas: 3,
+          ultimoEncontro: '2026-12-01',
+        },
+      ]),
+    };
+    const service = new GruposService(
+      prisma as unknown as PrismaService,
+      {} as AuthorizationService,
+    );
+
+    await expect(service.getConsecutiveAbsenceAlerts(tenantId, [])).resolves.toEqual([]);
   });
 });
