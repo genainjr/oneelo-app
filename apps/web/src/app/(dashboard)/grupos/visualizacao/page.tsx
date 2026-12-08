@@ -3,14 +3,16 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   Calendar,
+  ChevronRight,
+  ClipboardCheck,
   Clock,
   Home,
   Loader2,
   LoaderCircle,
   MapPin,
   Share2,
-  Sparkles,
   UserCheck,
+  UserPlus,
   Users,
   Users2,
 } from 'lucide-react';
@@ -25,12 +27,18 @@ import {
   ExportShareErrorBanner,
   ExportSharePreparedBanner,
 } from '@/components/app/export-share-dialog';
+import { GrupoUnassignedMembersModal } from '@/components/grupos/grupo-unassigned-members-modal';
 import { useDocumentShare } from '@/hooks/use-document-share';
 import { useFilterState } from '@/hooks/use-filter-state';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 import {
+  buildGruposSummaryCards,
+  type GruposSummaryCardKey,
+} from '@/lib/grupos-summary-cards';
+import {
   getGrupoEncontros,
+  useGruposMetrics,
   useGruposVisualizacao,
   type GrupoEncontroItem,
 } from '@/hooks/use-grupos';
@@ -115,10 +123,16 @@ export default function GruposVisualizacaoPage() {
   const [historyById, setHistoryById] = useState<Record<string, GrupoEncontroItem[]>>({});
   const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
   const [historyErrorId, setHistoryErrorId] = useState<string | null>(null);
+  const [unassignedModalOpen, setUnassignedModalOpen] = useState(false);
 
   const { items: rawItems, loading, error, refetch } =
     useGruposVisualizacao(isPlanEnabled);
   const canSharePdf = isAdminOrStaff || myLeaderGroupIds.size > 0;
+  const {
+    metrics,
+    loading: loadingMetrics,
+    refetch: refetchMetrics,
+  } = useGruposMetrics(isPlanEnabled && canSharePdf);
   const exportFilter = useMemo(
     () => ({
       ...(appliedFilters.search.trim()
@@ -214,22 +228,55 @@ export default function GruposVisualizacaoPage() {
     );
   }
 
-  const totalMembros = rawItems.reduce(
-    (acc, g) => acc + (g.activeMembersCount ?? g.membros?.length ?? 0),
-    0,
-  );
-  const totalLideres = new Set(
-    rawItems.flatMap((g) =>
-      (g.membros ?? [])
-        .filter((m) => m.role === 'LEADER' || m.role === 'CO_LEADER')
-        .map((m) => m.membroId),
-    ),
-  ).size;
-  const totalRecorrentes = rawItems.filter(
-    (g) => (g.frequencia ?? 'SEMANAL') !== 'SOB_DEMANDA',
-  ).length;
-
   const hasAnyExpanded = expandedMembersId !== null || expandedHistoryId !== null;
+  const summaryCards = buildGruposSummaryCards({ metrics, isAdminOrStaff });
+  const summaryCardMeta: Record<
+    GruposSummaryCardKey,
+    {
+      title: string;
+      description: string;
+      icon: React.ReactNode;
+      action?: React.ReactNode;
+    }
+  > = {
+    gruposAtivos: {
+      title: groupLabels.activePlural,
+      description: isAdminOrStaff
+        ? t('kpiActiveGroupsDesc')
+        : t('kpiActiveGroupsLedDesc'),
+      icon: <Users2 className="h-5 w-5" />,
+    },
+    mediaPresencaSemana: {
+      title: t('kpiAvgAttendance'),
+      description: t('kpiAvgAttendanceDesc'),
+      icon: <ClipboardCheck className="h-5 w-5" />,
+    },
+    visitantesSemana: {
+      title: t('kpiVisitorsWeek'),
+      description: t('kpiVisitorsWeekDesc'),
+      icon: <UserPlus className="h-5 w-5" />,
+    },
+    relatoriosPendentes: {
+      title: t('kpiPendingReports'),
+      description: t('kpiPendingReportsDesc'),
+      icon: <Clock className="h-5 w-5" />,
+    },
+    membrosSemGrupo: {
+      title: groupLabels.unassignedLabel,
+      description: t('kpiUnassignedMembersDesc'),
+      icon: <Users className="h-5 w-5" />,
+      action: (
+        <button
+          type="button"
+          onClick={() => setUnassignedModalOpen(true)}
+          className="inline-flex items-center gap-1 rounded text-xs font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
+        >
+          {t('viewUnassignedMembers')}
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      ),
+    },
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -281,44 +328,42 @@ export default function GruposVisualizacaoPage() {
 
       <ExportShareErrorBanner error={exportError} />
 
-      {/* Resumo no topo seguindo padrão de Ministérios Visualização */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title={groupLabels.shortPlural}
-          value={rawItems.length}
-          icon={<Users2 className="h-5 w-5" />}
-          color="brand"
-          loading={loading}
-        />
-        <StatCard
-          title={t('viewStatsMembers')}
-          value={totalMembros}
-          icon={<Users className="h-5 w-5" />}
-          color="blue"
-          loading={loading}
-        />
-        <StatCard
-          title={t('viewStatsRecurring')}
-          value={totalRecorrentes}
-          description={t('viewStatsRecurringDesc')}
-          icon={<Calendar className="h-5 w-5" />}
-          color="emerald"
-          loading={loading}
-        />
-        <StatCard
-          title={t('viewStatsLeaders')}
-          value={totalLideres}
-          icon={<Sparkles className="h-5 w-5" />}
-          color="amber"
-          loading={loading}
-        />
-      </div>
+      {/* KPIs de Saúde dos Grupos (ADMIN, STAFF, Líder e Co-líder) */}
+      {canSharePdf && (
+        <div
+          className={
+            isAdminOrStaff
+              ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5'
+              : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'
+          }
+        >
+          {summaryCards.map((card) => {
+            const meta = summaryCardMeta[card.key];
+            return (
+              <StatCard
+                key={card.key}
+                compact
+                title={meta.title}
+                value={card.value}
+                description={meta.description}
+                icon={meta.icon}
+                color={card.color}
+                loading={loadingMetrics}
+                action={meta.action}
+              />
+            );
+          })}
+        </div>
+      )}
 
       <FilterShell
         actions={
           <FilterActions
             onClear={handleClear}
-            onReload={() => void refetch()}
+            onReload={() => {
+              void refetch();
+              if (canSharePdf) void refetchMetrics();
+            }}
             loading={loading}
           />
         }
@@ -657,6 +702,13 @@ export default function GruposVisualizacaoPage() {
             );
           })}
         </div>
+      )}
+
+      {isAdminOrStaff && (
+        <GrupoUnassignedMembersModal
+          open={unassignedModalOpen}
+          onClose={() => setUnassignedModalOpen(false)}
+        />
       )}
     </div>
   );

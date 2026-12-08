@@ -4,21 +4,16 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   CalendarCheck2,
-  ChevronRight,
-  ClipboardCheck,
   Clock,
   History,
   MapPin,
   Pencil,
   Plus,
   Trash2,
-  UserPlus,
   Users,
-  Users2,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 import { PageHeader } from '@/components/app/page-header';
-import { StatCard } from '@/components/app/stat-card';
 import { EmptyState } from '@/components/app/empty-state';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { PlanRestrictedNotice } from '@/components/app/plan-upgrade-gate';
@@ -27,11 +22,7 @@ import { FilterInput, FilterSelect } from '@/components/app/filter-field';
 import { useFilterState } from '@/hooks/use-filter-state';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { getGroupTerminologyLabels } from '@/lib/group-terminology';
-import {
-  buildGruposSummaryCards,
-  buildWhatsappUrl,
-  type GruposSummaryCardKey,
-} from '@/lib/grupos-summary-cards';
+import { buildWhatsappUrl } from '@/lib/grupos-summary-cards';
 import {
   deleteGrupo,
   useGrupos,
@@ -43,7 +34,6 @@ import { GrupoFormModal } from '@/components/grupos/grupo-form-modal';
 import { GrupoMembersModal } from '@/components/grupos/grupo-members-modal';
 import { GrupoMeetingAttendanceModal } from '@/components/grupos/grupo-meeting-attendance-modal';
 import { GrupoHistoryModal } from '@/components/grupos/grupo-history-modal';
-import { GrupoUnassignedMembersModal } from '@/components/grupos/grupo-unassigned-members-modal';
 import type {
   FrequenciaGrupo,
   PerfilGrupo,
@@ -173,7 +163,6 @@ export default function GruposPage() {
   );
   const {
     metrics,
-    loading: loadingMetrics,
     error: metricsError,
     refetch: refetchMetrics,
   } = useGruposMetrics(isPlanEnabled);
@@ -186,7 +175,6 @@ export default function GruposPage() {
   const [historyTarget, setHistoryTarget] = useState<GrupoListItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<GrupoListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [unassignedModalOpen, setUnassignedModalOpen] = useState(false);
 
   if (!isPlanEnabled) {
     return (
@@ -220,55 +208,6 @@ export default function GruposPage() {
     }
   }
 
-  const summaryCards = buildGruposSummaryCards({ metrics, isAdminOrStaff });
-  const summaryCardMeta: Record<
-    GruposSummaryCardKey,
-    {
-      title: string;
-      description: string;
-      icon: React.ReactNode;
-      action?: React.ReactNode;
-    }
-  > = {
-    gruposAtivos: {
-      title: groupLabels.activePlural,
-      description: isAdminOrStaff
-        ? t('kpiActiveGroupsDesc')
-        : t('kpiActiveGroupsLedDesc'),
-      icon: <Users2 className="h-5 w-5" />,
-    },
-    mediaPresencaSemana: {
-      title: t('kpiAvgAttendance'),
-      description: t('kpiAvgAttendanceDesc'),
-      icon: <ClipboardCheck className="h-5 w-5" />,
-    },
-    visitantesSemana: {
-      title: t('kpiVisitorsWeek'),
-      description: t('kpiVisitorsWeekDesc'),
-      icon: <UserPlus className="h-5 w-5" />,
-    },
-    relatoriosPendentes: {
-      title: t('kpiPendingReports'),
-      description: t('kpiPendingReportsDesc'),
-      icon: <Clock className="h-5 w-5" />,
-    },
-    membrosSemGrupo: {
-      title: groupLabels.unassignedLabel,
-      description: t('kpiUnassignedMembersDesc'),
-      icon: <Users className="h-5 w-5" />,
-      action: (
-        <button
-          type="button"
-          onClick={() => setUnassignedModalOpen(true)}
-          className="inline-flex items-center gap-1 rounded text-xs font-semibold text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring"
-        >
-          {t('viewUnassignedMembers')}
-          <ChevronRight className="h-3.5 w-3.5" />
-        </button>
-      ),
-    },
-  };
-
   const combinedError = error || metricsError;
 
   return (
@@ -292,32 +231,6 @@ export default function GruposPage() {
           ) : undefined
         }
       />
-
-      {/* KPIs pastorais (padrão ODS StatCard) */}
-      <div
-        className={
-          isAdminOrStaff
-            ? 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5'
-            : 'grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'
-        }
-      >
-        {summaryCards.map((card) => {
-          const meta = summaryCardMeta[card.key];
-          return (
-            <StatCard
-              key={card.key}
-              compact
-              title={meta.title}
-              value={card.value}
-              description={meta.description}
-              icon={meta.icon}
-              color={card.color}
-              loading={loadingMetrics}
-              action={meta.action}
-            />
-          );
-        })}
-      </div>
 
       {/* Alertas de Cuidado Pastoral (3+ faltas seguidas) */}
       {(metrics?.alertasAusencia.length ?? 0) > 0 && (
@@ -686,13 +599,6 @@ export default function GruposPage() {
         onConfirm={() => void handleDeleteConfirmed()}
         onCancel={() => setDeleteTarget(null)}
       />
-
-      {isAdminOrStaff && (
-        <GrupoUnassignedMembersModal
-          open={unassignedModalOpen}
-          onClose={() => setUnassignedModalOpen(false)}
-        />
-      )}
     </div>
   );
 }
