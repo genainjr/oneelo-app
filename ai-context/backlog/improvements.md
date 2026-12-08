@@ -175,4 +175,19 @@
   - `apps/web/src/app/(dashboard)/ministerios/page.tsx`
   - `apps/web/src/components/grupos/grupo-members-modal.tsx` (referência de UX)
 
+---
+
+### IMP-019 Evolução Tipográfica do One Elo Design System (`Plus Jakarta Sans`)
+
+- **Status**: implementado
+- **Prioridade**: média
+- **Categoria**: UX / design system / identidade visual / frontend
+- **Contexto**: Anteriormente toda a aplicação (`apps/web/src/app/layout.tsx` e `apps/web/src/app/globals.css`) utilizava a fonte `Inter`, fortemente associada a templates genéricos e interfaces geradas por IA.
+- **Ação**: Substituída `Inter` por **`Plus Jakarta Sans`** via `next/font/google` (pesos `400`, `500`, `600`, `700`, `800`, `subsets: ['latin']`, `display: 'swap'`, `variable: '--font-sans'`), atualizados `:root`, `body`, `@theme inline` e regras `@media print` / `--print-font-family` em `globals.css` sem referências a `--font-inter` / `'Inter'`, e garantido `tabular-nums` alinhado em tabelas (`td` via `@layer base` em `globals.css`) e KPIs (`StatCard`).
+- **Impacto**: Confere identidade visual mais humana, acolhedora e proprietária ao One Elo sem custo de infraestrutura e mantendo alta legibilidade e alinhamento numérico em telas densas.
+- **Arquivos afetados**:
+  - `apps/web/src/app/layout.tsx`
+  - `apps/web/src/app/globals.css`
+  - `apps/web/src/components/app/stat-card.tsx`
+
 
