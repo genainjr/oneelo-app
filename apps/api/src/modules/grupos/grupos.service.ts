@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import {
+  GroupTerminology,
   GrupoMembroRole,
   PerfilGrupo,
   Prisma,
@@ -18,10 +20,12 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { normalizePhone } from '../membros/member-deduplication.helper';
 import { CreateGrupoDto } from './dto/create-grupo.dto';
+import { ExportGruposDto } from './dto/export-grupos.dto';
 import { FilterGruposDto } from './dto/filter-grupos.dto';
 import { AddGrupoMembroDto, UpdateGrupoMembroDto } from './dto/manage-grupo-membro.dto';
 import { SaveGrupoEncontroDto } from './dto/save-grupo-encontro.dto';
 import { UpdateGrupoDto, UpdateGrupoStatusDto } from './dto/update-grupo.dto';
+import type { GruposDocumentInput } from './export/grupos-document.types';
 import {
   classifyWeeklyReportStatus,
   getOperationalWeekBounds,
@@ -978,5 +982,98 @@ export class GruposService {
       isHost: m.isHost,
       grupo: m.grupo,
     }));
+  }
+
+  async preparePdfExportData(
+    tenantId: string,
+    user: JwtPayload,
+    query: ExportGruposDto,
+  ): Promise<GruposDocumentInput> {
+    const isAdminOrStaff = this.authorization.canManageTenant(user);
+    if (!isAdminOrStaff) {
+      const managedIds = await this.authorization.getManagedGroupIds(user);
+      if (managedIds.length === 0) {
+        throw new ForbiddenException(
+          'Acesso negado: apenas administradores, equipe ou líderes/co-líderes de grupo podem compartilhar o relatório em PDF.',
+        );
+      }
+    }
+
+    const [tenant, healthSummary, rawGroups] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: {
+          nome: true,
+          logoUrl: true,
+          groupTerminology: true,
+        },
+      }),
+      this.getHealthSummary(tenantId, user),
+      this.findAll(
+        tenantId,
+        {
+          search: query.search,
+          perfil: query.perfil,
+        },
+        user,
+      ),
+    ]);
+
+    const visibleGroups = rawGroups.filter((g) => {
+      if (g.status === StatusGrupo.ENCERRADO) return false;
+      if (query.onlyMyGroups && user.memberId) {
+        return g.membros.some((m) => m.membroId === user.memberId);
+      }
+      return true;
+    });
+
+    return {
+      tenantId,
+      organizationName: tenant?.nome ?? 'One Elo',
+      logoUrl: tenant?.logoUrl ?? null,
+      groupTerminology: tenant?.groupTerminology ?? GroupTerminology.GRUPOS_CRESCIMENTO,
+      isAdminOrStaff,
+      issuedAt: new Date(),
+      filters: {
+        search: query.search?.trim() || undefined,
+        perfil: query.perfil,
+        onlyMyGroups: Boolean(query.onlyMyGroups),
+      },
+      summary: {
+        gruposAtivos: healthSummary.gruposAtivos,
+        mediaPresencaSemana: healthSummary.mediaPresencaSemana,
+        visitantesSemana: healthSummary.visitantesSemana,
+        relatoriosPendentes: healthSummary.relatoriosPendentes,
+        membrosSemGrupo: healthSummary.membrosSemGrupo,
+      },
+      groups: visibleGroups.map((g) => ({
+        id: g.id,
+        nome: g.nome,
+        status: g.status,
+        perfis: g.perfis,
+        frequencia: g.frequencia,
+        diaSemana: g.diaSemana,
+        horario: g.horario,
+        bairro: g.bairro,
+        cidade: g.cidade,
+        activeMembersCount: g.activeMembersCount,
+        weeklyReportStatus: g.weeklyReportStatus,
+        leaders: g.membros
+          .filter(
+            (m) =>
+              m.role === GrupoMembroRole.LEADER ||
+              m.role === GrupoMembroRole.CO_LEADER,
+          )
+          .map((m) => ({
+            nome: m.membro.nomeExibicao || m.membro.nome,
+            role: m.role,
+          })),
+      })),
+      alertasAusencia: healthSummary.alertasAusencia.map((a) => ({
+        grupoNome: a.grupoNome,
+        membroNome: a.membroNome,
+        faltasSeguidas: a.faltasSeguidas,
+      })),
+    };
   }
 }

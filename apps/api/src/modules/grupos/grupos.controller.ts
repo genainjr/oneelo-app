@@ -7,18 +7,27 @@ import {
   Patch,
   Post,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
+import type { Request, Response } from 'express';
+import { performance } from 'node:perf_hooks';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { CreateGrupoDto } from './dto/create-grupo.dto';
+import { ExportGruposDto } from './dto/export-grupos.dto';
 import { FilterGruposDto } from './dto/filter-grupos.dto';
 import { AddGrupoMembroDto, UpdateGrupoMembroDto } from './dto/manage-grupo-membro.dto';
 import { SaveGrupoEncontroDto } from './dto/save-grupo-encontro.dto';
 import { UpdateGrupoDto, UpdateGrupoStatusDto } from './dto/update-grupo.dto';
+import {
+  ExportServiceUnavailableException,
+  GruposDocumentRendererService,
+} from './export/grupos-document-renderer.service';
 import { GruposService } from './grupos.service';
 
 @ApiTags('grupos')
@@ -28,6 +37,7 @@ export class GruposController {
   constructor(
     private readonly gruposService: GruposService,
     private readonly planEnforcement: PlanEnforcementService,
+    private readonly documentRenderer: GruposDocumentRendererService,
   ) {}
 
   private async ensurePlanAccess(user: JwtPayload) {
@@ -67,6 +77,58 @@ export class GruposController {
   async findAllVisualizacao(@CurrentUser() user: JwtPayload) {
     await this.ensurePlanAccess(user);
     return this.gruposService.findAllVisualizacao(user.tenantId!, user);
+  }
+
+  @Get('exportacao')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  async exportPdf(
+    @Query() query: ExportGruposDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    await this.ensurePlanAccess(user);
+
+    const rawIfNoneMatch = req.headers['if-none-match'];
+    const ifNoneMatch = Array.isArray(rawIfNoneMatch)
+      ? rawIfNoneMatch.join(', ')
+      : rawIfNoneMatch;
+
+    try {
+      const queryStart = performance.now();
+      const input = await this.gruposService.preparePdfExportData(
+        user.tenantId!,
+        user,
+        query,
+      );
+      const queryMs = Math.round(performance.now() - queryStart);
+      const document = await this.documentRenderer.renderPdf(input, {
+        ifNoneMatch,
+        queryMs,
+      });
+
+      res.setHeader('X-Document-Page-Count', String(document.pageCount));
+      if (document.etag) {
+        res.setHeader('ETag', document.etag);
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+      }
+
+      if (document.notModified) {
+        return res.status(304).end();
+      }
+
+      res.setHeader('Content-Type', document.mimeType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${document.fileName}"`,
+      );
+      return res.send(document.buffer);
+    } catch (error) {
+      if (error instanceof ExportServiceUnavailableException) {
+        res.setHeader('Retry-After', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
   }
 
   @Get(':id/membros-disponiveis')
