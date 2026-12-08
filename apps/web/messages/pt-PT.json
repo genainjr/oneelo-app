@@ -948,6 +948,7 @@
   },
   "groups": {
     "subtitle": "Acompanhe grupos, membros, frequência e registos de encontros",
+    "manageSubtitle": "Gerencie grupos, líderes, membros e registos de encontros",
     "newGroup": "Novo Grupo",
     "editGroup": "Editar Grupo",
     "recordAttendance": "Registar Encontro",
