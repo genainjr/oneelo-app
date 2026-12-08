@@ -231,7 +231,7 @@ export default function GruposPage() {
     }
   > = {
     gruposAtivos: {
-      title: t('kpiActiveGroups'),
+      title: groupLabels.activePlural,
       description: isAdminOrStaff
         ? t('kpiActiveGroupsDesc')
         : t('kpiActiveGroupsLedDesc'),
@@ -253,7 +253,7 @@ export default function GruposPage() {
       icon: <Clock className="h-5 w-5" />,
     },
     membrosSemGrupo: {
-      title: t('kpiUnassignedMembers'),
+      title: groupLabels.unassignedLabel,
       description: t('kpiUnassignedMembersDesc'),
       icon: <Users className="h-5 w-5" />,
       action: (
@@ -287,7 +287,7 @@ export default function GruposPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 transition"
             >
               <Plus className="h-4 w-4" />
-              Novo {groupLabels.singular}
+              {groupLabels.createCta}
             </button>
           ) : undefined
         }
@@ -306,6 +306,7 @@ export default function GruposPage() {
           return (
             <StatCard
               key={card.key}
+              compact
               title={meta.title}
               value={card.value}
               description={meta.description}
@@ -365,11 +366,7 @@ export default function GruposPage() {
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-end">
           <FilterInput
             type="search"
-            label={
-              groupLabels.singular === 'Célula'
-                ? 'Nome da célula'
-                : `Nome do ${groupLabels.singular.toLowerCase()}`
-            }
+            label={groupLabels.searchNameLabel}
             value={formState.search}
             onChange={(e) => setFormState((prev) => ({ ...prev, search: e.target.value }))}
             placeholder={t('searchPlaceholder')}
@@ -455,7 +452,7 @@ export default function GruposPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground"
               >
                 <Plus className="h-4 w-4" />
-                Novo {groupLabels.singular}
+                {groupLabels.createCta}
               </button>
             ) : undefined
           }
@@ -629,6 +626,7 @@ export default function GruposPage() {
           onSaved={refreshAll}
           grupo={editingGrupo}
           singularLabel={groupLabels.singular}
+          createTitle={groupLabels.createCta}
         />
       )}
 
