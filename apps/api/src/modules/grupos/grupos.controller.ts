@@ -69,6 +69,16 @@ export class GruposController {
     return this.gruposService.findAllVisualizacao(user.tenantId!, user);
   }
 
+  @Get(':id/membros-disponiveis')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  async listMembrosDisponiveis(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+  ) {
+    await this.ensurePlanAccess(user);
+    return this.gruposService.listMembrosDisponiveis(user.tenantId!, id, user);
+  }
+
   @Get(':id')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
   async findOne(@CurrentUser() user: JwtPayload, @Param('id') id: string) {

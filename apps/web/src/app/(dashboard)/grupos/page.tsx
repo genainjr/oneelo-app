@@ -489,18 +489,20 @@ export default function GruposPage() {
                     >
                       Gerenciar
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingGrupo(grupo);
-                        setFormOpen(true);
-                      }}
-                      title={t('editGroup')}
-                      className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
-                      aria-label={`Editar ${grupo.nome}`}
-                    >
-                      <Pencil className="w-4 h-4 text-blue-600" />
-                    </button>
+                    {isAdminOrStaff && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingGrupo(grupo);
+                          setFormOpen(true);
+                        }}
+                        title={t('editGroup')}
+                        className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
+                        aria-label={`Editar ${grupo.nome}`}
+                      >
+                        <Pencil className="w-4 h-4 text-blue-600" />
+                      </button>
+                    )}
                     {isAdminOrStaff && (
                       <button
                         type="button"
@@ -520,13 +522,15 @@ export default function GruposPage() {
         </div>
       )}
 
-      <GrupoFormModal
-        open={formOpen}
-        onClose={() => setFormOpen(false)}
-        onSaved={refreshAll}
-        grupo={editingGrupo}
-        singularLabel={groupLabels.singular}
-      />
+      {isAdminOrStaff && (
+        <GrupoFormModal
+          open={formOpen}
+          onClose={() => setFormOpen(false)}
+          onSaved={refreshAll}
+          grupo={editingGrupo}
+          singularLabel={groupLabels.singular}
+        />
+      )}
 
       <GrupoMembersModal
         open={Boolean(membersTarget)}

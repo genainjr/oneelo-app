@@ -1,0 +1,129 @@
+import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { Test, TestingModule } from '@nestjs/testing';
+import { Role } from '@prisma/client';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { GruposController } from './grupos.controller';
+import { GruposService } from './grupos.service';
+
+describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
+  let controller: GruposController;
+  let gruposService: jest.Mocked<GruposService>;
+  let planEnforcement: { assertFeatureEnabled: jest.Mock };
+  let rolesGuard: RolesGuard;
+
+  const tenantId = '11111111-1111-4111-8111-111111111111';
+  const grupoId = '22222222-2222-4222-8222-222222222222';
+  const basicCoLeader: JwtPayload = {
+    sub: 'user-co-leader',
+    email: 'colider@igreja.com',
+    role: Role.BASIC,
+    tenantId,
+    memberId: '33333333-3333-4333-8333-333333333333',
+  };
+
+  function createExecutionContext(
+    handlerName: keyof GruposController,
+    user: JwtPayload,
+  ): ExecutionContext {
+    const handler = GruposController.prototype[handlerName];
+    return {
+      getHandler: () => handler,
+      getClass: () => GruposController,
+      switchToHttp: () => ({
+        getRequest: () => ({ user }),
+      }),
+    } as unknown as ExecutionContext;
+  }
+
+  beforeEach(async () => {
+    const mockGruposService = {
+      findAll: jest.fn(),
+      getHealthSummary: jest.fn(),
+      listMembrosSemGrupo: jest.fn(),
+      findMyGroups: jest.fn(),
+      findAllVisualizacao: jest.fn(),
+      listMembrosDisponiveis: jest.fn(),
+      findOne: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateStatus: jest.fn(),
+      remove: jest.fn(),
+      addOrReactivateMembro: jest.fn(),
+      updateMembro: jest.fn(),
+      removeMembro: jest.fn(),
+      listEncontros: jest.fn(),
+      saveEncontro: jest.fn(),
+      updateEncontro: jest.fn(),
+    };
+
+    planEnforcement = {
+      assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [GruposController],
+      providers: [
+        { provide: GruposService, useValue: mockGruposService },
+        { provide: PlanEnforcementService, useValue: planEnforcement },
+      ],
+    }).compile();
+
+    controller = module.get(GruposController);
+    gruposService = module.get(GruposService);
+    rolesGuard = new RolesGuard(new Reflector());
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each<keyof GruposController>([
+    'findAll',
+    'getHealthSummary',
+    'findMyGroups',
+    'findAllVisualizacao',
+    'listMembrosDisponiveis',
+    'findOne',
+    'addMembro',
+    'updateMembro',
+    'removeMembro',
+    'listEncontros',
+    'saveEncontro',
+    'updateEncontro',
+  ])('RolesGuard permite Role.BASIC na rota %s para delegar validacao contextual ao service', (handler) => {
+    const ctx = createExecutionContext(handler, basicCoLeader);
+    expect(rolesGuard.canActivate(ctx)).toBe(true);
+  });
+
+  it.each<keyof GruposController>([
+    'listMembrosSemGrupo',
+    'create',
+    'update',
+    'updateStatus',
+    'remove',
+  ])('RolesGuard continua bloqueando Role.BASIC na rota administrativa %s', (handler) => {
+    const ctx = createExecutionContext(handler, basicCoLeader);
+    expect(() => rolesGuard.canActivate(ctx)).toThrow(ForbiddenException);
+  });
+
+  it('listMembrosDisponiveis valida plano e encaminha tenantId, grupoId e user ao service', async () => {
+    const expected = [{ id: 'm-1', nome: 'Ana Silva', nomeExibicao: 'Ana', status: 'ATIVO' }];
+    gruposService.listMembrosDisponiveis.mockResolvedValue(expected as any);
+
+    const result = await controller.listMembrosDisponiveis(basicCoLeader, grupoId);
+
+    expect(planEnforcement.assertFeatureEnabled).toHaveBeenCalledWith(
+      tenantId,
+      'gruposCrescimento',
+    );
+    expect(gruposService.listMembrosDisponiveis).toHaveBeenCalledWith(
+      tenantId,
+      grupoId,
+      basicCoLeader,
+    );
+    expect(result).toEqual(expected);
+  });
+});
