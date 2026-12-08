@@ -541,7 +541,7 @@ export default function GruposPage() {
                     if (lideres.length === 0) return null;
                     return (
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {lideres.map((l) => (
+                        {lideres.slice(0, 2).map((l) => (
                           <span
                             key={l.id}
                             className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700"
@@ -550,6 +550,20 @@ export default function GruposPage() {
                             {l.membro.nomeExibicao || l.membro.nome}
                           </span>
                         ))}
+                        {lideres.length > 2 && (
+                          <span
+                            title={lideres
+                              .slice(2)
+                              .map(
+                                (l) =>
+                                  `${l.role === 'LEADER' ? 'Líder' : 'Co-líder'}: ${l.membro.nomeExibicao || l.membro.nome}`,
+                              )
+                              .join(', ')}
+                            className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600"
+                          >
+                            +{lideres.length - 2}
+                          </span>
+                        )}
                       </div>
                     );
                   })()}

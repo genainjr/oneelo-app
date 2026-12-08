@@ -396,4 +396,74 @@ describe('GruposService', () => {
     expect(basicSummary.mediaPresencaSemana).toBeNull();
     expect(basicSummary.membrosSemGrupo).toBe(0);
   });
+
+  it('preparePdfExportData bloqueia BASIC comum sem lideranca e gera resumo sem anotacoesPastorais nem endereco para lider', async () => {
+    const authBlocked = {
+      canManageTenant: jest.fn().mockReturnValue(false),
+      getManagedGroupIds: jest.fn().mockResolvedValue([]),
+    };
+    const serviceBlocked = new GruposService(
+      {} as PrismaService,
+      authBlocked as unknown as AuthorizationService,
+    );
+
+    await expect(
+      serviceBlocked.preparePdfExportData(tenantId, basicMember, {}),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    const authLeader = {
+      canManageTenant: jest.fn().mockReturnValue(false),
+      getManagedGroupIds: jest.fn().mockResolvedValue([grupoId]),
+    };
+    const prismaLeader = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue({
+          nome: 'Igreja Teste',
+          logoUrl: null,
+          groupTerminology: 'CELULAS',
+        }),
+      },
+      grupo: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: grupoId,
+            nome: 'Célula Jovem',
+            status: StatusGrupo.ATIVO,
+            perfis: ['JOVENS'],
+            frequencia: 'SEMANAL',
+            diaSemana: 3,
+            horario: '20:00',
+            bairro: 'Centro',
+            cidade: 'São Paulo',
+            endereco: 'Rua Secreta, 123',
+            membros: [
+              {
+                membroId,
+                role: GrupoMembroRole.LEADER,
+                membro: { id: membroId, nome: 'Messias', nomeExibicao: null },
+              },
+            ],
+            encontros: [],
+          },
+        ]),
+      },
+      grupoEncontro: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      client: { membro: { count: jest.fn() } },
+      $queryRaw: jest.fn().mockResolvedValue([]),
+    };
+
+    const serviceLeader = new GruposService(
+      prismaLeader as unknown as PrismaService,
+      authLeader as unknown as AuthorizationService,
+    );
+    const doc = await serviceLeader.preparePdfExportData(tenantId, basicMember, {});
+
+    expect(doc.isAdminOrStaff).toBe(false);
+    expect(doc.groupTerminology).toBe('CELULAS');
+    expect(doc.summary.membrosSemGrupo).toBe(0);
+    expect(doc.groups).toHaveLength(1);
+    expect(JSON.stringify(doc)).not.toContain('Rua Secreta');
+  });
 });

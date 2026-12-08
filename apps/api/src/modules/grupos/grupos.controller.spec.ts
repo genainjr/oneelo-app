@@ -5,6 +5,7 @@ import { Role } from '@prisma/client';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { GruposDocumentRendererService } from './export/grupos-document-renderer.service';
 import { GruposController } from './grupos.controller';
 import { GruposService } from './grupos.service';
 
@@ -57,6 +58,11 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
       listEncontros: jest.fn(),
       saveEncontro: jest.fn(),
       updateEncontro: jest.fn(),
+      preparePdfExportData: jest.fn(),
+    };
+
+    const mockDocumentRenderer = {
+      renderPdf: jest.fn(),
     };
 
     planEnforcement = {
@@ -68,6 +74,7 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
       providers: [
         { provide: GruposService, useValue: mockGruposService },
         { provide: PlanEnforcementService, useValue: planEnforcement },
+        { provide: GruposDocumentRendererService, useValue: mockDocumentRenderer },
       ],
     }).compile();
 
@@ -85,6 +92,7 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
     'getHealthSummary',
     'findMyGroups',
     'findAllVisualizacao',
+    'exportPdf',
     'listMembrosDisponiveis',
     'findOne',
     'addMembro',
