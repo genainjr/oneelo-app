@@ -90,7 +90,10 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           nome: cachedBrand.nome,
           slug: cachedBrand.slug,
           logoUrl: cachedBrand.logoUrl || cachedBrand.pwaIconUrl || null,
+          pwaShortName: cachedBrand.pwaShortName ?? null,
           pwaIconUrl: cachedBrand.pwaIconUrl || null,
+          pwaIconKey: cachedBrand.pwaIconKey ?? null,
+          pwaUpdatedAt: cachedBrand.pwaUpdatedAt ?? null,
           themePalette: cachedBrand.themePalette ?? null,
           primaryColor: cachedBrand.primaryColor ?? null,
         }
@@ -103,22 +106,19 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
 
   useEffect(() => {
     if (initialChurch) {
-      saveCachedTenantPwa({
+      const snapshot = {
         nome: initialChurch.nome,
         slug: initialChurch.slug,
         logoUrl: initialChurch.logoUrl ?? null,
+        pwaShortName: initialChurch.pwaShortName ?? null,
         pwaIconUrl: initialChurch.pwaIconUrl ?? null,
+        pwaIconKey: initialChurch.pwaIconKey ?? null,
+        pwaUpdatedAt: initialChurch.pwaUpdatedAt ?? null,
         themePalette: initialChurch.themePalette ?? null,
         primaryColor: initialChurch.primaryColor ?? null,
-      });
-      syncTenantPwaHead(readCachedTenantPwa() ?? {
-        nome: initialChurch.nome,
-        slug: initialChurch.slug,
-        logoUrl: initialChurch.logoUrl ?? null,
-        pwaIconUrl: initialChurch.pwaIconUrl ?? null,
-        themePalette: initialChurch.themePalette ?? null,
-        primaryColor: initialChurch.primaryColor ?? null,
-      });
+      };
+      saveCachedTenantPwa(snapshot);
+      syncTenantPwaHead(readCachedTenantPwa() ?? snapshot);
       return;
     }
 
@@ -155,7 +155,10 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           nome: info.nome,
           slug: info.slug,
           logoUrl: info.logoUrl ?? null,
+          pwaShortName: info.pwaShortName ?? null,
           pwaIconUrl: info.pwaIconUrl ?? null,
+          pwaIconKey: info.pwaIconKey ?? null,
+          pwaUpdatedAt: info.pwaUpdatedAt ?? null,
           themePalette: info.themePalette ?? null,
           primaryColor: info.primaryColor ?? null,
         });

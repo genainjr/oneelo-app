@@ -1,5 +1,10 @@
 import type { Metadata } from 'next';
 import { getPublicTenantInfoServer } from '@/components/public-site/join/tenant-public';
+import {
+  buildTenantPwaHeadMetadata,
+  getTenantAppleTouchIconHref,
+  getTenantManifestHref,
+} from '@/lib/pwa-branding';
 import { isReservedSlug, normalizeSlug } from '@/lib/reserved-slugs';
 import { LoginClient } from './login-client';
 
@@ -30,20 +35,27 @@ export async function generateMetadata({ searchParams }: LoginPageProps): Promis
     return {};
   }
 
-  const iconUrl = church.pwaIconUrl || church.logoUrl || '/apple-touch-icon.png';
-  const appleIconUrl = church.pwaIconUrl
-    ? church.pwaIconUrl.replace(/icon-512\.png$/, 'icon-180.png')
-    : iconUrl;
+  const pwaMeta = buildTenantPwaHeadMetadata(church);
+  const appTitle = pwaMeta.isCustomPwa
+    ? pwaMeta.appTitle
+    : church.pwaShortName?.trim() || church.nome;
+  const iconUrl = pwaMeta.isCustomPwa
+    ? pwaMeta.iconUrl
+    : church.pwaIconUrl || church.logoUrl || '/apple-touch-icon.png';
+  const appleIconUrl = getTenantAppleTouchIconHref(church.pwaIconUrl, iconUrl);
 
   return {
+    applicationName: appTitle,
     title: {
       absolute: `Área de Membros · ${church.nome}`,
     },
     description: `Acesse o portal de membros de ${church.nome}.`,
-    manifest: `/api/pwa/${encodeURIComponent(church.slug)}/manifest.webmanifest`,
+    manifest: pwaMeta.isCustomPwa
+      ? pwaMeta.manifest
+      : getTenantManifestHref(church.slug),
     appleWebApp: {
       capable: true,
-      title: church.nome,
+      title: appTitle,
       statusBarStyle: 'default',
     },
     icons: {

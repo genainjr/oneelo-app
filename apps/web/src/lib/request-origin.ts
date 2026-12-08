@@ -38,6 +38,6 @@ export async function resolveRequestOrigin(): Promise<string> {
   return (
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||
-    'https://oneelo.vercel.app'
+    'https://oneelo.com.br'
   ).replace(/\/+$/, '');
 }

@@ -969,5 +969,12 @@
     "pastoralNotesPrivacy": "Pastoral notes are restricted to group leadership.",
     "emptyTitle": "No groups created yet",
     "emptyDescription": "Create your first group to start tracking weekly meetings and pastoral care."
+  },
+  "legacyMigration": {
+    "badge": "New official domain",
+    "title": "One Elo moved to oneelo.com.br",
+    "description": "This legacy shortcut will be discontinued. Open the new official address, install it on your home screen, remove this old shortcut, and re-enable notifications.",
+    "action": "Open oneelo.com.br",
+    "dismiss": "Dismiss migration notice"
   }
 }

@@ -14,7 +14,7 @@ const IPV4_HOST_REGEX = /^(?:\d{1,3}\.){3}\d{1,3}$/;
 
 export function getCanonicalAppOrigin(): string {
   const raw =
-    process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://oneelo.vercel.app';
+    process.env.NEXT_PUBLIC_APP_URL?.trim() || 'https://oneelo.com.br';
   return raw.replace(/\/+$/, '');
 }
 

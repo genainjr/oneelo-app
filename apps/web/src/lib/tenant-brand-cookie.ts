@@ -5,9 +5,19 @@ export interface TenantBrandSnapshot {
   slug: string;
   nome: string;
   logoUrl?: string | null;
+  pwaShortName?: string | null;
   pwaIconUrl?: string | null;
+  pwaIconKey?: string | null;
+  pwaUpdatedAt?: string | null;
   themePalette?: string | null;
   primaryColor?: string | null;
+}
+
+function normalizeOptionalString(value: unknown, trimValue = true): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimValue ? trimmed : value;
 }
 
 export function normalizeTenantBrandSnapshot(
@@ -26,19 +36,13 @@ export function normalizeTenantBrandSnapshot(
   return {
     slug,
     nome,
-    logoUrl: typeof tenant.logoUrl === 'string' && tenant.logoUrl.trim() ? tenant.logoUrl : null,
-    pwaIconUrl:
-      typeof tenant.pwaIconUrl === 'string' && tenant.pwaIconUrl.trim()
-        ? tenant.pwaIconUrl
-        : null,
-    themePalette:
-      typeof tenant.themePalette === 'string' && tenant.themePalette.trim()
-        ? tenant.themePalette.trim()
-        : null,
-    primaryColor:
-      typeof tenant.primaryColor === 'string' && tenant.primaryColor.trim()
-        ? tenant.primaryColor.trim()
-        : null,
+    logoUrl: normalizeOptionalString(tenant.logoUrl, false),
+    pwaShortName: normalizeOptionalString(tenant.pwaShortName),
+    pwaIconUrl: normalizeOptionalString(tenant.pwaIconUrl, false),
+    pwaIconKey: normalizeOptionalString(tenant.pwaIconKey),
+    pwaUpdatedAt: normalizeOptionalString(tenant.pwaUpdatedAt),
+    themePalette: normalizeOptionalString(tenant.themePalette),
+    primaryColor: normalizeOptionalString(tenant.primaryColor),
   };
 }
 

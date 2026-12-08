@@ -17,6 +17,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 03/12/2026 | [migracao-pwa-e-oauth-dinamico-plan.md](migracao-pwa-e-oauth-dinamico-plan.md) | Aviso de Migração de Domínio no PWA Antigo e Callback Dinâmico Google OAuth (IMP-016 — Concluído) |
 | 01/12/2026 | [pequenos-grupos-celulas-plan.md](pequenos-grupos-celulas-plan.md) | Módulo de Grupos de Crescimento / Pequenos Grupos / Células (FT-028 — Concluído em 02/12/2026) |
 | 01/12/2026 | [checklist-primeiros-passos-dashboard-plan.md](checklist-primeiros-passos-dashboard-plan.md) | Checklist Guiado de Primeiros Passos da Igreja no Dashboard (FT-029 — Planejado) |
 | 01/12/2026 | [escalas-ministerios-performance-plan.md](escalas-ministerios-performance-plan.md) | Otimização de Performance no Gerenciamento de Escalas e Ministérios (IMP-013 — Concluído) |

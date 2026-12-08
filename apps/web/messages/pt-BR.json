@@ -969,5 +969,12 @@
     "pastoralNotesPrivacy": "Anotações pastorais são restritas à liderança.",
     "emptyTitle": "Nenhum grupo cadastrado ainda",
     "emptyDescription": "Crie o primeiro grupo para começar a acompanhar encontros e cuidado pastoral."
+  },
+  "legacyMigration": {
+    "badge": "Novo endereço oficial",
+    "title": "O One Elo mudou para oneelo.com.br",
+    "description": "Este atalho antigo será descontinuado. Abra o novo endereço oficial, instale na tela inicial, remova este atalho antigo e reative as notificações.",
+    "action": "Abrir oneelo.com.br",
+    "dismiss": "Fechar aviso de migração"
   }
 }

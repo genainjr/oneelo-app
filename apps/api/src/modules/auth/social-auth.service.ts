@@ -24,6 +24,11 @@ import {
   ACCOUNT_DISABLED_MESSAGE,
   ACCOUNT_PENDING_ACTIVATION_MESSAGE,
 } from './auth-access.constants';
+import {
+  type OAuthOriginHeaders,
+  resolveGoogleCallbackUrl,
+  validateSignedGoogleCallbackUrl,
+} from './oauth-callback.util';
 
 type UserWithTenant = Prisma.UserGetPayload<{ include: { tenant: true } }>;
 
@@ -32,6 +37,7 @@ interface OAuthStatePayload {
   provider: AuthProvider;
   redirectPath: string;
   activationToken?: string;
+  callbackUrl?: string;
   nonce: string;
 }
 
@@ -158,10 +164,17 @@ export class SocialAuthService {
   async createGoogleAuthorizationUrl(
     redirect?: string,
     activationToken?: string,
+    originHeaders?: OAuthOriginHeaders,
   ): Promise<GoogleAuthorizationStart> {
     const config = this.getGoogleConfig();
     const redirectPath = this.normalizeRedirectPath(redirect);
     const normalizedActivationToken = activationToken?.trim() || undefined;
+    const callbackUrl = resolveGoogleCallbackUrl({
+      defaultCallbackUrl: config.callbackUrl,
+      corsOrigin: this.configService.get<string>('CORS_ORIGIN'),
+      nodeEnv: this.configService.get<string>('NODE_ENV'),
+      headers: originHeaders,
+    });
 
     if (normalizedActivationToken) {
       await this.assertActivationTokenCanStartGoogleFlow(normalizedActivationToken);
@@ -173,6 +186,7 @@ export class SocialAuthService {
         provider: AuthProvider.GOOGLE,
         redirectPath,
         activationToken: normalizedActivationToken,
+        callbackUrl,
         nonce: randomUUID(),
       } satisfies OAuthStatePayload,
       {
@@ -183,7 +197,7 @@ export class SocialAuthService {
 
     const authorizationUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     authorizationUrl.searchParams.set('client_id', config.clientId);
-    authorizationUrl.searchParams.set('redirect_uri', config.callbackUrl);
+    authorizationUrl.searchParams.set('redirect_uri', callbackUrl);
     authorizationUrl.searchParams.set('response_type', 'code');
     authorizationUrl.searchParams.set('scope', GOOGLE_OAUTH_SCOPES.join(' '));
     authorizationUrl.searchParams.set('state', stateToken);
@@ -206,8 +220,15 @@ export class SocialAuthService {
       throw new BadRequestException('Codigo de autorizacao do Google ausente.');
     }
 
+    const config = this.getGoogleConfig();
     const statePayload = await this.verifyOAuthState(state, stateCookie, AuthProvider.GOOGLE);
-    const profile = await this.fetchGoogleProfile(code);
+    const resolvedCallbackUrl = validateSignedGoogleCallbackUrl({
+      signedCallbackUrl: statePayload.callbackUrl,
+      defaultCallbackUrl: config.callbackUrl,
+      corsOrigin: this.configService.get<string>('CORS_ORIGIN'),
+      nodeEnv: this.configService.get<string>('NODE_ENV'),
+    });
+    const profile = await this.fetchGoogleProfile(code, resolvedCallbackUrl);
 
     if (statePayload.activationToken) {
       const pendingPayload = await this.createActivationPendingLinkPayload(
@@ -897,7 +918,10 @@ export class SocialAuthService {
     }
   }
 
-  private async fetchGoogleProfile(code: string): Promise<GoogleProfile> {
+  private async fetchGoogleProfile(
+    code: string,
+    callbackUrl?: string,
+  ): Promise<GoogleProfile> {
     const config = this.getGoogleConfig();
 
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
@@ -907,7 +931,7 @@ export class SocialAuthService {
         code,
         client_id: config.clientId,
         client_secret: config.clientSecret,
-        redirect_uri: config.callbackUrl,
+        redirect_uri: callbackUrl || config.callbackUrl,
         grant_type: 'authorization_code',
       }),
     });
