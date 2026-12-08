@@ -243,7 +243,7 @@ export default function AgendaVisualizacaoPage() {
     <div className="p-6">
       <div className="no-print space-y-6">
         <PageHeader
-          title={t('view.pageTitle')}
+          title={t('pageTitle')}
           description={t('view.pageDescription')}
           action={(
             <div className="flex items-center gap-2">

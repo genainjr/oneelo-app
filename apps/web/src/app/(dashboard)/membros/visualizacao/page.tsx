@@ -226,7 +226,7 @@ export default function MembrosVisualizacaoPage() {
   return (
     <div className="p-6">
       <PageHeader
-        title="Visualização Membros"
+        title="Membros"
         description="Consulte membros, contatos, aniversarios e participacao em ministerios sem abrir o modo de edicao."
       />
 

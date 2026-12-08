@@ -236,7 +236,7 @@ export default function EscalasVisualizacaoPage() {
     <div className="p-6">
       <div className="no-print">
       <PageHeader
-        title="Visualização Escalas"
+        title="Escalas"
         description="Acompanhe as escalas publicadas ou em rascunho em formato de leitura, sem controles de montagem."
         action={(
           <button

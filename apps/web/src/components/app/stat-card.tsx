@@ -9,6 +9,7 @@ interface StatCardProps {
   color?: 'brand' | 'indigo' | 'emerald' | 'amber' | 'blue' | 'rose';
   loading?: boolean;
   href?: string;
+  onClick?: () => void;
   action?: React.ReactNode;
   compact?: boolean;
 }
@@ -30,6 +31,7 @@ export function StatCard({
   color = 'brand',
   loading = false,
   href,
+  onClick,
   action,
   compact = false,
 }: StatCardProps) {
@@ -94,6 +96,18 @@ export function StatCard({
       >
         {content}
       </Link>
+    );
+  }
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        className="block w-full text-left bg-white rounded-2xl border border-gray-100 p-5 shadow-sm hover:shadow-md hover:border-gray-200 transition-all cursor-pointer"
+      >
+        {content}
+      </button>
     );
   }
 
