@@ -1,10 +1,11 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '@prisma/client';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { ExportGruposDto } from './dto/export-grupos.dto';
 import { GruposDocumentRendererService } from './export/grupos-document-renderer.service';
 import { GruposController } from './grupos.controller';
 import { GruposService } from './grupos.service';
@@ -133,5 +134,22 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
       basicCoLeader,
     );
     expect(result).toEqual(expected);
+  });
+
+  it('ExportGruposDto aceita formato=pdf e _t enviados pelo useDocumentShare', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+
+    const parsed = (await pipe.transform(
+      { formato: 'pdf', _t: '1796757400676', onlyMyGroups: 'true' },
+      { type: 'query', metatype: ExportGruposDto },
+    )) as ExportGruposDto;
+
+    expect(parsed.formato).toBe('pdf');
+    expect(parsed._t).toBe('1796757400676');
+    expect(parsed.onlyMyGroups).toBe(true);
   });
 });
