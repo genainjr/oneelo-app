@@ -8,6 +8,7 @@ import {
 import { performance } from 'node:perf_hooks';
 import type { Browser } from 'playwright';
 import {
+  CHROMIUM_LOW_MEMORY_ARGS,
   ChromiumRendererService,
   countPdfPagesFromBuffer,
   DocumentCacheService,
@@ -107,10 +108,12 @@ function formatIssuedDateKey(date: Date | string | null | undefined): string {
   }).format(safeDate);
 }
 
-function renderGruposStyles(): string {
+export function renderGruposStyles(): string {
   return `<style>
+    @page { size: A4 landscape; margin: 8mm 8mm 12mm 8mm; }
     .grp-pdf-document { width: 100%; box-sizing: border-box; background: #fff; }
     .grp-pdf-document .document-header { margin-bottom: 3.5mm; }
+    .grp-pdf-document .header-period { display: none; }
     .grp-kpi-grid { display: grid; gap: 2.5mm; margin-bottom: 4mm; break-inside: avoid; page-break-inside: avoid; }
     .grp-kpi-grid--5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .grp-kpi-grid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -335,14 +338,23 @@ export function renderGruposPdfHtml(
 @Injectable()
 export class GruposDocumentRendererService {
   constructor(
-    private readonly chromiumRenderer: ChromiumRendererService,
-    private readonly documentCache: DocumentCacheService,
-    private readonly tenantLogo: TenantLogoService,
+    private readonly chromiumRenderer: ChromiumRendererService = new ChromiumRendererService(),
+    private readonly documentCache: DocumentCacheService = new DocumentCacheService(),
+    private readonly tenantLogo: TenantLogoService = new TenantLogoService(),
   ) {}
 
-  private computeEtag(input: GruposDocumentInput): string {
+  setLimitsForTesting(limits: {
+    maxQueueWaiting?: number;
+    renderTimeoutMs?: number;
+    maxCacheBytes?: number;
+  }) {
+    this.chromiumRenderer.setLimitsForTesting(limits);
+    this.documentCache.setLimitsForTesting(limits);
+  }
+
+  computeEtag(input: GruposDocumentInput): string {
     return this.documentCache.computeEtag({
-      v: 'grupos-v1',
+      v: 'grupos-v2',
       tenantId: input.tenantId,
       issuedDateKey: formatIssuedDateKey(input.issuedAt),
       organizationName: input.organizationName,
@@ -498,4 +510,4 @@ export class GruposDocumentRendererService {
   }
 }
 
-export { ExportServiceUnavailableException };
+export { CHROMIUM_LOW_MEMORY_ARGS, ExportServiceUnavailableException };
