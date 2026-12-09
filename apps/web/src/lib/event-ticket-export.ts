@@ -39,7 +39,7 @@ async function renderEventTicketCanvas(
   }
 
   const width = 900;
-  const height = 1180;
+  const height = 1060;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -48,27 +48,53 @@ async function renderEventTicketCanvas(
 
   const accent = data.accentColor || '#1e40af';
 
-  // Background
-  ctx.fillStyle = '#f8fafc';
+  // Clean white background (matches on-screen card and prints cleanly)
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
-
-  // Header band
-  ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, width, 240);
 
   // Card
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.roundRect(48, 130, width - 96, height - 190, 28);
+  ctx.roundRect(48, 36, width - 96, height - 72, 28);
   ctx.fill();
   ctx.strokeStyle = '#e2e8f0';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Organization & logo
-  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
 
+  // Status pill ("Inscrição confirmada")
+  const pillW = 248;
+  const pillH = 38;
+  const pillX = (width - pillW) / 2;
+  const pillY = 78;
+  ctx.fillStyle = '#dbeafe';
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, 19);
+  ctx.fill();
+
+  const iconCx = pillX + 24;
+  const iconCy = pillY + pillH / 2;
+  ctx.strokeStyle = '#1e40af';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(iconCx, iconCy, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(iconCx - 3.5, iconCy);
+  ctx.lineTo(iconCx - 1, iconCy + 2.8);
+  ctx.lineTo(iconCx + 4, iconCy - 2.8);
+  ctx.stroke();
+
+  ctx.fillStyle = '#1e40af';
+  ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Inscrição confirmada', iconCx + 14, iconCy + 5.5);
+  ctx.textAlign = 'center';
+
+  // Tenant logo + uppercase organization name
+  const orgUpper = data.organizationName.toUpperCase();
+  ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
   let drewLogo = false;
   if (data.organizationLogoUrl) {
     try {
@@ -87,30 +113,22 @@ async function renderEventTicketCanvas(
         logoImg.src = data.organizationLogoUrl!;
       });
 
-      const logoSize = 54;
-      ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
-      const textWidth = Math.min(ctx.measureText(data.organizationName).width, width - 220);
-      const totalWidth = logoSize + 14 + textWidth;
+      const logoSize = 30;
+      const textWidth = Math.min(ctx.measureText(orgUpper).width, width - 220);
+      const totalWidth = logoSize + 10 + textWidth;
       const startX = (width - totalWidth) / 2;
-      const logoY = 38;
+      const logoY = 136;
 
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(startX, logoY, logoSize, logoSize, 12);
+      ctx.roundRect(startX, logoY, logoSize, logoSize, 8);
       ctx.clip();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(startX, logoY, logoSize, logoSize);
       ctx.drawImage(logoImg, startX, logoY, logoSize, logoSize);
       ctx.restore();
 
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#64748b';
       ctx.textAlign = 'left';
-      ctx.fillText(
-        data.organizationName,
-        startX + logoSize + 14,
-        logoY + logoSize / 2 + 9,
-        width - 220,
-      );
+      ctx.fillText(orgUpper, startX + logoSize + 10, logoY + logoSize / 2 + 6, width - 220);
       ctx.textAlign = 'center';
       drewLogo = true;
     } catch {
@@ -119,73 +137,31 @@ async function renderEventTicketCanvas(
   }
 
   if (!drewLogo) {
-    ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
-    ctx.fillText(data.organizationName, width / 2, 82);
+    ctx.fillStyle = '#64748b';
+    ctx.fillText(orgUpper, width / 2, 156, width - 160);
   }
 
-  // Status pill ("Inscrição confirmada")
-  const pillW = 246;
-  const pillH = 34;
-  const pillX = (width - pillW) / 2;
-  const pillY = 152;
-  ctx.fillStyle = '#dbeafe';
-  ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, pillH, 17);
-  ctx.fill();
-
-  // Check circle icon inside pill
-  const iconCx = pillX + 24;
-  const iconCy = pillY + pillH / 2;
-  ctx.strokeStyle = '#1d4ed8';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(iconCx, iconCy, 8, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(iconCx - 3.5, iconCy);
-  ctx.lineTo(iconCx - 1, iconCy + 2.8);
-  ctx.lineTo(iconCx + 4, iconCy - 2.8);
-  ctx.stroke();
-
-  ctx.fillStyle = '#1d4ed8';
-  ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('Inscrição confirmada', iconCx + 14, iconCy + 5.5);
-  ctx.textAlign = 'center';
-
+  // Event title
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
-  wrapCanvasText(ctx, data.eventTitle, width / 2, 234, width - 170, 42);
+  ctx.font = 'bold 38px system-ui, -apple-system, sans-serif';
+  wrapCanvasText(ctx, data.eventTitle, width / 2, 214, width - 170, 44);
+
+  // Participant name
+  ctx.fillStyle = '#1e293b';
+  ctx.font = '600 28px system-ui, -apple-system, sans-serif';
+  wrapCanvasText(ctx, data.participantName, width / 2, 266, width - 170, 34);
 
   // Date & Location with vector icons
-  ctx.fillStyle = '#475569';
-  ctx.font = '23px system-ui, -apple-system, sans-serif';
-  drawIconWithCenteredText(ctx, 'calendar', data.eventDateLabel, width / 2, 318, width - 160);
+  ctx.fillStyle = '#64748b';
+  ctx.font = '21px system-ui, -apple-system, sans-serif';
+  drawIconWithCenteredText(ctx, 'calendar', data.eventDateLabel, width / 2, 316, width - 160);
   if (data.eventLocation) {
-    drawIconWithCenteredText(ctx, 'pin', data.eventLocation, width / 2, 354, width - 160);
+    drawIconWithCenteredText(ctx, 'pin', data.eventLocation, width / 2, 352, width - 160);
   }
 
-  // Divider
-  ctx.strokeStyle = '#cbd5e1';
-  ctx.setLineDash([10, 10]);
-  ctx.beginPath();
-  ctx.moveTo(84, 385);
-  ctx.lineTo(width - 84, 385);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Participant
-  ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
-  ctx.fillText('PARTICIPANTE CONFIRMADO', width / 2, 435);
-
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 32px system-ui, -apple-system, sans-serif';
-  wrapCanvasText(ctx, data.participantName, width / 2, 482, width - 170, 38);
-
-  // QR Code
+  // QR Code inside bordered rounded container (matches on-screen card)
   const qrDataUrl = await QRCode.toDataURL(data.qrPayload, {
-    width: 380,
+    width: 360,
     margin: 2,
     color: {
       dark: '#0f172a',
@@ -200,23 +176,34 @@ async function renderEventTicketCanvas(
     qrImg.src = qrDataUrl;
   });
 
-  ctx.drawImage(qrImg, (width - 380) / 2, 540, 380, 380);
+  const qrBoxSize = 392;
+  const qrBoxX = (width - qrBoxSize) / 2;
+  const qrBoxY = 396;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 24);
+  ctx.fill();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.drawImage(qrImg, (width - 360) / 2, qrBoxY + 16, 360, 360);
 
   // Confirmation Code
   ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
-  ctx.fillText('CÓDIGO DE CONFIRMAÇÃO', width / 2, 970);
+  ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
+  ctx.fillText('CÓDIGO DO INGRESSO', width / 2, 850);
 
   ctx.fillStyle = accent;
-  ctx.font = 'bold 46px monospace';
-  ctx.fillText(formatConfirmationCode(data.confirmationCode), width / 2, 1028);
+  ctx.font = 'bold 52px monospace';
+  ctx.fillText(formatConfirmationCode(data.confirmationCode), width / 2, 912);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '18px system-ui, -apple-system, sans-serif';
   ctx.fillText(
     'Apresente este QR Code ou código na recepção do evento',
     width / 2,
-    1085,
+    972,
   );
 
   return canvas;
