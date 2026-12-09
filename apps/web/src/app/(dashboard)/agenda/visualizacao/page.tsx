@@ -325,7 +325,7 @@ export default function AgendaVisualizacaoPage() {
             />
           }
         >
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 items-end">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
           <FilterSelect
             label={t('filter.statusLabel')}
             value={filterState.status}
