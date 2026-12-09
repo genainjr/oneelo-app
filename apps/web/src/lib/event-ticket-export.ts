@@ -157,12 +157,12 @@ async function renderEventTicketCanvas(
   ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
   wrapCanvasText(ctx, data.eventTitle, width / 2, 234, width - 170, 42);
 
-  // Date & Location
+  // Date & Location with vector icons
   ctx.fillStyle = '#475569';
-  ctx.font = '24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(data.eventDateLabel, width / 2, 322);
+  ctx.font = '23px system-ui, -apple-system, sans-serif';
+  drawIconWithCenteredText(ctx, 'calendar', data.eventDateLabel, width / 2, 318, width - 160);
   if (data.eventLocation) {
-    ctx.fillText(data.eventLocation, width / 2, 356);
+    drawIconWithCenteredText(ctx, 'pin', data.eventLocation, width / 2, 354, width - 160);
   }
 
   // Divider
@@ -326,6 +326,57 @@ export async function printEventTicketPdf(
   } else {
     triggerPrint();
   }
+}
+
+function drawIconWithCenteredText(
+  ctx: CanvasRenderingContext2D,
+  kind: 'calendar' | 'pin',
+  text: string,
+  centerX: number,
+  baselineY: number,
+  maxWidth: number,
+) {
+  const iconSize = 18;
+  const gap = 8;
+  const textWidth = Math.min(ctx.measureText(text).width, maxWidth - iconSize - gap);
+  const totalWidth = iconSize + gap + textWidth;
+  const startX = centerX - totalWidth / 2;
+  const topY = baselineY - 15;
+
+  ctx.save();
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'calendar') {
+    ctx.beginPath();
+    ctx.roundRect(startX + 1, topY + 2, 16, 14, 2.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(startX + 5, topY);
+    ctx.lineTo(startX + 5, topY + 4);
+    ctx.moveTo(startX + 13, topY);
+    ctx.lineTo(startX + 13, topY + 4);
+    ctx.moveTo(startX + 1, topY + 7);
+    ctx.lineTo(startX + 17, topY + 7);
+    ctx.stroke();
+  } else {
+    const cx = startX + 9;
+    ctx.beginPath();
+    ctx.arc(cx, topY + 7, 5.5, Math.PI, 0, false);
+    ctx.quadraticCurveTo(cx + 5.5, topY + 12, cx, topY + 17);
+    ctx.quadraticCurveTo(cx - 5.5, topY + 12, cx - 5.5, topY + 7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, topY + 7, 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.textAlign = 'left';
+  ctx.fillText(text, startX + iconSize + gap, baselineY, maxWidth - iconSize - gap);
+  ctx.textAlign = 'center';
 }
 
 function wrapCanvasText(
