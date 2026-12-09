@@ -22,6 +22,7 @@ async function main() {
   await prisma.escalaDiaFuncaoOculta.deleteMany();
   await prisma.escalaDia.deleteMany();
   await prisma.escala.deleteMany();
+  await prisma.eventoInscricao.deleteMany();
   await prisma.eventoMinisterio.deleteMany();
   await prisma.evento.deleteMany();
   await prisma.ministerioMembroFuncao.deleteMany();

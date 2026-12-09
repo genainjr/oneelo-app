@@ -8,6 +8,7 @@ import { SiteHeader } from '@/components/public-site/site-header';
 import { SiteHero } from '@/components/public-site/site-hero';
 import { SiteSchedulesSection } from '@/components/public-site/site-schedules-section';
 import { SiteNewsSection } from '@/components/public-site/site-news-section';
+import { SiteEventsSection } from '@/components/public-site/site-events-section';
 import {
   hasAboutContent,
   SiteAboutSection,
@@ -57,6 +58,8 @@ export default async function PublicTenantHomePage({
   const hasAbout = hasAboutContent(site.config);
   const hasLocation = hasLocationContent(site.tenant, site.config);
   const hasGiving = Boolean(site.pix);
+  const events = site.events ?? [];
+  const hasEvents = events.length > 0;
   const whatsappHref = buildWhatsappLink(
     site.config?.whatsappAtendimento || site.tenant.telefone,
     site.tenant.nome,
@@ -74,6 +77,7 @@ export default async function PublicTenantHomePage({
         hasAbout={hasAbout}
         hasLocation={hasLocation}
         hasGiving={hasGiving}
+        hasEvents={hasEvents}
         basePath={basePath}
         membersLoginHref={membersLoginHref}
       />
@@ -85,6 +89,7 @@ export default async function PublicTenantHomePage({
           hasSchedules={hasSchedules}
           schedules={site.schedules}
           hasNews={hasNews}
+          hasEvents={hasEvents}
           hasAbout={hasAbout}
           hasLocation={hasLocation}
           basePath={basePath}
@@ -92,6 +97,12 @@ export default async function PublicTenantHomePage({
         />
 
         <SiteSchedulesSection schedules={site.schedules} />
+
+        <SiteEventsSection
+          slug={site.tenant.slug}
+          events={events}
+          basePath={basePath}
+        />
 
         <SiteWelcomeSection
           churchName={site.tenant.nome}

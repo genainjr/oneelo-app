@@ -9,9 +9,15 @@ import {
   ListChecks,
   LoaderCircle,
   MapPin,
+  QrCode,
   Share2,
+  Ticket,
   TriangleAlert,
+  Users,
 } from 'lucide-react';
+import { EventoTicketModal } from '@/components/app/evento-ticket-modal';
+import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal';
+import { EventoQrScannerModal } from '@/components/app/evento-qr-scanner-modal';
 import { endOfWeek, startOfWeek } from 'date-fns';
 import { useEventos } from '@/hooks/use-eventos';
 import { useMinisterios } from '@/hooks/use-ministerios';
@@ -94,9 +100,16 @@ export default function AgendaVisualizacaoPage() {
     [],
   );
 
-  const { eventos, loading, error, filter, applyFilter, refetch } = useEventos(initialFilter);
+  const { eventos, loading, error, filter, applyFilter, refetch, confirmarPresenca, cancelarMinhaInscricao } = useEventos(initialFilter);
   const { ministerios } = useMinisterios();
   const { user } = useAuthUser();
+  const tReg = useTranslations('eventRegistrations');
+  const [ticketModalEvento, setTicketModalEvento] = useState<Evento | null>(null);
+  const [inscricoesModalEvento, setInscricoesModalEvento] = useState<Evento | null>(null);
+  const [scannerModalEvento, setScannerModalEvento] = useState<Evento | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [registrationFeedback, setRegistrationFeedback] = useState<string | null>(null);
+  const [renderNowTs] = useState(() => Date.now());
 
   useEffect(() => {
     if (user?.tenant?.nome) {
@@ -243,7 +256,7 @@ export default function AgendaVisualizacaoPage() {
     <div className="p-6">
       <div className="no-print space-y-6">
         <PageHeader
-          title={t('view.pageTitle')}
+          title={t('pageTitle')}
           description={t('view.pageDescription')}
           action={(
             <div className="flex items-center gap-2">
@@ -312,7 +325,7 @@ export default function AgendaVisualizacaoPage() {
             />
           }
         >
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 items-end">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
           <FilterSelect
             label={t('filter.statusLabel')}
             value={filterState.status}
@@ -383,62 +396,145 @@ export default function AgendaVisualizacaoPage() {
               const statusLabel = STATUS_EVENTO_LABEL[evento.status] || evento.status;
 
               return (
-                <EntityCard key={evento.id} className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div className="min-w-0 space-y-2">
-                      <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
-                        {evento.titulo}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${statusClass}`}>
-                          {statusLabel}
-                        </span>
-                        <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
-                          {t(`event.type.${evento.tipo}` as any)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {evento.descricao && (
-                      <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{evento.descricao}</p>
-                    )}
-
-                    <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 xl:grid-cols-4">
-                      <span className="inline-flex min-w-0 items-center gap-1.5">
-                        <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                        <span className="truncate">{t('event.start')}: {formatDate(evento.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                <EntityCard key={evento.id} className="flex flex-col gap-3 p-4 sm:p-5">
+                  <div className="min-w-0 space-y-2">
+                    <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
+                      {evento.titulo}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${statusClass}`}>
+                        {statusLabel}
                       </span>
-                      {evento.dataFim && (
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="truncate">{t('event.end')}: {formatDate(evento.dataFim, 'dd/MM/yyyy HH:mm')}</span>
-                        </span>
-                      )}
-                      {evento.local && (
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="truncate">{evento.local}</span>
-                        </span>
-                      )}
-                      {evento.ministerios?.length ? (
-                        <span className="inline-flex min-w-0 items-start gap-1.5 sm:col-span-2 xl:col-span-1">
-                          <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="min-w-0 break-words">
-                            {t('event.ministerios')}: {evento.ministerios.map((item) => item.ministerio?.nome).filter(Boolean).join(', ')}
+                      <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
+                        {t(`event.type.${evento.tipo}` as any)}
+                      </span>
+                      {evento.aceitaInscricao && (
+                        evento.vagasRestantes !== null && evento.vagasRestantes !== undefined ? (
+                          <span
+                            className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
+                              evento.vagasRestantes === 0
+                                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            {evento.vagasRestantes === 0
+                              ? tReg('spotsFull')
+                              : tReg('spotsRemaining', { count: evento.vagasRestantes })}
                           </span>
-                        </span>
-                      ) : null}
+                        ) : (
+                          <span className="inline-flex shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                            {tReg('openRegistrations')}
+                          </span>
+                        )
+                      )}
                     </div>
                   </div>
 
-                  {evento.status === 'AGENDADO' && (
-                    <div className="flex shrink-0 items-center justify-end self-end pt-2 md:self-auto md:pt-0">
+                  {evento.descricao && (
+                    <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{evento.descricao}</p>
+                  )}
+
+                  <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 lg:grid-cols-4">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                      <span className="break-words">{t('event.start')}: {formatDate(evento.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                    </span>
+                    {evento.dataFim && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span className="break-words">{t('event.end')}: {formatDate(evento.dataFim, 'dd/MM/yyyy HH:mm')}</span>
+                      </span>
+                    )}
+                    {evento.local && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span className="break-words">{evento.local}</span>
+                      </span>
+                    )}
+                    {evento.ministerios?.length ? (
+                      <span className="inline-flex min-w-0 items-start gap-1.5 sm:col-span-2 lg:col-span-1">
+                        <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span className="min-w-0 break-words">
+                          {t('event.ministerios')}: {evento.ministerios.map((item) => item.ministerio?.nome).filter(Boolean).join(', ')}
+                        </span>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-start gap-2 border-t border-gray-100 pt-3">
+                    {evento.aceitaInscricao && evento.canManageInscricoes && (
+                      <button
+                        type="button"
+                        onClick={() => setInscricoesModalEvento(evento)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-accent-soft-border bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink hover:bg-accent-soft-hover"
+                      >
+                        <Users className="h-3.5 w-3.5 shrink-0" />
+                        {tReg('manageRegistrations')}
+                      </button>
+                    )}
+
+                    {evento.aceitaInscricao && evento.canManageInscricoes && evento.status === 'AGENDADO' && (
+                      <button
+                        type="button"
+                        onClick={() => setScannerModalEvento(evento)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-xs hover:bg-brand-hover"
+                        title="Abrir leitor de QR Code para check-in na portaria"
+                      >
+                        <QrCode className="h-3.5 w-3.5 shrink-0" />
+                        Check-in QR
+                      </button>
+                    )}
+
+                    {evento.aceitaInscricao && evento.status === 'AGENDADO' && (
+                      evento.minhaInscricao ? (
+                        <button
+                          type="button"
+                          onClick={() => setTicketModalEvento(evento)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+                        >
+                          <QrCode className="h-3.5 w-3.5 shrink-0" />
+                          {tReg('viewTicket')} ({evento.minhaInscricao.codigoConfirmacao})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={
+                            confirmingId === evento.id ||
+                            evento.vagasRestantes === 0 ||
+                            Boolean(
+                              evento.inscricoesEncerramEm &&
+                                new Date(evento.inscricoesEncerramEm).getTime() < renderNowTs,
+                            )
+                          }
+                          onClick={async () => {
+                            setConfirmingId(evento.id);
+                            setRegistrationFeedback(null);
+                            try {
+                              await confirmarPresenca(evento.id);
+                              setRegistrationFeedback('Presença confirmada!');
+                            } catch (err) {
+                              setRegistrationFeedback(
+                                err instanceof Error ? err.message : 'Não foi possível confirmar presença.',
+                              );
+                            } finally {
+                              setConfirmingId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-sm hover:bg-brand-hover disabled:opacity-50"
+                        >
+                          <Ticket className="h-3.5 w-3.5 shrink-0" />
+                          {confirmingId === evento.id ? 'Confirmando...' : tReg('confirmPresence')}
+                        </button>
+                      )
+                    )}
+
+                    {evento.status === 'AGENDADO' && (
                       <AddToCalendarButton
                         event={mapEventoToCalendarEvent(evento)}
                         variant="secondary"
                       />
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </EntityCard>
               );
             })}
@@ -451,6 +547,49 @@ export default function AgendaVisualizacaoPage() {
         event={deepLinkCalendarEvent}
         onClose={() => setDeepLinkCalendarEvent(null)}
       />
+
+      <EventoTicketModal
+        open={Boolean(ticketModalEvento && ticketModalEvento.minhaInscricao)}
+        onClose={() => setTicketModalEvento(null)}
+        organizationName={tenantName}
+        organizationLogoUrl={tenantLogoUrl}
+        tenantSlug={user?.tenant?.slug}
+        evento={ticketModalEvento}
+        inscricao={ticketModalEvento?.minhaInscricao ?? null}
+        onCancelRegistration={async (id) => {
+          await cancelarMinhaInscricao(id);
+        }}
+      />
+
+      <EventoInscricoesModal
+        open={Boolean(inscricoesModalEvento)}
+        onClose={() => setInscricoesModalEvento(null)}
+        eventoId={inscricoesModalEvento?.id ?? null}
+        eventoTitulo={inscricoesModalEvento?.titulo ?? ''}
+        onChanged={() => void refetch()}
+      />
+
+      <EventoQrScannerModal
+        open={Boolean(scannerModalEvento)}
+        onClose={() => setScannerModalEvento(null)}
+        eventoTitulo={scannerModalEvento?.titulo ?? ''}
+        onCheckin={async (payload) => {
+          const res = await api.post<{
+            alreadyCheckedIn: boolean;
+            checkedInAt: string;
+            message: string;
+            inscricao: { nome: string; codigoConfirmacao: string };
+          }>(`/api/eventos/${scannerModalEvento!.id}/checkin`, payload);
+          void refetch();
+          return res;
+        }}
+      />
+
+      {registrationFeedback ? (
+        <div className="fixed bottom-4 right-4 z-40 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+          {registrationFeedback}
+        </div>
+      ) : null}
 
       {!loading && sortedEventos.length > 0 && (
         <div className="print-area print-document print-document--agenda hidden" aria-hidden="true">

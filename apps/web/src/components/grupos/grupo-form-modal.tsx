@@ -50,6 +50,7 @@ interface GrupoFormModalProps {
   onSaved: () => void;
   grupo?: GrupoListItem | null;
   singularLabel: string;
+  createTitle?: string;
 }
 
 export function GrupoFormModal({
@@ -58,6 +59,7 @@ export function GrupoFormModal({
   onSaved,
   grupo,
   singularLabel,
+  createTitle,
 }: GrupoFormModalProps) {
   const isEditing = Boolean(grupo);
 
@@ -173,7 +175,7 @@ export function GrupoFormModal({
       <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
           <h2 id="grupo-form-modal-title" className="text-base font-semibold text-gray-900">
-            {isEditing ? `Editar ${singularLabel}` : `Novo ${singularLabel}`}
+            {isEditing ? `Editar ${singularLabel}` : createTitle ?? `Novo ${singularLabel}`}
           </h2>
           <button
             type="button"

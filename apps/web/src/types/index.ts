@@ -32,7 +32,9 @@ export type PlanFeatureKey =
   | 'memberCardIndividual'
   | 'memberCardBatchA4'
   | 'documentCenter'
-  | 'gruposCrescimento';
+  | 'gruposCrescimento'
+  | 'eventRegistrationInternal'
+  | 'eventRegistrationPublic';
 
 export type PlanLimitKey =
   | 'maxActiveMembers'
@@ -57,6 +59,8 @@ export interface PlanCapabilities {
   memberCardBatchA4: boolean;
   documentCenter: boolean;
   gruposCrescimento: boolean;
+  eventRegistrationInternal: boolean;
+  eventRegistrationPublic: boolean;
 }
 
 export type GroupTerminology =
@@ -269,6 +273,7 @@ export type StatusDocumentJob = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED
 export interface DocumentJobDetalhes {
   titulo: string;
   subtitulo?: string;
+  modulo?: 'grupos' | 'financeiro' | string | null;
   fotoUrl?: string | null;
   cargo?: string | null;
   matricula?: string | null;
@@ -471,6 +476,8 @@ export interface MinhaEscalaItem extends EscalaItem {
 
 export type StatusEvento = 'AGENDADO' | 'REALIZADO' | 'CANCELADO';
 export type EventoTipo = 'GERAL' | 'MINISTERIO' | 'REUNIAO_INTERNA';
+export type OrigemInscricaoEvento = 'MEMBRO' | 'PUBLICO';
+export type StatusInscricaoEvento = 'CONFIRMADA' | 'PRESENTE' | 'CANCELADA';
 
 export interface EventoMinisterio {
   eventoId: string;
@@ -484,6 +491,94 @@ export interface EventoMinisterioInput {
   requerEscala: boolean;
 }
 
+export interface EventoInscricaoResumoUsuario {
+  id: string;
+  codigoConfirmacao: string;
+  ticketToken: string;
+  status: StatusInscricaoEvento;
+  checkedInAt?: string | null;
+  createdAt: string;
+}
+
+export interface EventoInscricao {
+  id: string;
+  tenantId: string;
+  eventoId: string;
+  membroId?: string | null;
+  userId?: string | null;
+  codigoConfirmacao: string;
+  ticketToken?: string;
+  origem: OrigemInscricaoEvento;
+  nome: string;
+  whatsapp?: string | null;
+  email?: string | null;
+  observacao?: string | null;
+  desejaContatoPastoral: boolean;
+  convertidoVisitanteEm?: string | null;
+  visitanteMembroId?: string | null;
+  status: StatusInscricaoEvento;
+  checkedInAt?: string | null;
+  checkedInByUserId?: string | null;
+  cancelledAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  contactsMasked?: boolean;
+}
+
+export interface EventoInscricoesResumo {
+  totalConfirmadas: number;
+  totalPresentes: number;
+  totalCanceladas: number;
+  totalAtivas: number;
+  vagasRestantes: number | null;
+  interessadosContato?: number;
+}
+
+export interface EventoInscricoesListResponse {
+  evento: Pick<
+    Evento,
+    | 'id'
+    | 'titulo'
+    | 'tipo'
+    | 'status'
+    | 'dataInicio'
+    | 'dataFim'
+    | 'local'
+    | 'aceitaInscricao'
+    | 'permitirInscricaoPublica'
+    | 'limiteVagas'
+    | 'inscricoesEncerramEm'
+    | 'exigirCheckin'
+  >;
+  canManagePastoralConversion: boolean;
+  canExport: boolean;
+  contactsMasked: boolean;
+  resumo: EventoInscricoesResumo;
+  inscricoes: EventoInscricao[];
+}
+
+export interface MinhaInscricaoEvento {
+  id: string;
+  codigoConfirmacao: string;
+  ticketToken: string;
+  status: StatusInscricaoEvento;
+  checkedInAt?: string | null;
+  createdAt: string;
+  evento: Pick<
+    Evento,
+    | 'id'
+    | 'titulo'
+    | 'descricao'
+    | 'local'
+    | 'tipo'
+    | 'dataInicio'
+    | 'dataFim'
+    | 'status'
+    | 'exigirCheckin'
+    | 'bannerUrl'
+  >;
+}
+
 export interface Evento {
   id: string;
   tenantId: string;
@@ -494,6 +589,17 @@ export interface Evento {
   dataInicio: string;
   dataFim?: string;
   status: StatusEvento;
+  aceitaInscricao?: boolean;
+  permitirInscricaoPublica?: boolean;
+  bannerUrl?: string | null;
+  bannerKey?: string | null;
+  limiteVagas?: number | null;
+  inscricoesEncerramEm?: string | null;
+  exigirCheckin?: boolean;
+  vagasOcupadas?: number;
+  vagasRestantes?: number | null;
+  minhaInscricao?: EventoInscricaoResumoUsuario | null;
+  canManageInscricoes?: boolean;
   createdAt: string;
   updatedAt: string;
   ministerios?: EventoMinisterio[];

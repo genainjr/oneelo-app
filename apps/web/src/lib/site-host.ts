@@ -95,5 +95,21 @@ export function isCustomDomainAllowedPath(pathname: string): boolean {
     return !rest.includes('/');
   }
 
+  if (pathname.startsWith('/eventos/')) {
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments.length === 2 && segments[0] === 'eventos' && segments[1].length > 0) {
+      return true;
+    }
+    if (
+      segments.length === 4 &&
+      segments[0] === 'eventos' &&
+      segments[1].length > 0 &&
+      segments[2] === 'ingresso' &&
+      segments[3].length > 0
+    ) {
+      return true;
+    }
+  }
+
   return false;
 }

@@ -776,4 +776,181 @@ describe('WebsiteService', () => {
       );
     });
   });
+
+  describe('Public Events Registration (FT-030)', () => {
+    const futureEventDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
+
+    it('omite lista de eventos públicos para plano BASICO e inclui para PROFISSIONAL', async () => {
+      (mockPrisma as any).evento = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'evt-1',
+            titulo: 'Culto Especial',
+            descricao: null,
+            dataInicio: futureEventDate,
+            dataFim: null,
+            local: 'Templo',
+            status: 'AGENDADO',
+            bannerUrl: null,
+            aceitaInscricao: true,
+            permitirInscricaoPublica: true,
+            limiteVagas: 50,
+            inscricoesEncerramEm: null,
+            exigirCheckin: true,
+          },
+        ]),
+      };
+      (mockPrisma as any).eventoInscricao = {
+        groupBy: jest.fn().mockResolvedValue([]),
+      };
+
+      mockPrisma.tenant.findUnique.mockResolvedValueOnce({
+        ...tenantFixture,
+        plano: Plano.BASICO,
+      });
+      const resBasico = await service.getPublicSiteData('igreja-esperanca');
+      expect(resBasico.events).toEqual([]);
+
+      mockPrisma.tenant.findUnique.mockResolvedValueOnce({
+        ...tenantFixture,
+        plano: Plano.PROFISSIONAL,
+      });
+      const resPro = await service.getPublicSiteData('igreja-esperanca');
+      expect(resPro.events).toHaveLength(1);
+      expect(resPro.events[0].vagasRestantes).toBe(50);
+    });
+
+    it('retorna honeypot silencioso sem gravar no banco quando website for preenchido', async () => {
+      const res = await service.registerPublicForEvent(
+        'igreja-esperanca',
+        'evt-1',
+        {
+          nome: 'Bot Spam',
+          whatsapp: '+5511999990000',
+          website: 'https://spam.example.com',
+        },
+        '127.0.0.1',
+      );
+      expect(res).toEqual({ honeypot: true, created: false, ticket: null });
+    });
+
+    it('permite inscrição de familiar no mesmo WhatsApp com nome distinto e retorna 409 para duplicado', async () => {
+      const txMock = {
+        $queryRaw: jest.fn().mockResolvedValue([{ id: 'evt-1' }]),
+        evento: {
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'evt-1',
+            status: 'AGENDADO',
+            tipo: 'GERAL',
+            aceitaInscricao: true,
+            permitirInscricaoPublica: true,
+            limiteVagas: 10,
+            dataInicio: futureEventDate,
+            dataFim: null,
+            inscricoesEncerramEm: null,
+          }),
+        },
+        eventoInscricao: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          findUnique: jest.fn().mockResolvedValue(null),
+          count: jest.fn().mockResolvedValue(1),
+          create: jest.fn().mockResolvedValue({
+            id: 'insc-fam-2',
+            codigoConfirmacao: 'EVT-9999',
+            ticketToken: 'tok-fam-2',
+            nome: 'Maria Filho',
+            status: 'CONFIRMADA',
+            createdAt: new Date(),
+          }),
+        },
+      };
+      (mockPrisma as any).$transaction = jest.fn((fn: any) => fn(txMock));
+      mockPrisma.tenant.findUnique.mockResolvedValue({
+        ...tenantFixture,
+        plano: Plano.PROFISSIONAL,
+      });
+
+      const created = await service.registerPublicForEvent(
+        'igreja-esperanca',
+        'evt-1',
+        {
+          nome: 'Maria Filho',
+          whatsapp: '(11) 99999-1234',
+        },
+        '127.0.0.1',
+      );
+      expect(created.created).toBe(true);
+      expect(created.ticket?.codigoConfirmacao).toBe('EVT-9999');
+
+      txMock.eventoInscricao.findFirst.mockResolvedValueOnce({
+        id: 'insc-fam-2',
+        codigoConfirmacao: 'EVT-9999',
+        ticketToken: 'tok-fam-2',
+        nome: 'Maria Filho',
+        status: 'CONFIRMADA',
+      });
+      await expect(
+        service.registerPublicForEvent(
+          'igreja-esperanca',
+          'evt-1',
+          {
+            nome: 'Maria Filho',
+            whatsapp: '(11) 99999-1234',
+          },
+          '127.0.0.1',
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('resgata e autocancela ingresso público validando WhatsApp E.164', async () => {
+      mockPrisma.tenant.findUnique.mockResolvedValue({
+        ...tenantFixture,
+        plano: Plano.PROFISSIONAL,
+      });
+      (mockPrisma as any).eventoInscricao = {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'insc-1',
+            codigoConfirmacao: 'EVT-1111',
+            ticketToken: 'tok-1',
+            nome: 'Carlos Silva',
+            nomeNormalizado: 'carlos silva',
+            status: 'CONFIRMADA',
+            checkedInAt: null,
+            createdAt: new Date(),
+          },
+        ]),
+        findFirst: jest.fn().mockResolvedValue({
+          id: 'insc-1',
+          whatsapp: '+5511988887777',
+          status: 'CONFIRMADA',
+          evento: {
+            status: 'AGENDADO',
+            dataInicio: futureEventDate,
+          },
+        }),
+        update: jest.fn().mockResolvedValue({ id: 'insc-1', status: 'CANCELADA' }),
+      };
+
+      const found = await service.lookupPublicTickets('igreja-esperanca', 'evt-1', {
+        whatsapp: '11988887777',
+        identificador: 'Carlos',
+      });
+      expect(found.tickets).toHaveLength(1);
+
+      await expect(
+        service.cancelPublicTicket('igreja-esperanca', 'evt-1', 'tok-1', {
+          whatsapp: '11900000000',
+        }),
+      ).rejects.toThrow();
+
+      const cancelled = await service.cancelPublicTicket(
+        'igreja-esperanca',
+        'evt-1',
+        'tok-1',
+        { whatsapp: '11988887777' },
+      );
+      expect(cancelled.cancelled).toBe(true);
+    });
+  });
 });

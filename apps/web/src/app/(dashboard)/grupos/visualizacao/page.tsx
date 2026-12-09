@@ -1,14 +1,17 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Calendar,
+  ClipboardCheck,
   Clock,
   Home,
   Loader2,
+  LoaderCircle,
   MapPin,
-  Sparkles,
+  Share2,
   UserCheck,
+  UserPlus,
   Users,
   Users2,
 } from 'lucide-react';
@@ -19,11 +22,22 @@ import { EmptyState } from '@/components/app/empty-state';
 import { PlanRestrictedNotice } from '@/components/app/plan-upgrade-gate';
 import { FilterActions, FilterShell } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
+import {
+  ExportShareErrorBanner,
+  ExportSharePreparedBanner,
+} from '@/components/app/export-share-dialog';
+import { GrupoUnassignedMembersModal } from '@/components/grupos/grupo-unassigned-members-modal';
+import { useDocumentShare } from '@/hooks/use-document-share';
 import { useFilterState } from '@/hooks/use-filter-state';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 import {
+  buildGruposSummaryCards,
+  type GruposSummaryCardKey,
+} from '@/lib/grupos-summary-cards';
+import {
   getGrupoEncontros,
+  useGruposMetrics,
   useGruposVisualizacao,
   type GrupoEncontroItem,
 } from '@/hooks/use-grupos';
@@ -108,9 +122,68 @@ export default function GruposVisualizacaoPage() {
   const [historyById, setHistoryById] = useState<Record<string, GrupoEncontroItem[]>>({});
   const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null);
   const [historyErrorId, setHistoryErrorId] = useState<string | null>(null);
+  const [unassignedModalOpen, setUnassignedModalOpen] = useState(false);
 
   const { items: rawItems, loading, error, refetch } =
     useGruposVisualizacao(isPlanEnabled);
+  const canSharePdf = isAdminOrStaff || myLeaderGroupIds.size > 0;
+  const {
+    metrics,
+    loading: loadingMetrics,
+    refetch: refetchMetrics,
+  } = useGruposMetrics(isPlanEnabled && canSharePdf);
+  const exportFilter = useMemo(
+    () => ({
+      ...(appliedFilters.search.trim()
+        ? { search: appliedFilters.search.trim() }
+        : {}),
+      ...(appliedFilters.perfil ? { perfil: appliedFilters.perfil } : {}),
+      ...(onlyMyGroups ? { onlyMyGroups: 'true' } : {}),
+    }),
+    [appliedFilters.perfil, appliedFilters.search, onlyMyGroups],
+  );
+  const myGroupIds = useMemo(
+    () => new Set((user?.membro?.grupos ?? []).map((g) => g.grupoId)),
+    [user?.membro?.grupos],
+  );
+  const items = useMemo(
+    () =>
+      rawItems.filter((g) => {
+        if (
+          appliedFilters.perfil &&
+          !(g.perfis ?? ['MISTO']).includes(appliedFilters.perfil)
+        ) {
+          return false;
+        }
+        if (appliedFilters.search.trim()) {
+          const q = appliedFilters.search.trim().toLowerCase();
+          const hay = `${g.nome} ${g.bairro ?? ''} ${g.cidade ?? ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }),
+    [rawItems, appliedFilters.perfil, appliedFilters.search],
+  );
+  const displayed = useMemo(
+    () =>
+      onlyMyGroups ? items.filter((g) => myGroupIds.has(g.id)) : items,
+    [items, myGroupIds, onlyMyGroups],
+  );
+  const {
+    exporting,
+    exportError,
+    preparedFiles,
+    handleExportPdf,
+    handleFallbackShare,
+    downloadAllFiles,
+  } = useDocumentShare({
+    endpoint: '/api/grupos/exportacao',
+    filter: exportFilter,
+    tenantLogoUrl: user?.tenant?.logoUrl ?? null,
+    documentTitle: `Saúde — ${groupLabels.plural}`,
+    defaultPdfFileName: 'saude-grupos.pdf',
+    resetDependencies: [displayed],
+  });
 
   const toggleMembers = useCallback((grupoId: string) => {
     setExpandedMembersId((current) => (current === grupoId ? null : grupoId));
@@ -154,35 +227,46 @@ export default function GruposVisualizacaoPage() {
     );
   }
 
-  const items = rawItems.filter((g) => {
-    if (appliedFilters.perfil && !(g.perfis ?? ['MISTO']).includes(appliedFilters.perfil)) return false;
-    if (appliedFilters.search.trim()) {
-      const q = appliedFilters.search.trim().toLowerCase();
-      const hay = `${g.nome} ${g.bairro ?? ''} ${g.cidade ?? ''}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+  const hasAnyExpanded = expandedMembersId !== null || expandedHistoryId !== null;
+  const summaryCards = buildGruposSummaryCards({ metrics, isAdminOrStaff });
+  const summaryCardMeta: Record<
+    GruposSummaryCardKey,
+    {
+      title: string;
+      description: string;
+      icon: React.ReactNode;
+      onClick?: () => void;
     }
-    return true;
-  });
-
-  const myGroupIds = new Set((user?.membro?.grupos ?? []).map((g) => g.grupoId));
-  const displayed = onlyMyGroups
-    ? items.filter((g) => myGroupIds.has(g.id))
-    : items;
-
-  const totalMembros = rawItems.reduce(
-    (acc, g) => acc + (g.activeMembersCount ?? g.membros?.length ?? 0),
-    0,
-  );
-  const totalLideres = new Set(
-    rawItems.flatMap((g) =>
-      (g.membros ?? [])
-        .filter((m) => m.role === 'LEADER' || m.role === 'CO_LEADER')
-        .map((m) => m.membroId),
-    ),
-  ).size;
-  const totalSemanais = rawItems.filter(
-    (g) => (g.frequencia ?? 'SEMANAL') === 'SEMANAL',
-  ).length;
+  > = {
+    gruposAtivos: {
+      title: groupLabels.activePlural,
+      description: isAdminOrStaff
+        ? t('kpiActiveGroupsDesc')
+        : t('kpiActiveGroupsLedDesc'),
+      icon: <Users2 className="h-5 w-5" />,
+    },
+    mediaPresencaSemana: {
+      title: t('kpiAvgAttendance'),
+      description: t('kpiAvgAttendanceDesc'),
+      icon: <ClipboardCheck className="h-5 w-5" />,
+    },
+    visitantesSemana: {
+      title: t('kpiVisitorsWeek'),
+      description: t('kpiVisitorsWeekDesc'),
+      icon: <UserPlus className="h-5 w-5" />,
+    },
+    relatoriosPendentes: {
+      title: t('kpiPendingReports'),
+      description: t('kpiPendingReportsDesc'),
+      icon: <Clock className="h-5 w-5" />,
+    },
+    membrosSemGrupo: {
+      title: groupLabels.unassignedLabel,
+      description: t('kpiUnassignedMembersDesc'),
+      icon: <Users className="h-5 w-5" />,
+      onClick: () => setUnassignedModalOpen(true),
+    },
+  };
 
   return (
     <div className="p-6 space-y-6">
@@ -190,55 +274,85 @@ export default function GruposVisualizacaoPage() {
         title={groupLabels.plural}
         description={t('subtitle')}
         action={
-          myGroupIds.size > 0 ? (
-            <button
-              type="button"
-              onClick={() => setOnlyMyGroups((v) => !v)}
-              className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                onlyMyGroups
-                  ? 'border-brand bg-brand text-brand-foreground'
-                  : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
-              }`}
-            >
-              {onlyMyGroups ? 'Mostrando meus grupos' : 'Filtrar meus grupos'}
-            </button>
+          myGroupIds.size > 0 || canSharePdf ? (
+            <div className="flex items-center gap-2">
+              {myGroupIds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setOnlyMyGroups((v) => !v)}
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    onlyMyGroups
+                      ? 'border-brand bg-brand text-brand-foreground'
+                      : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {onlyMyGroups ? 'Mostrando meus grupos' : 'Filtrar meus grupos'}
+                </button>
+              )}
+              {canSharePdf && (
+                <button
+                  type="button"
+                  onClick={() => void handleExportPdf()}
+                  disabled={loading || displayed.length === 0 || exporting !== null}
+                  aria-label="Compartilhar"
+                  title="Compartilhar"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-brand-foreground hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {exporting ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Share2 className="h-4 w-4" />
+                  )}
+                </button>
+              )}
+            </div>
           ) : undefined
         }
       />
 
-      {/* Resumo no topo seguindo padrão de Ministérios Visualização */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title={groupLabels.shortPlural}
-          value={rawItems.length}
-          icon={<Users2 className="h-5 w-5" />}
-          color="brand"
-        />
-        <StatCard
-          title="Membros"
-          value={totalMembros}
-          icon={<Users className="h-5 w-5" />}
-          color="blue"
-        />
-        <StatCard
-          title="Encontros Semanais"
-          value={totalSemanais}
-          icon={<Calendar className="h-5 w-5" />}
-          color="emerald"
-        />
-        <StatCard
-          title="Líderes e Co-líderes"
-          value={totalLideres}
-          icon={<Sparkles className="h-5 w-5" />}
-          color="amber"
-        />
-      </div>
+      <ExportSharePreparedBanner
+        preparedFiles={preparedFiles}
+        onShare={handleFallbackShare}
+        onDownload={downloadAllFiles}
+      />
+
+      <ExportShareErrorBanner error={exportError} />
+
+      {/* KPIs de Saúde dos Grupos (ADMIN, STAFF, Líder e Co-líder) */}
+      {canSharePdf && (
+        <div
+          className={
+            isAdminOrStaff
+              ? 'grid gap-3 sm:grid-cols-2 xl:grid-cols-5'
+              : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
+          }
+        >
+          {summaryCards.map((card) => {
+            const meta = summaryCardMeta[card.key];
+            return (
+              <StatCard
+                key={card.key}
+                title={meta.title}
+                value={card.value}
+                description={meta.description}
+                icon={meta.icon}
+                color={card.color}
+                loading={loadingMetrics}
+                onClick={meta.onClick}
+              />
+            );
+          })}
+        </div>
+      )}
 
       <FilterShell
         actions={
           <FilterActions
             onClear={handleClear}
-            onReload={() => void refetch()}
+            onReload={() => {
+              void refetch();
+              if (canSharePdf) void refetchMetrics();
+            }}
             loading={loading}
           />
         }
@@ -246,11 +360,7 @@ export default function GruposVisualizacaoPage() {
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 items-end">
           <FilterInput
             type="search"
-            label={
-              groupLabels.singular === 'Célula'
-                ? 'Nome da célula'
-                : `Nome do ${groupLabels.singular.toLowerCase()}`
-            }
+            label={groupLabels.searchNameLabel}
             value={formState.search}
             onChange={(e) =>
               setFormState((prev) => ({ ...prev, search: e.target.value }))
@@ -298,7 +408,11 @@ export default function GruposVisualizacaoPage() {
           description="Nenhum grupo ativo encontrado com os filtros informados."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 items-start">
+        <div
+          className={`grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 ${
+            hasAnyExpanded ? 'items-start' : 'items-stretch'
+          }`}
+        >
           {displayed.map((grupo) => {
             const scheduleLabel =
               grupo.diaSemana !== null && grupo.diaSemana !== undefined
@@ -393,7 +507,7 @@ export default function GruposVisualizacaoPage() {
 
                   {leaders.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
-                      {leaders.map((item) => (
+                      {leaders.slice(0, 2).map((item) => (
                         <span
                           key={`${grupo.id}-${item.id}`}
                           className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700"
@@ -402,6 +516,20 @@ export default function GruposVisualizacaoPage() {
                           {item.membro.nomeExibicao || item.membro.nome}
                         </span>
                       ))}
+                      {leaders.length > 2 && (
+                        <span
+                          title={leaders
+                            .slice(2)
+                            .map(
+                              (item) =>
+                                `${item.role === 'LEADER' ? 'Líder' : 'Co-líder'}: ${item.membro.nomeExibicao || item.membro.nome}`,
+                            )
+                            .join(', ')}
+                          className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600"
+                        >
+                          +{leaders.length - 2}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -563,6 +691,13 @@ export default function GruposVisualizacaoPage() {
             );
           })}
         </div>
+      )}
+
+      {isAdminOrStaff && (
+        <GrupoUnassignedMembersModal
+          open={unassignedModalOpen}
+          onClose={() => setUnassignedModalOpen(false)}
+        />
       )}
     </div>
   );

@@ -22,6 +22,7 @@ import { FilterInput, FilterSelect } from '@/components/app/filter-field';
 import { useFilterState } from '@/hooks/use-filter-state';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { getGroupTerminologyLabels } from '@/lib/group-terminology';
+import { buildWhatsappUrl } from '@/lib/grupos-summary-cards';
 import {
   deleteGrupo,
   useGrupos,
@@ -160,7 +161,11 @@ export default function GruposPage() {
     },
     isPlanEnabled,
   );
-  const { metrics, refetch: refetchMetrics } = useGruposMetrics(isPlanEnabled);
+  const {
+    metrics,
+    error: metricsError,
+    refetch: refetchMetrics,
+  } = useGruposMetrics(isPlanEnabled);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingGrupo, setEditingGrupo] = useState<GrupoListItem | null>(null);
@@ -203,11 +208,13 @@ export default function GruposPage() {
     }
   }
 
+  const combinedError = error || metricsError;
+
   return (
     <div className="p-6 space-y-6">
       <PageHeader
         title={groupLabels.plural}
-        description={t('subtitle')}
+        description={t('manageSubtitle')}
         action={
           isAdminOrStaff ? (
             <button
@@ -219,7 +226,7 @@ export default function GruposPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 transition"
             >
               <Plus className="h-4 w-4" />
-              Novo {groupLabels.singular}
+              {groupLabels.createCta}
             </button>
           ) : undefined
         }
@@ -234,7 +241,7 @@ export default function GruposPage() {
           </div>
           <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {metrics!.alertasAusencia.map((alert) => {
-              const digits = alert.membroWhatsapp?.replace(/\D/g, '') ?? '';
+              const waUrl = buildWhatsappUrl(alert.membroWhatsapp);
               return (
                 <div
                   key={`${alert.grupoId}-${alert.membroId}`}
@@ -248,9 +255,9 @@ export default function GruposPage() {
                       {alert.grupoNome} · {alert.faltasSeguidas} faltas seguidas
                     </p>
                   </div>
-                  {digits && (
+                  {waUrl && (
                     <a
-                      href={`https://wa.me/55${digits}`}
+                      href={waUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex-shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-100"
@@ -272,11 +279,7 @@ export default function GruposPage() {
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 items-end">
           <FilterInput
             type="search"
-            label={
-              groupLabels.singular === 'Célula'
-                ? 'Nome da célula'
-                : `Nome do ${groupLabels.singular.toLowerCase()}`
-            }
+            label={groupLabels.searchNameLabel}
             value={formState.search}
             onChange={(e) => setFormState((prev) => ({ ...prev, search: e.target.value }))}
             placeholder={t('searchPlaceholder')}
@@ -324,9 +327,16 @@ export default function GruposPage() {
         </div>
       </FilterShell>
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
+      {combinedError && (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{combinedError}</span>
+          <button
+            type="button"
+            onClick={refreshAll}
+            className="shrink-0 font-semibold underline underline-offset-2"
+          >
+            {t('retry')}
+          </button>
         </div>
       )}
 
@@ -355,7 +365,7 @@ export default function GruposPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground"
               >
                 <Plus className="h-4 w-4" />
-                Novo {groupLabels.singular}
+                {groupLabels.createCta}
               </button>
             ) : undefined
           }
@@ -444,7 +454,7 @@ export default function GruposPage() {
                     if (lideres.length === 0) return null;
                     return (
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {lideres.map((l) => (
+                        {lideres.slice(0, 2).map((l) => (
                           <span
                             key={l.id}
                             className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-700"
@@ -453,6 +463,20 @@ export default function GruposPage() {
                             {l.membro.nomeExibicao || l.membro.nome}
                           </span>
                         ))}
+                        {lideres.length > 2 && (
+                          <span
+                            title={lideres
+                              .slice(2)
+                              .map(
+                                (l) =>
+                                  `${l.role === 'LEADER' ? 'Líder' : 'Co-líder'}: ${l.membro.nomeExibicao || l.membro.nome}`,
+                              )
+                              .join(', ')}
+                            className="rounded-lg bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-600"
+                          >
+                            +{lideres.length - 2}
+                          </span>
+                        )}
                       </div>
                     );
                   })()}
@@ -529,6 +553,7 @@ export default function GruposPage() {
           onSaved={refreshAll}
           grupo={editingGrupo}
           singularLabel={groupLabels.singular}
+          createTitle={groupLabels.createCta}
         />
       )}
 

@@ -1,10 +1,15 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import { ExecutionContext, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '@prisma/client';
+import type { Request, Response } from 'express';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { DocumentJobsService } from '../documents/document-jobs.service';
+import { ExportGruposDto } from './dto/export-grupos.dto';
+import { GruposDocumentRendererService } from './export/grupos-document-renderer.service';
 import { GruposController } from './grupos.controller';
 import { GruposService } from './grupos.service';
 
@@ -12,6 +17,9 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
   let controller: GruposController;
   let gruposService: jest.Mocked<GruposService>;
   let planEnforcement: { assertFeatureEnabled: jest.Mock };
+  let documentRenderer: { renderPdf: jest.Mock };
+  let documentJobsService: { persistReportExport: jest.Mock };
+  let storageService: Record<string, jest.Mock>;
   let rolesGuard: RolesGuard;
 
   const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -57,7 +65,18 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
       listEncontros: jest.fn(),
       saveEncontro: jest.fn(),
       updateEncontro: jest.fn(),
+      preparePdfExportData: jest.fn(),
     };
+
+    documentRenderer = {
+      renderPdf: jest.fn(),
+    };
+
+    documentJobsService = {
+      persistReportExport: jest.fn().mockResolvedValue({ id: 'doc-1' }),
+    };
+
+    storageService = {};
 
     planEnforcement = {
       assertFeatureEnabled: jest.fn().mockResolvedValue(undefined),
@@ -68,6 +87,9 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
       providers: [
         { provide: GruposService, useValue: mockGruposService },
         { provide: PlanEnforcementService, useValue: planEnforcement },
+        { provide: GruposDocumentRendererService, useValue: documentRenderer },
+        { provide: DocumentJobsService, useValue: documentJobsService },
+        { provide: SupabaseStorageService, useValue: storageService },
       ],
     }).compile();
 
@@ -85,6 +107,7 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
     'getHealthSummary',
     'findMyGroups',
     'findAllVisualizacao',
+    'exportPdf',
     'listMembrosDisponiveis',
     'findOne',
     'addMembro',
@@ -125,5 +148,92 @@ describe('GruposController — RBAC & RolesGuard (BASIC CO_LEADER)', () => {
       basicCoLeader,
     );
     expect(result).toEqual(expected);
+  });
+
+  it('ExportGruposDto aceita formato=pdf e _t enviados pelo useDocumentShare', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+
+    const parsed = (await pipe.transform(
+      { formato: 'pdf', _t: '1796757400676', onlyMyGroups: 'true' },
+      { type: 'query', metatype: ExportGruposDto },
+    )) as ExportGruposDto;
+
+    expect(parsed.formato).toBe('pdf');
+    expect(parsed._t).toBe('1796757400676');
+    expect(parsed.onlyMyGroups).toBe(true);
+  });
+
+  it('salva PDF de grupos na Central de Documentos apenas quando isAdminOrStaff=true', async () => {
+    const createRes = () =>
+      ({
+        setHeader: jest.fn().mockReturnThis(),
+        status: jest.fn().mockReturnThis(),
+        end: jest.fn().mockReturnThis(),
+        send: jest.fn().mockReturnThis(),
+      }) as unknown as Response;
+    const req = { headers: {} } as unknown as Request;
+
+    gruposService.preparePdfExportData.mockResolvedValue({
+      tenantId,
+      organizationName: 'Igreja Teste',
+      groupTerminology: 'GRUPOS_CRESCIMENTO',
+      isAdminOrStaff: true,
+      filters: {},
+      summary: {
+        gruposAtivos: 1,
+        mediaPresencaSemana: 80,
+        visitantesSemana: 0,
+        relatoriosPendentes: 0,
+        membrosSemGrupo: 0,
+      },
+      groups: [],
+      alertasAusencia: [],
+    } as any);
+    documentRenderer.renderPdf.mockResolvedValue({
+      kind: 'single',
+      buffer: Buffer.from('%PDF-1.4'),
+      mimeType: 'application/pdf',
+      fileName: 'saude-grupos.pdf',
+      pageCount: 1,
+      etag: '"grp-etag"',
+    });
+
+    await controller.exportPdf(
+      { formato: 'pdf' },
+      { ...basicCoLeader, role: Role.ADMIN },
+      req,
+      createRes(),
+    );
+    expect(documentJobsService.persistReportExport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId,
+        modulo: 'grupos',
+      }),
+    );
+
+    documentJobsService.persistReportExport.mockClear();
+    gruposService.preparePdfExportData.mockResolvedValue({
+      tenantId,
+      organizationName: 'Igreja Teste',
+      groupTerminology: 'GRUPOS_CRESCIMENTO',
+      isAdminOrStaff: false,
+      filters: {},
+      summary: {
+        gruposAtivos: 1,
+        mediaPresencaSemana: 80,
+        visitantesSemana: 0,
+        relatoriosPendentes: 0,
+        membrosSemGrupo: 0,
+      },
+      groups: [],
+      alertasAusencia: [],
+    } as any);
+
+    await controller.exportPdf({ formato: 'pdf' }, basicCoLeader, req, createRes());
+    expect(documentJobsService.persistReportExport).not.toHaveBeenCalled();
   });
 });

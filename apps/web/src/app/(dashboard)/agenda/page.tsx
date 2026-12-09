@@ -3,8 +3,11 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { endOfWeek, startOfWeek } from 'date-fns';
-import { AlertTriangle, CalendarPlus, Check, X } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, Check, Copy, ImagePlus, QrCode, Trash2, Users, X } from 'lucide-react';
 import { EventoInput, useEventos } from '@/hooks/use-eventos';
+import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal';
+import { EventoQrScannerModal } from '@/components/app/evento-qr-scanner-modal';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/app/empty-state';
 import { EntityCard } from '@/components/app/entity-card';
@@ -91,7 +94,8 @@ export default function AgendaPage() {
     [weekStart, weekEnd],
   );
 
-  const { eventos, loading, error, refetch, applyFilter, createEvento, createEventosEmLote, updateEvento, deleteEvento } = useEventos(initialFilter, { scope: 'MANAGE' });
+  const { eventos, loading, error, refetch, applyFilter, createEvento, createEventosEmLote, updateEvento, deleteEvento, uploadBanner, removeBanner } = useEventos(initialFilter, { scope: 'MANAGE' });
+  const tReg = useTranslations('eventRegistrations');
   const { ministerios, loading: ministeriosLoading } = useMinisterios();
 
   const { user: currentUser } = useAuthUser();
@@ -113,6 +117,19 @@ export default function AgendaPage() {
   const [weeklyDays, setWeeklyDays] = useState<WeeklyEventDay[]>(createInitialWeeklyDays);
   const [excludedOccurrences, setExcludedOccurrences] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+
+  const [aceitaInscricao, setAceitaInscricao] = useState(false);
+  const [permitirInscricaoPublica, setPermitirInscricaoPublica] = useState(false);
+  const [limiteVagas, setLimiteVagas] = useState('');
+  const [inscricoesEncerramEm, setInscricoesEncerramEm] = useState('');
+  const [exigirCheckin, setExigirCheckin] = useState(true);
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState<string | null>(null);
+  const [bannerDimensionInfo, setBannerDimensionInfo] = useState<{ width: number; height: number } | null>(null);
+  const [pendingBannerFile, setPendingBannerFile] = useState<File | null>(null);
+  const [removeBannerFlag, setRemoveBannerFlag] = useState(false);
+  const [inscricoesModalEvento, setInscricoesModalEvento] = useState<Evento | null>(null);
+  const [scannerModalEvento, setScannerModalEvento] = useState<Evento | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   const {
     formState: filterState,
@@ -177,6 +194,22 @@ export default function AgendaPage() {
     (currentUser.membro?.ministerios?.some((membership) => membership.role === 'LEADER' || membership.role === 'ASSISTANT_LEADER') ?? false);
   const canCreateGeneralEvent = currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF';
   const canManage = currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF' || basicHasLeadership;
+  const canInternalRegistration = currentUser?.tenant?.planCapabilities?.eventRegistrationInternal ?? false;
+  const canPublicRegistration = currentUser?.tenant?.planCapabilities?.eventRegistrationPublic ?? false;
+  const tenantSlug = currentUser?.tenant?.slug ?? null;
+
+  async function revalidatePublicSiteEvent(eventoId?: string) {
+    if (!tenantSlug) return;
+    try {
+      await fetch('/api/site/revalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: tenantSlug, eventoId }),
+      });
+    } catch {
+      // Best-effort revalidation
+    }
+  }
   const ministeriosAtivos = useMemo(() => ministerios.filter((ministerio: Ministerio) => ministerio.ativo), [ministerios]);
   const ministeriosSelecionados = useMemo(
     () => ministeriosAtivos.filter((ministerio) => ministeriosConfig.some((config) => config.ministerioId === ministerio.id)),
@@ -273,6 +306,11 @@ export default function AgendaPage() {
         tipo,
         local: local.trim() || undefined,
         status,
+        aceitaInscricao,
+        permitirInscricaoPublica: aceitaInscricao && tipo === 'GERAL' ? permitirInscricaoPublica : false,
+        limiteVagas: aceitaInscricao && limiteVagas.trim() ? Number(limiteVagas) : null,
+        inscricoesEncerramEm: aceitaInscricao && inscricoesEncerramEm ? new Date(inscricoesEncerramEm).toISOString() : null,
+        exigirCheckin: aceitaInscricao ? exigirCheckin : true,
         ministerios: ministeriosConfig.map((config) => ({
           ...config,
           requerEscala: config.requerEscala && Boolean(ministeriosAtivos.find((ministerio) => ministerio.id === config.ministerioId)?.usaEscalas),
@@ -288,7 +326,15 @@ export default function AgendaPage() {
             ? { notificarMembros: notifyCancellation }
             : {}),
         };
-        await updateEvento(selectedEvento.id, payload);
+        const updated = await updateEvento(selectedEvento.id, payload);
+        if (removeBannerFlag && selectedEvento.bannerUrl) {
+          await removeBanner(selectedEvento.id);
+        } else if (pendingBannerFile) {
+          await uploadBanner(selectedEvento.id, pendingBannerFile);
+        }
+        if (updated.permitirInscricaoPublica || selectedEvento.permitirInscricaoPublica) {
+          await revalidatePublicSiteEvent(selectedEvento.id);
+        }
       } else if (createMode === 'weekly') {
         const response = await createEventosEmLote({
           ...commonPayload,
@@ -300,11 +346,17 @@ export default function AgendaPage() {
         });
         await refetch();
       } else {
-        await createEvento({
+        const created = await createEvento({
           ...commonPayload,
           dataInicio: new Date(dataInicio).toISOString(),
           dataFim: dataFim ? new Date(dataFim).toISOString() : undefined,
         });
+        if (pendingBannerFile && created?.id) {
+          await uploadBanner(created.id, pendingBannerFile);
+        }
+        if (created?.permitirInscricaoPublica) {
+          await revalidatePublicSiteEvent(created.id);
+        }
       }
       setIsModalOpen(false);
       setSelectedEvento(null);
@@ -423,6 +475,15 @@ export default function AgendaPage() {
     setMinisterioSearch('');
     setCreateMode('single');
     setNotifyCancellation(true);
+    setAceitaInscricao(Boolean(ev.aceitaInscricao));
+    setPermitirInscricaoPublica(Boolean(ev.permitirInscricaoPublica));
+    setLimiteVagas(ev.limiteVagas != null ? String(ev.limiteVagas) : '');
+    setInscricoesEncerramEm(toLocalDatetimeString(ev.inscricoesEncerramEm ?? undefined));
+    setExigirCheckin(ev.exigirCheckin ?? true);
+    setBannerPreviewUrl(ev.bannerUrl ?? null);
+    setBannerDimensionInfo(null);
+    setPendingBannerFile(null);
+    setRemoveBannerFlag(false);
     setModalError(null);
     setIsModalOpen(true);
   }
@@ -443,6 +504,15 @@ export default function AgendaPage() {
     setWeeklyEndDate('');
     setWeeklyDays(createInitialWeeklyDays());
     setExcludedOccurrences(new Set());
+    setAceitaInscricao(false);
+    setPermitirInscricaoPublica(false);
+    setLimiteVagas('');
+    setInscricoesEncerramEm('');
+    setExigirCheckin(true);
+    setBannerPreviewUrl(null);
+    setBannerDimensionInfo(null);
+    setPendingBannerFile(null);
+    setRemoveBannerFlag(false);
     setModalError(null);
     setIsModalOpen(true);
   }
@@ -503,7 +573,7 @@ export default function AgendaPage() {
           />
         }
       >
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FilterSelect
             id="filter-status"
             label={t('filter.statusLabel')}
@@ -592,66 +662,104 @@ export default function AgendaPage() {
             };
 
             return (
-              <EntityCard key={ev.id} className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
-                <div className="min-w-0 flex-1 space-y-3">
-                  <div className="min-w-0 space-y-2">
-                    <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
-                      {ev.titulo}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${colors[evStatus]}`}>
-                        {t(statusTranslationKeys[evStatus])}
-                      </span>
-                      <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
-                        {t(typeTranslationKeys[ev.tipo])}
-                      </span>
-                    </div>
+              <EntityCard key={ev.id} className="flex flex-col gap-3 p-4 sm:p-5">
+                <div className="min-w-0 space-y-2">
+                  <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
+                    {ev.titulo}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${colors[evStatus]}`}>
+                      {t(statusTranslationKeys[evStatus])}
+                    </span>
+                    <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
+                      {t(typeTranslationKeys[ev.tipo])}
+                    </span>
                   </div>
+                </div>
 
-                  {ev.descricao && <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{ev.descricao}</p>}
+                {ev.descricao && <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{ev.descricao}</p>}
 
-                  <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 lg:grid-cols-4">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="break-words">{t('event.start')}: {formatDate(ev.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                  </span>
+                  {ev.dataFim && (
                     <span className="flex min-w-0 items-center gap-1.5">
                       <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      <span className="truncate">{t('event.start')}: {formatDate(ev.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                      <span className="break-words">{t('event.end')}: {formatDate(ev.dataFim, 'dd/MM/yyyy HH:mm')}</span>
                     </span>
-                    {ev.dataFim && (
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span className="truncate">{t('event.end')}: {formatDate(ev.dataFim, 'dd/MM/yyyy HH:mm')}</span>
-                      </span>
-                    )}
-                    {ev.local && (
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                          />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="truncate">{t('event.location')}: {ev.local}</span>
-                      </span>
-                    )}
-                    {ministeriosRelacionados && (
-                      <span className="flex min-w-0 items-start gap-1.5 sm:col-span-2 xl:col-span-1">
-                        <svg className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
-                        </svg>
-                        <span className="min-w-0 break-words">{t('event.ministerios')}: {ministeriosRelacionados}</span>
-                      </span>
-                    )}
-                  </div>
+                  )}
+                  {ev.local && (
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                        />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                      <span className="break-words">{t('event.location')}: {ev.local}</span>
+                    </span>
+                  )}
+                  {ministeriosRelacionados && (
+                    <span className="flex min-w-0 items-start gap-1.5 sm:col-span-2 lg:col-span-1">
+                      <svg className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+                      </svg>
+                      <span className="min-w-0 break-words">{t('event.ministerios')}: {ministeriosRelacionados}</span>
+                    </span>
+                  )}
                 </div>
 
                 {canManage && (
-                  <div className="flex w-full justify-end sm:w-auto md:self-start">
-                    <div className="flex items-center justify-end gap-2">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {ev.aceitaInscricao && (
+                        <button
+                          type="button"
+                          onClick={() => setInscricoesModalEvento(ev)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-accent-soft-border bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink transition-all hover:bg-accent-soft-hover"
+                        >
+                          <Users className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            Inscritos ({ev.vagasOcupadas ?? 0}
+                            {ev.limiteVagas != null ? `/${ev.limiteVagas}` : ''})
+                          </span>
+                        </button>
+                      )}
+                      {ev.aceitaInscricao && ev.status === 'AGENDADO' && (
+                        <button
+                          type="button"
+                          onClick={() => setScannerModalEvento(ev)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-xs transition-all hover:bg-brand-hover"
+                          title="Abrir leitor de QR Code para check-in na portaria"
+                        >
+                          <QrCode className="h-3.5 w-3.5 shrink-0" />
+                          <span>Check-in QR</span>
+                        </button>
+                      )}
+                      {ev.permitirInscricaoPublica && tenantSlug && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/${tenantSlug}/eventos/${ev.id}`;
+                            void navigator.clipboard.writeText(url);
+                            setCopiedLinkId(ev.id);
+                            window.setTimeout(() => setCopiedLinkId(null), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-medium text-gray-600 transition-all hover:bg-gray-50"
+                          title="Copiar link público de inscrição"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>{copiedLinkId === ev.id ? 'Copiado!' : 'Link'}</span>
+                        </button>
+                      )}
                       {ev.status === 'AGENDADO' && (
                         <button
                           type="button"
@@ -948,6 +1056,184 @@ export default function AgendaPage() {
               onChange={(e) => setDescricao(e.target.value)}
               placeholder={t('modal.descriptionPlaceholder')}
             />
+
+            <div className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50/60 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-gray-800">
+                  {tReg('configSectionTitle')}
+                </h4>
+              </div>
+
+              {!canInternalRegistration ? (
+                <PlanUpgradeGate
+                  feature="eventRegistrationInternal"
+                  variant="card"
+                  requiredPlan="BASICO"
+                  currentPlan={currentUser?.tenant?.plano}
+                />
+              ) : (
+                <div className="space-y-3">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={aceitaInscricao}
+                      onChange={(e) => {
+                        setAceitaInscricao(e.target.checked);
+                        if (!e.target.checked) setPermitirInscricaoPublica(false);
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                    />
+                    <span className="text-sm">
+                      <span className="block font-medium text-gray-800">
+                        {tReg('acceptsRegistrationLabel')}
+                      </span>
+                      <span className="block text-xs text-gray-500">
+                        {tReg('acceptsRegistrationHint')}
+                      </span>
+                    </span>
+                  </label>
+
+                  {aceitaInscricao && (
+                    <div className="space-y-3 border-t border-gray-200 pt-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <InputField
+                          id="ev-limite-vagas"
+                          label={tReg('capacityLimitLabel')}
+                          type="number"
+                          min={1}
+                          value={limiteVagas}
+                          onChange={(e) => setLimiteVagas(e.target.value)}
+                          placeholder={tReg('capacityUnlimited')}
+                        />
+                        <InputField
+                          id="ev-encerramento"
+                          label={tReg('registrationClosesAtLabel')}
+                          type="datetime-local"
+                          value={inscricoesEncerramEm}
+                          onChange={(e) => setInscricoesEncerramEm(e.target.value)}
+                        />
+                      </div>
+
+                      <label className="flex items-center gap-2.5 cursor-pointer text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={exigirCheckin}
+                          onChange={(e) => setExigirCheckin(e.target.checked)}
+                          className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                        />
+                        <span>{tReg('requireCheckinLabel')}</span>
+                      </label>
+
+                      {!canPublicRegistration ? (
+                        <PlanUpgradeGate
+                          feature="eventRegistrationPublic"
+                          variant="card"
+                          requiredPlan="PROFISSIONAL"
+                          currentPlan={currentUser?.tenant?.plano}
+                        />
+                      ) : (
+                        <label className="flex items-start gap-3 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            disabled={tipo !== 'GERAL'}
+                            checked={tipo === 'GERAL' && permitirInscricaoPublica}
+                            onChange={(e) => setPermitirInscricaoPublica(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand disabled:opacity-50"
+                          />
+                          <span className="text-sm">
+                            <span className="block font-medium text-gray-800">
+                              {tReg('allowPublicLabel')}
+                            </span>
+                            <span className="block text-xs text-gray-500">
+                              {tipo !== 'GERAL' ? tReg('publicRequiresGeral') : tReg('allowPublicHint')}
+                            </span>
+                          </span>
+                        </label>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="block text-xs font-semibold text-gray-700">
+                            {tReg('bannerLabel')}
+                          </span>
+                          <span className="text-[11px] text-gray-500">
+                            Recomendado: horizontal 16:9 (ex.: 1200×630 px, até 5 MB)
+                          </span>
+                        </div>
+                        {bannerPreviewUrl && !removeBannerFlag ? (
+                          <div className="space-y-2">
+                            <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                              <img
+                                src={bannerPreviewUrl}
+                                alt="Banner do evento"
+                                className="max-h-48 w-full object-contain"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingBannerFile(null);
+                                  setBannerDimensionInfo(null);
+                                  setRemoveBannerFlag(true);
+                                  setBannerPreviewUrl(null);
+                                }}
+                                className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-medium text-rose-600 shadow hover:bg-white"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {tReg('bannerRemove')}
+                              </button>
+                            </div>
+                            {bannerDimensionInfo &&
+                              bannerDimensionInfo.width / bannerDimensionInfo.height < 1.25 && (
+                                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                  Imagem {bannerDimensionInfo.width}×{bannerDimensionInfo.height} px (formato{' '}
+                                  {bannerDimensionInfo.width < bannerDimensionInfo.height
+                                    ? 'vertical'
+                                    : 'quadrado'}
+                                  ). Ela será exibida inteira sem cortes com faixas laterais; para melhor preenchimento de banner e prévia no WhatsApp, recomendamos formato horizontal (16:9).
+                                </p>
+                              )}
+                          </div>
+                        ) : (
+                          <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3 text-center text-xs font-medium text-gray-600 hover:border-brand hover:text-brand">
+                            <span className="inline-flex items-center gap-2">
+                              <ImagePlus className="h-4 w-4" />
+                              <span>{tReg('bannerUpload')} (JPG, PNG, WEBP)</span>
+                            </span>
+                            <span className="text-[11px] font-normal text-gray-400">
+                              Ideal: 1200×630 px ou 1920×1080 px (horizontal)
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const objUrl = URL.createObjectURL(file);
+                                setPendingBannerFile(file);
+                                setRemoveBannerFlag(false);
+                                setBannerPreviewUrl(objUrl);
+                                setBannerDimensionInfo(null);
+                                const probe = new window.Image();
+                                probe.onload = () => {
+                                  if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+                                    setBannerDimensionInfo({
+                                      width: probe.naturalWidth,
+                                      height: probe.naturalHeight,
+                                    });
+                                  }
+                                };
+                                probe.src = objUrl;
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </form>
       </ModalShell>
@@ -1034,6 +1320,30 @@ export default function AgendaPage() {
         loading={notifyLoading}
         onConfirm={handleNotifyAgenda}
         onCancel={() => setPendingNotifyEvento(null)}
+      />
+
+      <EventoInscricoesModal
+        open={Boolean(inscricoesModalEvento)}
+        onClose={() => setInscricoesModalEvento(null)}
+        eventoId={inscricoesModalEvento?.id ?? null}
+        eventoTitulo={inscricoesModalEvento?.titulo ?? ''}
+        onChanged={() => void refetch()}
+      />
+
+      <EventoQrScannerModal
+        open={Boolean(scannerModalEvento)}
+        onClose={() => setScannerModalEvento(null)}
+        eventoTitulo={scannerModalEvento?.titulo ?? ''}
+        onCheckin={async (payload) => {
+          const res = await api.post<{
+            alreadyCheckedIn: boolean;
+            checkedInAt: string;
+            message: string;
+            inscricao: { nome: string; codigoConfirmacao: string };
+          }>(`/api/eventos/${scannerModalEvento!.id}/checkin`, payload);
+          void refetch();
+          return res;
+        }}
       />
     </div>
   );

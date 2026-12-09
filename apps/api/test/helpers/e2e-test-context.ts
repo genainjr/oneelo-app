@@ -289,6 +289,9 @@ export class E2eTestHarness {
     });
     await this.prisma.escala.deleteMany({ where: { tenantId } });
 
+    await this.prisma.eventoInscricao.deleteMany({
+      where: { tenantId },
+    });
     await this.prisma.eventoMinisterio.deleteMany({
       where: { evento: { tenantId } },
     });

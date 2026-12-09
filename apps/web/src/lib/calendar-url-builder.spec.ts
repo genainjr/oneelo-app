@@ -307,4 +307,29 @@ describe('calendar-url-builder', () => {
     assert.ok(appUrl.includes('location=Sala%203'));
     assert.ok(appUrl.includes('body=Pauta%20estrat%C3%A9gica'));
   });
+
+  it('inclui ticketUrl, publicEventUrl e confirmationCode em mapEventoToCalendarEvent quando fornecidos', () => {
+    const mapped = mapEventoToCalendarEvent(
+      {
+        id: 'ev-99',
+        titulo: 'Conferência Anual',
+        descricao: 'Encontro geral',
+        local: 'Auditório Central',
+        dataInicio: '2026-12-20T19:00:00.000Z',
+        dataFim: '2026-12-20T22:00:00.000Z',
+        tipo: 'GERAL',
+        ministerios: [],
+      },
+      'https://igreja.com',
+      {
+        ticketUrl: 'https://igreja.com/eventos/ev-99/ingresso/tok-123',
+        publicEventUrl: 'https://igreja.com/eventos/ev-99',
+        confirmationCode: 'EVT-9A2B',
+      },
+    );
+
+    assert.ok(mapped.description?.includes('EVT-9A2B'));
+    assert.ok(mapped.description?.includes('https://igreja.com/eventos/ev-99/ingresso/tok-123'));
+    assert.ok(mapped.description?.includes('https://igreja.com/eventos/ev-99'));
+  });
 });

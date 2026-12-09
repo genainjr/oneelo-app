@@ -11,17 +11,18 @@ import { AddToCalendarButton } from '@/components/app/add-to-calendar-button';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { CompletarCadastroModal, isCadastroIncompleto } from '@/components/app/completar-cadastro-modal';
-import { ArrowRight, CalendarCheck2, Lock, Sparkles } from 'lucide-react';
+import { ArrowRight, CalendarCheck2, Lock, QrCode, Sparkles, Ticket } from 'lucide-react';
 import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 import { GrupoMeetingAttendanceModal } from '@/components/grupos/grupo-meeting-attendance-modal';
+import { EventoTicketModal } from '@/components/app/evento-ticket-modal';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { api } from '@/lib/api';
 import { mapEscalaToCalendarEvent, mapEventoToCalendarEvent } from '@/lib/calendar-url-builder';
 import { compareCivilDates, formatDate, formatDateWithWeekday, getCivilDateKey, isCivilDateOnOrAfter } from '@/lib/utils';
-import { useEventos } from '@/hooks/use-eventos';
+import { useEventos, useMinhasInscricoes } from '@/hooks/use-eventos';
 import { useMinhasEscalas } from '@/hooks/use-escalas-visualizacao';
 import { useAuthUser } from '@/contexts/auth-user-context';
-import type { AuthUser, Evento, MinhaEscalaItem, Membro } from '@/types';
+import type { AuthUser, Evento, MinhaEscalaItem, Membro, MinhaInscricaoEvento } from '@/types';
 
 type MinisteriosResumo = {
   ministerios: number;
@@ -194,6 +195,9 @@ export default function PersonalPanelPage() {
   const hasScheduleLeadership = leadershipScheduleMinistries.length > 0;
   const hasEscalas = minhasEscalas.length > 0;
   const isStaffOrAdmin = Boolean(user && (user.role === 'ADMIN' || user.role === 'STAFF'));
+  const { inscricoes: minhasInscricoes, cancelar: cancelarMinhaInscricao } = useMinhasInscricoes();
+  const [selectedTicketItem, setSelectedTicketItem] = useState<MinhaInscricaoEvento | null>(null);
+  const tReg = useTranslations('eventRegistrations');
   const [attendanceGroupTarget, setAttendanceGroupTarget] = useState<{
     id: string;
     nome: string;
@@ -601,6 +605,51 @@ export default function PersonalPanelPage() {
         </div>
       )}
 
+      {minhasInscricoes.length > 0 && (
+        <div className="w-full rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-base font-semibold text-gray-800">
+              <Ticket className="h-4 w-4 text-brand" />
+              {tReg('myRegistrationsTitle')}
+            </h3>
+            <Link
+              href="/agenda/visualizacao"
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              Ver agenda
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {minhasInscricoes.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-gray-900">
+                    {item.evento.titulo}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {formatDate(item.evento.dataInicio, 'dd/MM/yyyy HH:mm')} ·{' '}
+                    <span className="font-mono font-semibold text-accent-ink">
+                      {item.codigoConfirmacao}
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTicketItem(item)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground transition hover:bg-brand-hover sm:w-auto sm:py-1.5"
+                >
+                  <QrCode className="h-3.5 w-3.5 shrink-0" />
+                  {tReg('viewTicket')}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="w-full bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
         <h3 className="text-base font-semibold text-gray-800 mb-4">{t('quickAccess')}</h3>
         <div
@@ -671,6 +720,31 @@ export default function PersonalPanelPage() {
           />
         </>
       )}
+
+      <EventoTicketModal
+        open={Boolean(selectedTicketItem)}
+        onClose={() => setSelectedTicketItem(null)}
+        organizationName={user?.tenant?.nome || 'OneElo'}
+        organizationLogoUrl={user?.tenant?.logoUrl}
+        tenantSlug={user?.tenant?.slug}
+        evento={
+          selectedTicketItem
+            ? {
+                id: selectedTicketItem.evento.id,
+                titulo: selectedTicketItem.evento.titulo,
+                dataInicio: selectedTicketItem.evento.dataInicio,
+                dataFim: selectedTicketItem.evento.dataFim,
+                local: selectedTicketItem.evento.local,
+                tipo: selectedTicketItem.evento.tipo,
+                status: selectedTicketItem.evento.status,
+              }
+            : null
+        }
+        inscricao={selectedTicketItem}
+        onCancelRegistration={async (id) => {
+          await cancelarMinhaInscricao(id);
+        }}
+      />
     </div>
   );
 }

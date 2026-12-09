@@ -281,7 +281,7 @@ export default function FinanceiroVisualizacaoPage() {
   if (summary.canBootstrap && !summary.hasManager) {
     return (
       <div className="p-6">
-        <PageHeader title="Visualização Financeira" description="Antes de visualizar dados financeiros, defina o primeiro gestor financeiro do tenant." />
+        <PageHeader title="Financeiro" description="Antes de visualizar dados financeiros, defina o primeiro gestor financeiro do tenant." />
         <EmptyState
           title="Configure o primeiro gestor financeiro"
           description="Acesse Configurações > Usuários, edite o usuário responsável e marque Gestor financeiro em Permissões específicas."
@@ -295,7 +295,7 @@ export default function FinanceiroVisualizacaoPage() {
   return (
     <div className="p-6 space-y-6">
       <PageHeader
-        title="Visualização Financeira"
+        title="Financeiro"
         description={`Acesso atual: ${summary.role ? ROLE_LABELS[summary.role] : "Sem acesso"}. Consulte saldo, entradas, saídas e extrato.`}
         action={(
           <div className="flex items-center gap-2">

@@ -66,6 +66,19 @@ export function getOperationalWeekBounds(now: Date = new Date()): {
   return { weekStart, weekEnd, parts };
 }
 
+export function getRollingDaysBounds(
+  days = 30,
+  now: Date = new Date(),
+): {
+  startDate: Date;
+  endDate: Date;
+} {
+  const parts = getSaoPauloNowParts(now);
+  const endDate = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+  const startDate = new Date(Date.UTC(parts.year, parts.month - 1, parts.day - (days - 1)));
+  return { startDate, endDate };
+}
+
 export function parseCivilDateToUtcDate(dateStr: string): Date {
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));

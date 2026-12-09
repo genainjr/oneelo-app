@@ -6,11 +6,33 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { AcaoAuditoria, DnsStatus, ModalidadeCulto, Plano, Prisma } from '@prisma/client';
+import {
+  AcaoAuditoria,
+  DnsStatus,
+  EventoTipo,
+  ModalidadeCulto,
+  OrigemInscricaoEvento,
+  Plano,
+  Prisma,
+  StatusEvento,
+  StatusInscricaoEvento,
+} from '@prisma/client';
 import type { Multer } from 'multer';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
+import { TurnstileService } from '../../common/security/turnstile.service';
+import { normalizeName, normalizePhone } from '../membros/member-deduplication.helper';
+import {
+  canSelfCancelRegistration,
+  generateConfirmationCode,
+  generateTicketToken,
+  isRegistrationWindowOpen,
+  normalizeConfirmationCode,
+} from '../eventos/evento-inscricao.helper';
+import { CreatePublicEventRegistrationDto } from './dto/create-public-event-registration.dto';
+import { LookupPublicEventTicketsDto } from './dto/lookup-public-event-tickets.dto';
+import { CancelPublicEventTicketDto } from './dto/cancel-public-event-ticket.dto';
 import {
   getWebsiteBannerPath,
   getWebsiteNewsImagePath,
@@ -82,6 +104,8 @@ export class WebsiteService {
     private readonly vercelDomains: VercelDomainsService,
     @Optional()
     private readonly planEnforcement?: PlanEnforcementService,
+    @Optional()
+    private readonly turnstileService?: TurnstileService,
   ) {}
 
   private async assertSiteInstitucionalEnabled(tenantId: string) {
@@ -165,6 +189,10 @@ export class WebsiteService {
           }
         : null;
 
+    const events = capabilities.eventRegistrationPublic
+      ? await this.listUpcomingPublicEvents(tenant.id)
+      : [];
+
     return {
       tenant: {
         nome: tenant.nome,
@@ -180,7 +208,587 @@ export class WebsiteService {
       schedules,
       news,
       pix,
+      events,
     };
+  }
+
+  private async listUpcomingPublicEvents(tenantId: string) {
+    if (typeof this.prisma.evento?.findMany !== 'function') {
+      return [];
+    }
+
+    const now = new Date();
+    const rawEvents = await this.prisma.evento.findMany({
+      where: {
+        tenantId,
+        tipo: EventoTipo.GERAL,
+        status: StatusEvento.AGENDADO,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        OR: [
+          { dataFim: { gte: now } },
+          { dataFim: null, dataInicio: { gte: now } },
+        ],
+      },
+      orderBy: { dataInicio: 'asc' },
+      take: 12,
+      select: {
+        id: true,
+        titulo: true,
+        descricao: true,
+        dataInicio: true,
+        dataFim: true,
+        local: true,
+        status: true,
+        bannerUrl: true,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        limiteVagas: true,
+        inscricoesEncerramEm: true,
+        exigirCheckin: true,
+      },
+    });
+
+    if (rawEvents.length === 0) {
+      return [];
+    }
+
+    const countMap = new Map<string, number>();
+    if (typeof this.prisma.eventoInscricao?.groupBy === 'function') {
+      const counts = await this.prisma.eventoInscricao.groupBy({
+        by: ['eventoId'],
+        where: {
+          tenantId,
+          eventoId: { in: rawEvents.map((e) => e.id) },
+          status: {
+            in: [
+              StatusInscricaoEvento.CONFIRMADA,
+              StatusInscricaoEvento.PRESENTE,
+            ],
+          },
+        },
+        _count: { _all: true },
+      });
+      for (const row of counts) {
+        countMap.set(row.eventoId, row._count._all);
+      }
+    }
+
+    return rawEvents.map((evento) => {
+      const vagasOcupadas = countMap.get(evento.id) ?? 0;
+      const vagasRestantes =
+        evento.limiteVagas !== null && evento.limiteVagas !== undefined
+          ? Math.max(0, evento.limiteVagas - vagasOcupadas)
+          : null;
+      return {
+        ...evento,
+        vagasOcupadas,
+        vagasRestantes,
+        inscricoesAbertas: isRegistrationWindowOpen(evento, now),
+      };
+    });
+  }
+
+  private assertTenantHasPublicEventsFeature(tenant: {
+    plano: Plano | null;
+    limiteMembros: number;
+  }) {
+    const capabilities = getPlanCapabilities(
+      tenant.plano ?? Plano.GRATUITO,
+      tenant.limiteMembros,
+    );
+    if (!capabilities.eventRegistrationPublic) {
+      throwPlanFeatureRestricted('eventRegistrationPublic', {
+        message:
+          'Inscrições públicas de eventos no site estão disponíveis no plano Profissional.',
+      });
+    }
+  }
+
+  private serializePublicTenantHeader(tenant: {
+    nome: string;
+    slug: string;
+    logoUrl: string | null;
+    pwaIconUrl: string | null;
+    themePalette?: string | null;
+    primaryColor?: string | null;
+    email?: string | null;
+    telefone?: string | null;
+  }) {
+    return {
+      nome: tenant.nome,
+      slug: tenant.slug,
+      logoUrl: tenant.logoUrl,
+      pwaIconUrl: tenant.pwaIconUrl,
+      themePalette: tenant.themePalette ?? null,
+      primaryColor: tenant.primaryColor ?? null,
+      email: tenant.email ?? null,
+      telefone: tenant.telefone ?? null,
+    };
+  }
+
+  async getPublicEventDetail(slug: string, eventoId: string) {
+    const tenant = await this.findActiveTenantBySlug(slug);
+    const capabilities = getPlanCapabilities(
+      tenant.plano ?? Plano.GRATUITO,
+      tenant.limiteMembros,
+    );
+    if (!capabilities.eventRegistrationPublic) {
+      throw new NotFoundException(
+        'Inscrições públicas não disponíveis para esta igreja.',
+      );
+    }
+
+    const evento = await this.prisma.evento.findFirst({
+      where: {
+        id: eventoId,
+        tenantId: tenant.id,
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+      },
+      select: {
+        id: true,
+        titulo: true,
+        descricao: true,
+        dataInicio: true,
+        dataFim: true,
+        local: true,
+        status: true,
+        bannerUrl: true,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        limiteVagas: true,
+        inscricoesEncerramEm: true,
+        exigirCheckin: true,
+      },
+    });
+
+    if (!evento) {
+      throw new NotFoundException(
+        'Evento não encontrado ou indisponível para inscrições públicas.',
+      );
+    }
+
+    const vagasOcupadas = await this.prisma.eventoInscricao.count({
+      where: {
+        tenantId: tenant.id,
+        eventoId: evento.id,
+        status: {
+          in: [
+            StatusInscricaoEvento.CONFIRMADA,
+            StatusInscricaoEvento.PRESENTE,
+          ],
+        },
+      },
+    });
+
+    const vagasRestantes =
+      evento.limiteVagas !== null && evento.limiteVagas !== undefined
+        ? Math.max(0, evento.limiteVagas - vagasOcupadas)
+        : null;
+
+    return {
+      tenant: this.serializePublicTenantHeader(tenant),
+      evento: {
+        ...evento,
+        vagasOcupadas,
+        vagasRestantes,
+        inscricoesAbertas: isRegistrationWindowOpen(evento),
+      },
+    };
+  }
+
+  async registerPublicForEvent(
+    slug: string,
+    eventoId: string,
+    dto: CreatePublicEventRegistrationDto,
+    ip?: string | null,
+  ) {
+    if (dto.website && dto.website.trim().length > 0) {
+      return {
+        honeypot: true,
+        created: false,
+        ticket: null,
+      };
+    }
+
+    const tenant = await this.findActiveTenantBySlug(slug);
+    this.assertTenantHasPublicEventsFeature(tenant);
+
+    if (this.turnstileService) {
+      await this.turnstileService.verifyToken(
+        dto.turnstileToken,
+        ip ?? undefined,
+      );
+    }
+
+    const phoneResult = normalizePhone(dto.whatsapp);
+    if (!phoneResult.phone || phoneResult.phone.replace(/\D/g, '').length < 10) {
+      throw new BadRequestException(
+        'Informe um número de WhatsApp válido com DDD.',
+      );
+    }
+
+    const normalizedWhatsapp = phoneResult.phone;
+    const cleanName = dto.nome.trim();
+    const nomeNormalizado = normalizeName(cleanName);
+    if (!nomeNormalizado) {
+      throw new BadRequestException('Informe um nome válido.');
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT id
+        FROM tb_event
+        WHERE id = ${eventoId} AND tenant_id = ${tenant.id}
+        FOR UPDATE
+      `;
+
+      const locked = await tx.evento.findFirst({
+        where: { id: eventoId, tenantId: tenant.id },
+        select: {
+          id: true,
+          status: true,
+          tipo: true,
+          aceitaInscricao: true,
+          permitirInscricaoPublica: true,
+          limiteVagas: true,
+          dataInicio: true,
+          dataFim: true,
+          inscricoesEncerramEm: true,
+        },
+      });
+
+      if (
+        !locked ||
+        locked.tipo !== EventoTipo.GERAL ||
+        !locked.aceitaInscricao ||
+        !locked.permitirInscricaoPublica
+      ) {
+        throw new NotFoundException(
+          'Evento não encontrado ou indisponível para inscrições públicas.',
+        );
+      }
+
+      if (locked.status === StatusEvento.CANCELADO) {
+        throw new BadRequestException('Este evento foi cancelado.');
+      }
+
+      if (
+        !isRegistrationWindowOpen({
+          status: locked.status,
+          aceitaInscricao: locked.aceitaInscricao,
+          dataInicio: locked.dataInicio,
+          dataFim: locked.dataFim,
+          inscricoesEncerramEm: locked.inscricoesEncerramEm,
+        })
+      ) {
+        throw new BadRequestException(
+          'O período de inscrições para este evento foi encerrado.',
+        );
+      }
+
+      const duplicate = await tx.eventoInscricao.findFirst({
+        where: {
+          tenantId: tenant.id,
+          eventoId,
+          whatsapp: normalizedWhatsapp,
+          nomeNormalizado,
+          status: {
+            in: [
+              StatusInscricaoEvento.CONFIRMADA,
+              StatusInscricaoEvento.PRESENTE,
+            ],
+          },
+        },
+        select: {
+          id: true,
+          codigoConfirmacao: true,
+          ticketToken: true,
+          nome: true,
+          status: true,
+        },
+      });
+
+      if (duplicate) {
+        throw new ConflictException({
+          code: 'DUPLICATE_EVENT_REGISTRATION',
+          message:
+            'Já existe uma inscrição ativa com este nome e WhatsApp para este evento.',
+          existingTicket: duplicate,
+        });
+      }
+
+      if (locked.limiteVagas !== null && locked.limiteVagas !== undefined) {
+        const occupied = await tx.eventoInscricao.count({
+          where: {
+            tenantId: tenant.id,
+            eventoId,
+            status: {
+              in: [
+                StatusInscricaoEvento.CONFIRMADA,
+                StatusInscricaoEvento.PRESENTE,
+              ],
+            },
+          },
+        });
+        if (occupied >= locked.limiteVagas) {
+          throw new ConflictException({
+            code: 'EVENT_CAPACITY_FULL',
+            message: 'As vagas para este evento estão esgotadas.',
+          });
+        }
+      }
+
+      let codigoConfirmacao = generateConfirmationCode();
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const collision = await tx.eventoInscricao.findUnique({
+          where: {
+            eventoId_codigoConfirmacao: {
+              eventoId,
+              codigoConfirmacao,
+            },
+          },
+          select: { id: true },
+        });
+        if (!collision) break;
+        codigoConfirmacao = generateConfirmationCode();
+      }
+
+      return tx.eventoInscricao.create({
+        data: {
+          tenantId: tenant.id,
+          eventoId,
+          origem: OrigemInscricaoEvento.PUBLICO,
+          nome: cleanName,
+          nomeNormalizado,
+          whatsapp: normalizedWhatsapp,
+          email: dto.email?.trim() || null,
+          observacao: dto.observacao?.trim() || null,
+          desejaContatoPastoral: Boolean(dto.desejaContatoPastoral),
+          codigoConfirmacao,
+          ticketToken: generateTicketToken(),
+          status: StatusInscricaoEvento.CONFIRMADA,
+        },
+        select: {
+          id: true,
+          codigoConfirmacao: true,
+          ticketToken: true,
+          nome: true,
+          status: true,
+          createdAt: true,
+        },
+      });
+    });
+
+    return {
+      created: true,
+      ticket: created,
+    };
+  }
+
+  async lookupPublicTickets(
+    slug: string,
+    eventoId: string,
+    dto: LookupPublicEventTicketsDto,
+  ) {
+    const tenant = await this.findActiveTenantBySlug(slug);
+    this.assertTenantHasPublicEventsFeature(tenant);
+
+    const phoneResult = normalizePhone(dto.whatsapp);
+    if (!phoneResult.phone || phoneResult.phone.replace(/\D/g, '').length < 10) {
+      throw new BadRequestException('Informe um WhatsApp válido com DDD.');
+    }
+
+    const candidates = await this.prisma.eventoInscricao.findMany({
+      where: {
+        tenantId: tenant.id,
+        eventoId,
+        whatsapp: phoneResult.phone,
+        status: {
+          in: [
+            StatusInscricaoEvento.CONFIRMADA,
+            StatusInscricaoEvento.PRESENTE,
+          ],
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        codigoConfirmacao: true,
+        ticketToken: true,
+        nome: true,
+        nomeNormalizado: true,
+        status: true,
+        checkedInAt: true,
+        createdAt: true,
+      },
+    });
+
+    const rawId = dto.identificador.trim();
+    const normCode = normalizeConfirmationCode(rawId);
+    const firstToken = normalizeName(rawId).split(/\s+/)[0] ?? '';
+
+    const matches = candidates.filter((item) => {
+      if (item.codigoConfirmacao.toUpperCase() === normCode) {
+        return true;
+      }
+      if (!firstToken) return false;
+      const itemFirstName = item.nomeNormalizado.split(/\s+/)[0] ?? '';
+      return (
+        itemFirstName === firstToken ||
+        item.nomeNormalizado.startsWith(normalizeName(rawId))
+      );
+    });
+
+    if (matches.length === 0) {
+      throw new NotFoundException(
+        'Nenhuma inscrição ativa encontrada para este WhatsApp e nome/código.',
+      );
+    }
+
+    return {
+      tickets: matches.map((m) => ({
+        id: m.id,
+        codigoConfirmacao: m.codigoConfirmacao,
+        ticketToken: m.ticketToken,
+        nome: m.nome,
+        status: m.status,
+        checkedInAt: m.checkedInAt,
+        createdAt: m.createdAt,
+      })),
+    };
+  }
+
+  async getPublicTicket(slug: string, eventoId: string, token: string) {
+    const tenant = await this.findActiveTenantBySlug(slug);
+    this.assertTenantHasPublicEventsFeature(tenant);
+
+    const record = await this.prisma.eventoInscricao.findFirst({
+      where: {
+        tenantId: tenant.id,
+        eventoId,
+        ticketToken: token,
+      },
+      select: {
+        id: true,
+        codigoConfirmacao: true,
+        ticketToken: true,
+        nome: true,
+        origem: true,
+        status: true,
+        checkedInAt: true,
+        cancelledAt: true,
+        createdAt: true,
+        evento: {
+          select: {
+            id: true,
+            titulo: true,
+            descricao: true,
+            dataInicio: true,
+            dataFim: true,
+            local: true,
+            status: true,
+            bannerUrl: true,
+            exigirCheckin: true,
+          },
+        },
+      },
+    });
+
+    if (!record) {
+      throw new NotFoundException('Ingresso não encontrado.');
+    }
+
+    return {
+      tenant: this.serializePublicTenantHeader(tenant),
+      evento: record.evento,
+      ticket: {
+        id: record.id,
+        codigoConfirmacao: record.codigoConfirmacao,
+        ticketToken: record.ticketToken,
+        nome: record.nome,
+        origem: record.origem,
+        status: record.status,
+        checkedInAt: record.checkedInAt,
+        cancelledAt: record.cancelledAt,
+        createdAt: record.createdAt,
+        canSelfCancel:
+          record.status === StatusInscricaoEvento.CONFIRMADA &&
+          canSelfCancelRegistration(record.evento),
+      },
+    };
+  }
+
+  async cancelPublicTicket(
+    slug: string,
+    eventoId: string,
+    token: string,
+    dto: CancelPublicEventTicketDto,
+  ) {
+    const tenant = await this.findActiveTenantBySlug(slug);
+    this.assertTenantHasPublicEventsFeature(tenant);
+
+    const phoneResult = normalizePhone(dto.whatsapp);
+    if (!phoneResult.phone || phoneResult.phone.replace(/\D/g, '').length < 10) {
+      throw new BadRequestException('Informe um WhatsApp válido com DDD.');
+    }
+
+    const record = await this.prisma.eventoInscricao.findFirst({
+      where: {
+        tenantId: tenant.id,
+        eventoId,
+        ticketToken: token,
+      },
+      select: {
+        id: true,
+        whatsapp: true,
+        status: true,
+        evento: {
+          select: {
+            status: true,
+            dataInicio: true,
+          },
+        },
+      },
+    });
+
+    if (!record) {
+      throw new NotFoundException('Ingresso não encontrado.');
+    }
+
+    if (record.whatsapp !== phoneResult.phone) {
+      throw new ForbiddenException(
+        'O WhatsApp informado não corresponde ao titular desta inscrição.',
+      );
+    }
+
+    if (record.status === StatusInscricaoEvento.CANCELADA) {
+      return { cancelled: true, alreadyCancelled: true };
+    }
+
+    if (record.status === StatusInscricaoEvento.PRESENTE) {
+      throw new BadRequestException(
+        'Não é possível cancelar uma inscrição com check-in já realizado.',
+      );
+    }
+
+    if (!canSelfCancelRegistration(record.evento)) {
+      throw new BadRequestException(
+        'O prazo para autocancelamento desta inscrição foi encerrado.',
+      );
+    }
+
+    await this.prisma.eventoInscricao.update({
+      where: { id: record.id },
+      data: {
+        status: StatusInscricaoEvento.CANCELADA,
+        cancelledAt: new Date(),
+      },
+    });
+
+    return { cancelled: true, alreadyCancelled: false };
   }
 
   async getPublicNewsBySlug(slug: string, noticiaSlug: string) {

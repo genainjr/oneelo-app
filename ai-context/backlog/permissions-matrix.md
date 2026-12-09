@@ -150,6 +150,13 @@ canManageMinistry(user, ministerioId): Promise<boolean>
 assertCanManageMinistry(user, ministerioId): Promise<void>
 ```
 
+### Inscricoes e Check-in de Eventos (`FT-030`)
+
+- **Plano (`FT-025`)**: `GRATUITO` bloqueado (`eventRegistrationInternal: false`), `BASICO` habilita confirmacao interna de membros + check-in (`eventRegistrationInternal: true`), `PROFISSIONAL` adiciona inscricoes publicas no site (`eventRegistrationPublic: true`).
+- **`ADMIN` / `STAFF`**: acesso completo a configuracao, banner, lista de inscritos (contatos completos), selo `desejaContatoPastoral`, conversao 1-clique para `VISITANTE` e exportacao CSV/XLSX.
+- **`BASIC` Lider / Co-lider de ministerio vinculado ao evento (inclusive `GERAL`, ex.: Recepcao)**: acessa lista de inscritos e realiza check-in (QR Code ou codigo `EVT-XXXX`) com contatos mascarados por LGPD (`whatsapp` e `email`), sem exposicao de `observacao`/`desejaContatoPastoral` e sem conversao para visitante/exportacao.
+- **`BASIC` comum**: acessa apenas sua propria confirmacao, comprovante QR e contador agregado de vagas restantes.
+
 ---
 
 ## Referencias

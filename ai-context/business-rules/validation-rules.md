@@ -220,6 +220,15 @@ Todas as rotas de escrita devem usar DTOs validados pelo `ValidationPipe`.
 - Todas as ocorrências e relações ministeriais são criadas em uma única transação.
 - As ocorrências são eventos independentes; não existe série persistida, edição coletiva ou criação automática de escala.
 
+### Inscricoes e Check-in em Eventos (`FT-030`)
+
+- `permitirInscricaoPublica = true` exige `aceitaInscricao = true`, `tipo = GERAL` e plano `PROFISSIONAL`.
+- Lotacao (`limiteVagas`) e serializada via `SELECT ... FROM tb_event ... FOR UPDATE` em `$transaction`, impedindo *overbooking* concorrente; cancelamentos antes do inicio (`dataInicio`) liberam vagas automaticamente.
+- Inscricoes publicas normalizam WhatsApp em E.164, permitem familiares no mesmo WhatsApp com `nomeNormalizado` distinto, retornam `409 DUPLICATE_EVENT_REGISTRATION` (com `existingTicket`) para mesma pessoa e contam com `@Throttle`, honeypot silencioso e `TurnstileService`.
+- Check-in (`POST /api/eventos/:id/checkin`) valida pertencimento ao evento/tenant, bloqueia evento `CANCELADO` e sinaliza `alreadyCheckedIn: true` em tentativas duplicadas.
+- Conversao em visitante (`ADMIN`/`STAFF`) deduplica por WhatsApp E.164 em `Membro` (`deletedAt: null`) sem sobrescrever cadastros existentes e registra `AuditLog`.
+- Alteracoes de data/horario/local ou cancelamento notificam membros com inscricao `CONFIRMADA`.
+
 ### EscalaItem e Conflitos de Escala
 
 - `membroId`: membro ativo do mesmo tenant.
