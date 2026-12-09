@@ -30,15 +30,11 @@ export function buildEventCheckinQrPayload(params: {
   return `oneelo:checkin:${params.eventoId}:${params.codigoConfirmacao}`;
 }
 
-/**
- * Gera um cartão PNG do comprovante de inscrição direto no cliente via Canvas + QRCode,
- * evitando qualquer consumo de memória/Chromium no servidor.
- */
-export async function downloadEventTicketPng(
+async function renderEventTicketCanvas(
   data: EventTicketExportData,
-): Promise<void> {
+): Promise<HTMLCanvasElement | null> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return;
+    return null;
   }
 
   const width = 900;
@@ -47,7 +43,7 @@ export async function downloadEventTicketPng(
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return null;
 
   const accent = data.accentColor || '#1e40af';
 
@@ -134,7 +130,24 @@ export async function downloadEventTicketPng(
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = '18px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Apresente este QR Code ou código na recepção do evento', width / 2, 1085);
+  ctx.fillText(
+    'Apresente este QR Code ou código na recepção do evento',
+    width / 2,
+    1085,
+  );
+
+  return canvas;
+}
+
+/**
+ * Gera um cartão PNG do comprovante de inscrição direto no cliente via Canvas + QRCode,
+ * evitando qualquer consumo de memória/Chromium no servidor.
+ */
+export async function downloadEventTicketPng(
+  data: EventTicketExportData,
+): Promise<void> {
+  const canvas = await renderEventTicketCanvas(data);
+  if (!canvas) return;
 
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob((b) => resolve(b), 'image/png'),
@@ -150,6 +163,86 @@ export async function downloadEventTicketPng(
   anchor.click();
   document.body.removeChild(anchor);
   window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/**
+ * Imprime / salva em PDF o comprovante usando exatamente a mesma renderização do PNG
+ * dentro de um iframe isolado em formato A4 retrato.
+ */
+export async function printEventTicketPdf(
+  data: EventTicketExportData,
+): Promise<void> {
+  const canvas = await renderEventTicketCanvas(data);
+  if (!canvas) return;
+
+  const dataUrl = canvas.toDataURL('image/png');
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!doc) {
+    document.body.removeChild(iframe);
+    window.print();
+    return;
+  }
+
+  const code = formatConfirmationCode(data.confirmationCode);
+  doc.open();
+  doc.write(`<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Ingresso ${code}</title>
+    <style>
+      @page { size: A4 portrait; margin: 12mm; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #ffffff;
+        display: flex;
+        align-items: flex-start;
+        justify-content: center;
+      }
+      img {
+        width: 100%;
+        max-width: 540px;
+        height: auto;
+        display: block;
+        border-radius: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <img id="ticket-img" src="${dataUrl}" alt="Ingresso ${code}" />
+  </body>
+</html>`);
+  doc.close();
+
+  const img = doc.getElementById('ticket-img') as HTMLImageElement | null;
+  const triggerPrint = () => {
+    window.setTimeout(() => {
+      iframe.contentWindow?.focus();
+      iframe.contentWindow?.print();
+      window.setTimeout(() => {
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe);
+        }
+      }, 2000);
+    }, 100);
+  };
+
+  if (img && !img.complete) {
+    img.onload = triggerPrint;
+  } else {
+    triggerPrint();
+  }
 }
 
 function wrapCanvasText(

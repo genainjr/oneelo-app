@@ -36,6 +36,7 @@ import { mapEventoToCalendarEvent } from '@/lib/calendar-url-builder';
 import {
   downloadEventTicketPng,
   formatConfirmationCode,
+  printEventTicketPdf,
 } from '@/lib/event-ticket-export';
 
 interface PublicEventRegistrationClientProps {
@@ -224,6 +225,22 @@ export function PublicEventRegistrationClient({
     } finally {
       setDownloadingPng(false);
     }
+  }
+
+  async function handlePrintPdf() {
+    if (!createdTicket) return;
+    await printEventTicketPdf({
+      organizationName: tenant.nome,
+      eventTitle: evento.titulo,
+      eventDateLabel: `${dateLabel} · ${timeLabel}`,
+      eventLocation: evento.local,
+      participantName: createdTicket.nome,
+      confirmationCode: formatConfirmationCode(createdTicket.codigoConfirmacao),
+      qrPayload:
+        ticketFullUrl ||
+        `oneelo:checkin:${evento.id}:${createdTicket.codigoConfirmacao}`,
+      accentColor: tenant.primaryColor,
+    });
   }
 
   async function handleShare() {
@@ -478,7 +495,7 @@ export function PublicEventRegistrationClient({
                       </button>
                       <button
                         type="button"
-                        onClick={() => window.print()}
+                        onClick={() => void handlePrintPdf()}
                         className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
                       >
                         <Printer className="h-3.5 w-3.5 shrink-0" />

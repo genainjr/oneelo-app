@@ -18,6 +18,7 @@ import {
   buildEventCheckinQrPayload,
   downloadEventTicketPng,
   formatConfirmationCode,
+  printEventTicketPdf,
 } from '@/lib/event-ticket-export';
 import { mapEventoToCalendarEvent } from '@/lib/calendar-url-builder';
 import { formatDate } from '@/lib/utils';
@@ -166,6 +167,24 @@ export function EventoTicketModal({
     }
   }
 
+  async function handlePrintPdf() {
+    if (!evento || !inscricao) return;
+    setError(null);
+    try {
+      await printEventTicketPdf({
+        organizationName,
+        eventTitle: evento.titulo,
+        eventDateLabel: formattedDate,
+        eventLocation: evento.local,
+        participantName,
+        confirmationCode: formattedCode,
+        qrPayload,
+      });
+    } catch {
+      setError('Não foi possível gerar o PDF do comprovante.');
+    }
+  }
+
   async function handleCancel() {
     if (!onCancelRegistration || !evento) return;
     setCancelling(true);
@@ -272,7 +291,7 @@ export function EventoTicketModal({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => void handlePrintPdf()}
               className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Printer className="h-3.5 w-3.5 shrink-0" />

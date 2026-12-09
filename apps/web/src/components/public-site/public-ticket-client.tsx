@@ -21,6 +21,7 @@ import { mapEventoToCalendarEvent } from '@/lib/calendar-url-builder';
 import {
   downloadEventTicketPng,
   formatConfirmationCode,
+  printEventTicketPdf,
 } from '@/lib/event-ticket-export';
 
 interface PublicTicketClientProps {
@@ -95,6 +96,19 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
     } finally {
       setDownloadingPng(false);
     }
+  }
+
+  async function handlePrintPdf() {
+    await printEventTicketPdf({
+      organizationName: tenant.nome,
+      eventTitle: evento.titulo,
+      eventDateLabel: `${dateLabel} · ${timeLabel}`,
+      eventLocation: evento.local,
+      participantName: ticket.nome,
+      confirmationCode: formatConfirmationCode(ticket.codigoConfirmacao),
+      qrPayload: ticketUrl,
+      accentColor: tenant.primaryColor,
+    });
   }
 
   async function handleSelfCancel(e: React.FormEvent) {
@@ -188,7 +202,7 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => void handlePrintPdf()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
           >
             <Printer className="h-3.5 w-3.5" />
