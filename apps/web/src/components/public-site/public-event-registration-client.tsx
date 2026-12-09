@@ -209,11 +209,11 @@ export function PublicEventRegistrationClient({
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm sm:rounded-3xl">
         {evento.bannerUrl ? (
-          <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-100 sm:aspect-[21/9]">
+          <div className="flex w-full items-center justify-center bg-zinc-100">
             <img
               src={evento.bannerUrl}
               alt={evento.titulo}
-              className="h-full w-full object-cover"
+              className="max-h-[460px] w-full object-contain"
             />
           </div>
         ) : null}

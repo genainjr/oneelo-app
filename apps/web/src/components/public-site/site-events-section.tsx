@@ -71,7 +71,7 @@ export function SiteEventsSection({
                     <img
                       src={evento.bannerUrl}
                       alt={evento.titulo}
-                      className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                      className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-105"
                     />
                   </div>
                 ) : null}

@@ -1161,11 +1161,11 @@ export default function AgendaPage() {
                           {tReg('bannerLabel')}
                         </span>
                         {bannerPreviewUrl && !removeBannerFlag ? (
-                          <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white">
+                          <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
                             <img
                               src={bannerPreviewUrl}
                               alt="Banner do evento"
-                              className="h-32 w-full object-cover"
+                              className="max-h-48 w-full object-contain"
                             />
                             <button
                               type="button"
