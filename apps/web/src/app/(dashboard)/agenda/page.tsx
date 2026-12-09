@@ -124,6 +124,7 @@ export default function AgendaPage() {
   const [inscricoesEncerramEm, setInscricoesEncerramEm] = useState('');
   const [exigirCheckin, setExigirCheckin] = useState(true);
   const [bannerPreviewUrl, setBannerPreviewUrl] = useState<string | null>(null);
+  const [bannerDimensionInfo, setBannerDimensionInfo] = useState<{ width: number; height: number } | null>(null);
   const [pendingBannerFile, setPendingBannerFile] = useState<File | null>(null);
   const [removeBannerFlag, setRemoveBannerFlag] = useState(false);
   const [inscricoesModalEvento, setInscricoesModalEvento] = useState<Evento | null>(null);
@@ -488,6 +489,7 @@ export default function AgendaPage() {
     }
     setExigirCheckin(ev.exigirCheckin ?? true);
     setBannerPreviewUrl(ev.bannerUrl ?? null);
+    setBannerDimensionInfo(null);
     setPendingBannerFile(null);
     setRemoveBannerFlag(false);
     setModalError(null);
@@ -516,6 +518,7 @@ export default function AgendaPage() {
     setInscricoesEncerramEm('');
     setExigirCheckin(true);
     setBannerPreviewUrl(null);
+    setBannerDimensionInfo(null);
     setPendingBannerFile(null);
     setRemoveBannerFlag(false);
     setModalError(null);
@@ -1157,33 +1160,56 @@ export default function AgendaPage() {
                       )}
 
                       <div className="space-y-1.5">
-                        <span className="block text-xs font-semibold text-gray-700">
-                          {tReg('bannerLabel')}
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="block text-xs font-semibold text-gray-700">
+                            {tReg('bannerLabel')}
+                          </span>
+                          <span className="text-[11px] text-gray-500">
+                            Recomendado: horizontal 16:9 (ex.: 1200×630 px, até 5 MB)
+                          </span>
+                        </div>
                         {bannerPreviewUrl && !removeBannerFlag ? (
-                          <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
-                            <img
-                              src={bannerPreviewUrl}
-                              alt="Banner do evento"
-                              className="max-h-48 w-full object-contain"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPendingBannerFile(null);
-                                setRemoveBannerFlag(true);
-                                setBannerPreviewUrl(null);
-                              }}
-                              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-medium text-rose-600 shadow hover:bg-white"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              {tReg('bannerRemove')}
-                            </button>
+                          <div className="space-y-2">
+                            <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-gray-100">
+                              <img
+                                src={bannerPreviewUrl}
+                                alt="Banner do evento"
+                                className="max-h-48 w-full object-contain"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingBannerFile(null);
+                                  setBannerDimensionInfo(null);
+                                  setRemoveBannerFlag(true);
+                                  setBannerPreviewUrl(null);
+                                }}
+                                className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-medium text-rose-600 shadow hover:bg-white"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                {tReg('bannerRemove')}
+                              </button>
+                            </div>
+                            {bannerDimensionInfo &&
+                              bannerDimensionInfo.width / bannerDimensionInfo.height < 1.25 && (
+                                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                  Imagem {bannerDimensionInfo.width}×{bannerDimensionInfo.height} px (formato{' '}
+                                  {bannerDimensionInfo.width < bannerDimensionInfo.height
+                                    ? 'vertical'
+                                    : 'quadrado'}
+                                  ). Ela será exibida inteira sem cortes com faixas laterais; para melhor preenchimento de banner e prévia no WhatsApp, recomendamos formato horizontal (16:9).
+                                </p>
+                              )}
                           </div>
                         ) : (
-                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3 text-xs font-medium text-gray-600 hover:border-brand hover:text-brand">
-                            <ImagePlus className="h-4 w-4" />
-                            <span>{tReg('bannerUpload')} (JPG, PNG, WEBP)</span>
+                          <label className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3 text-center text-xs font-medium text-gray-600 hover:border-brand hover:text-brand">
+                            <span className="inline-flex items-center gap-2">
+                              <ImagePlus className="h-4 w-4" />
+                              <span>{tReg('bannerUpload')} (JPG, PNG, WEBP)</span>
+                            </span>
+                            <span className="text-[11px] font-normal text-gray-400">
+                              Ideal: 1200×630 px ou 1920×1080 px (horizontal)
+                            </span>
                             <input
                               type="file"
                               accept="image/jpeg,image/png,image/webp"
@@ -1191,9 +1217,21 @@ export default function AgendaPage() {
                               onChange={(e) => {
                                 const file = e.target.files?.[0];
                                 if (!file) return;
+                                const objUrl = URL.createObjectURL(file);
                                 setPendingBannerFile(file);
                                 setRemoveBannerFlag(false);
-                                setBannerPreviewUrl(URL.createObjectURL(file));
+                                setBannerPreviewUrl(objUrl);
+                                setBannerDimensionInfo(null);
+                                const probe = new window.Image();
+                                probe.onload = () => {
+                                  if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+                                    setBannerDimensionInfo({
+                                      width: probe.naturalWidth,
+                                      height: probe.naturalHeight,
+                                    });
+                                  }
+                                };
+                                probe.src = objUrl;
                               }}
                             />
                           </label>
