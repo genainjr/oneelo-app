@@ -209,11 +209,22 @@ export function PublicEventRegistrationClient({
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm sm:rounded-3xl">
         {evento.bannerUrl ? (
-          <div className="flex w-full items-center justify-center bg-zinc-100">
+          <div className="relative flex w-full items-center justify-center overflow-hidden bg-zinc-900/5">
+            {/* Ambient blurred backdrop (padrão Sympla) para harmonizar flyers verticais no desktop */}
+            <img
+              src={evento.bannerUrl}
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/15"
+            />
             <img
               src={evento.bannerUrl}
               alt={evento.titulo}
-              className="max-h-[460px] w-full object-contain"
+              className="relative z-10 max-h-[480px] w-auto max-w-full object-contain sm:my-2 sm:rounded-xl sm:shadow-lg"
             />
           </div>
         ) : null}
@@ -247,7 +258,9 @@ export function PublicEventRegistrationClient({
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-600">
             <span className="inline-flex items-center gap-2">
               <CalendarDays className="h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
-              <span className="capitalize">{dateLabel}</span> às {timeLabel}
+              <span>
+                <span className="capitalize">{dateLabel}</span> às {timeLabel}
+              </span>
             </span>
             {evento.local ? (
               <span className="inline-flex items-center gap-2">
