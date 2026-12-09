@@ -459,18 +459,34 @@ export default function EscalasPage() {
         description={t('description')}
         stackActionsOnMobile
         action={
-          canCreateEscala ? (
+          <div className="flex items-center gap-2 max-sm:flex-col max-sm:w-full">
             <button
-              id="btn-nova-escala"
-              onClick={() => setIsCreateOpen(true)}
+              type="button"
+              onClick={() => setAiToastOpen(true)}
+              title={t('ai.badge')}
               className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition-all hover:bg-brand-hover max-sm:w-full"
             >
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
-              {t('new')}
+              {t('generateAI')}
+              <span className="rounded-md bg-brand-foreground/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand-foreground">
+                {t('aiComingSoon')}
+              </span>
             </button>
-          ) : undefined
+            {canCreateEscala && (
+              <button
+                id="btn-nova-escala"
+                onClick={() => setIsCreateOpen(true)}
+                className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition-all hover:bg-brand-hover max-sm:w-full"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                {t('new')}
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -507,23 +523,6 @@ export default function EscalasPage() {
           </div>
         </div>
       </ModalShell>
-
-      <div className="mb-6 flex justify-end">
-        <button
-          type="button"
-          onClick={() => setAiToastOpen(true)}
-          title={t('ai.badge')}
-          className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition-all hover:bg-brand-hover max-sm:w-full"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          {t('generateAI')}
-          <span className="rounded-md bg-brand-foreground/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand-foreground">
-            {t('aiComingSoon')}
-          </span>
-        </button>
-      </div>
 
       <FilterShell
         className="mb-6"

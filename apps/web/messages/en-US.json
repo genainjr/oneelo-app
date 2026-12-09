@@ -948,6 +948,7 @@
   },
   "groups": {
     "subtitle": "Manage groups, participants, schedule frequency, and meeting records",
+    "manageSubtitle": "Manage groups, leaders, members, and meeting records",
     "newGroup": "New Group",
     "editGroup": "Edit Group",
     "recordAttendance": "Record Meeting",
