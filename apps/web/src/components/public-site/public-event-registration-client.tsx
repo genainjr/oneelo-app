@@ -258,12 +258,16 @@ export function PublicEventRegistrationClient({
             src={evento.bannerUrl}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-40 blur-3xl lg:block"
+            className="pointer-events-none absolute inset-0 hidden h-full w-full scale-125 object-cover opacity-80 saturate-150 blur-3xl lg:block"
           />
         ) : null}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-b from-zinc-950/60 via-zinc-950/75 to-zinc-950/95 lg:block"
+          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-r from-black/75 via-black/50 to-black/30 lg:block"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-t from-black/55 via-transparent to-black/35 lg:block"
         />
 
         <div className="relative mx-auto max-w-6xl lg:px-8 lg:py-10">
@@ -296,14 +300,14 @@ export function PublicEventRegistrationClient({
           </div>
 
           <div className="grid grid-cols-1 items-center gap-0 lg:grid-cols-12 lg:gap-10">
-            {/* Banner em destaque (full-width no mobile, direita no desktop como o Sympla) */}
+            {/* Banner em destaque (full-width no mobile, direita justo na arte no desktop como o Sympla) */}
             {evento.bannerUrl ? (
-              <div className="order-1 lg:order-2 lg:col-span-6">
-                <div className="relative flex items-center justify-center overflow-hidden bg-zinc-100 lg:rounded-2xl lg:border lg:border-white/15 lg:bg-zinc-900/70 lg:shadow-2xl">
+              <div className="order-1 flex flex-col items-center lg:order-2 lg:col-span-6">
+                <div className="relative flex w-full items-center justify-center overflow-hidden bg-zinc-100 lg:w-fit lg:max-w-full lg:rounded-2xl lg:border lg:border-white/20 lg:bg-black/20 lg:shadow-2xl">
                   <img
                     src={evento.bannerUrl}
                     alt={evento.titulo}
-                    className="max-h-[420px] w-full object-contain"
+                    className="max-h-[420px] w-full object-contain lg:w-auto"
                   />
                 </div>
               </div>
