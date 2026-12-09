@@ -12,7 +12,6 @@ import {
   Users,
 } from 'lucide-react';
 import { ModalError, ModalShell } from '@/components/app/modal-shell';
-import { StatCard } from '@/components/app/stat-card';
 import { EventoQrScannerModal } from '@/components/app/evento-qr-scanner-modal';
 import { useEventoInscricoes } from '@/hooks/use-eventos';
 import { downloadCsv } from '@/lib/csv';
@@ -153,40 +152,65 @@ export function EventoInscricoesModal({
           ) : null}
 
           {data ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <StatCard
-                title={t('statsConfirmed')}
-                value={data.resumo.totalConfirmadas}
-                icon={<Users className="h-4 w-4" />}
-                color="blue"
-                compact
-              />
-              <StatCard
-                title={t('statsRemaining')}
-                value={
-                  data.resumo.vagasRestantes !== null
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium leading-tight text-slate-500">
+                    {t('statsConfirmed')}
+                  </span>
+                  <span className="rounded-lg bg-blue-50 p-1.5 text-blue-600 shrink-0">
+                    <Users className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xl font-bold tabular-nums text-slate-900">
+                  {data.resumo.totalConfirmadas}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium leading-tight text-slate-500">
+                    {t('statsRemaining')}
+                  </span>
+                  <span className="rounded-lg bg-accent-soft p-1.5 text-accent-ink shrink-0">
+                    <QrCode className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xl font-bold tabular-nums text-slate-900">
+                  {data.resumo.vagasRestantes !== null
                     ? data.resumo.vagasRestantes
-                    : '∞'
-                }
-                icon={<QrCode className="h-4 w-4" />}
-                color="indigo"
-                compact
-              />
-              <StatCard
-                title={t('statsPresent')}
-                value={data.resumo.totalPresentes}
-                icon={<CheckCircle2 className="h-4 w-4" />}
-                color="emerald"
-                compact
-              />
+                    : '∞'}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium leading-tight text-slate-500">
+                    {t('statsPresent')}
+                  </span>
+                  <span className="rounded-lg bg-emerald-50 p-1.5 text-emerald-600 shrink-0">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xl font-bold tabular-nums text-slate-900">
+                  {data.resumo.totalPresentes}
+                </p>
+              </div>
+
               {data.canManagePastoralConversion ? (
-                <StatCard
-                  title={t('statsPastoral')}
-                  value={data.resumo.interessadosContato ?? 0}
-                  icon={<HeartHandshake className="h-4 w-4" />}
-                  color="amber"
-                  compact
-                />
+                <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium leading-tight text-slate-500">
+                      {t('statsPastoral')}
+                    </span>
+                    <span className="rounded-lg bg-amber-50 p-1.5 text-amber-600 shrink-0">
+                      <HeartHandshake className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-xl font-bold tabular-nums text-slate-900">
+                    {data.resumo.interessadosContato ?? 0}
+                  </p>
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -250,7 +274,7 @@ export function EventoInscricoesModal({
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-sm hover:bg-brand-hover disabled:opacity-50 sm:flex-initial"
               >
                 <QrCode className="h-4 w-4 shrink-0" />
-                {t('scannerTitle')}
+                Check-in QR
               </button>
               {data?.canExport ? (
                 <button
