@@ -38,6 +38,14 @@ async function renderEventTicketCanvas(
     return null;
   }
 
+  if (document.fonts?.ready) {
+    await document.fonts.ready.catch(() => undefined);
+  }
+
+  const fontFamily =
+    window.getComputedStyle(document.body).fontFamily ||
+    'system-ui, -apple-system, sans-serif';
+
   const width = 900;
   const height = 1060;
   const canvas = document.createElement('canvas');
@@ -63,38 +71,44 @@ async function renderEventTicketCanvas(
 
   ctx.textAlign = 'center';
 
-  // Status pill ("Inscrição confirmada")
-  const pillW = 248;
+  // Status pill ("Inscrição confirmada") — exact Lucide CheckCircle2 + symmetric padding
+  const pillLabel = 'Inscrição confirmada';
+  ctx.font = `600 16px ${fontFamily}`;
+  const pillIconSize = 18;
+  const pillGap = 8;
+  const pillPadX = 18;
+  const pillTextW = ctx.measureText(pillLabel).width;
+  const pillW = Math.ceil(pillPadX + pillIconSize + pillGap + pillTextW + pillPadX);
   const pillH = 38;
   const pillX = (width - pillW) / 2;
   const pillY = 78;
+
   ctx.fillStyle = '#dbeafe';
   ctx.beginPath();
-  ctx.roundRect(pillX, pillY, pillW, pillH, 19);
+  ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
   ctx.fill();
 
-  const iconCx = pillX + 24;
-  const iconCy = pillY + pillH / 2;
-  ctx.strokeStyle = '#1e40af';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(iconCx, iconCy, 8, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(iconCx - 3.5, iconCy);
-  ctx.lineTo(iconCx - 1, iconCy + 2.8);
-  ctx.lineTo(iconCx + 4, iconCy - 2.8);
-  ctx.stroke();
+  drawLucideIcon(
+    ctx,
+    'check-circle',
+    pillX + pillPadX,
+    pillY + (pillH - pillIconSize) / 2,
+    pillIconSize,
+    '#1e40af',
+  );
 
   ctx.fillStyle = '#1e40af';
-  ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('Inscrição confirmada', iconCx + 14, iconCy + 5.5);
+  ctx.fillText(
+    pillLabel,
+    pillX + pillPadX + pillIconSize + pillGap,
+    pillY + pillH / 2 + 5.5,
+  );
   ctx.textAlign = 'center';
 
   // Tenant logo + uppercase organization name
   const orgUpper = data.organizationName.toUpperCase();
-  ctx.font = 'bold 18px system-ui, -apple-system, sans-serif';
+  ctx.font = `600 18px ${fontFamily}`;
   let drewLogo = false;
   if (data.organizationLogoUrl) {
     try {
@@ -143,17 +157,17 @@ async function renderEventTicketCanvas(
 
   // Event title
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 38px system-ui, -apple-system, sans-serif';
+  ctx.font = `bold 38px ${fontFamily}`;
   wrapCanvasText(ctx, data.eventTitle, width / 2, 214, width - 170, 44);
 
   // Participant name
   ctx.fillStyle = '#1e293b';
-  ctx.font = '600 28px system-ui, -apple-system, sans-serif';
+  ctx.font = `600 28px ${fontFamily}`;
   wrapCanvasText(ctx, data.participantName, width / 2, 266, width - 170, 34);
 
-  // Date & Location with vector icons
+  // Date & Location with exact Lucide vector icons
   ctx.fillStyle = '#64748b';
-  ctx.font = '21px system-ui, -apple-system, sans-serif';
+  ctx.font = `21px ${fontFamily}`;
   drawIconWithCenteredText(ctx, 'calendar', data.eventDateLabel, width / 2, 316, width - 160);
   if (data.eventLocation) {
     drawIconWithCenteredText(ctx, 'pin', data.eventLocation, width / 2, 352, width - 160);
@@ -191,7 +205,7 @@ async function renderEventTicketCanvas(
 
   // Confirmation Code
   ctx.fillStyle = '#64748b';
-  ctx.font = 'bold 17px system-ui, -apple-system, sans-serif';
+  ctx.font = `600 17px ${fontFamily}`;
   ctx.fillText('CÓDIGO DO INGRESSO', width / 2, 850);
 
   ctx.fillStyle = accent;
@@ -199,7 +213,7 @@ async function renderEventTicketCanvas(
   ctx.fillText(formatConfirmationCode(data.confirmationCode), width / 2, 912);
 
   ctx.fillStyle = '#94a3b8';
-  ctx.font = '18px system-ui, -apple-system, sans-serif';
+  ctx.font = `18px ${fontFamily}`;
   ctx.fillText(
     'Apresente este QR Code ou código na recepção do evento',
     width / 2,
@@ -315,6 +329,53 @@ export async function printEventTicketPdf(
   }
 }
 
+function drawLucideIcon(
+  ctx: CanvasRenderingContext2D,
+  kind: 'check-circle' | 'calendar' | 'pin',
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'check-circle') {
+    ctx.beginPath();
+    ctx.arc(12, 12, 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.stroke(new Path2D('m9 12 2 2 4-4'));
+  } else if (kind === 'calendar') {
+    ctx.stroke(new Path2D('M8 2v4'));
+    ctx.stroke(new Path2D('M16 2v4'));
+    ctx.beginPath();
+    ctx.roundRect(3, 4, 18, 18, 2);
+    ctx.stroke();
+    ctx.stroke(new Path2D('M3 10h18'));
+    ctx.stroke(new Path2D('M8 14h.01'));
+    ctx.stroke(new Path2D('M12 14h.01'));
+    ctx.stroke(new Path2D('M16 14h.01'));
+    ctx.stroke(new Path2D('M8 18h.01'));
+    ctx.stroke(new Path2D('M12 18h.01'));
+    ctx.stroke(new Path2D('M16 18h.01'));
+  } else {
+    ctx.stroke(
+      new Path2D(
+        'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0',
+      ),
+    );
+    ctx.beginPath();
+    ctx.arc(12, 10, 3, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawIconWithCenteredText(
   ctx: CanvasRenderingContext2D,
   kind: 'calendar' | 'pin',
@@ -330,36 +391,7 @@ function drawIconWithCenteredText(
   const startX = centerX - totalWidth / 2;
   const topY = baselineY - 15;
 
-  ctx.save();
-  ctx.strokeStyle = '#64748b';
-  ctx.lineWidth = 1.8;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  if (kind === 'calendar') {
-    ctx.beginPath();
-    ctx.roundRect(startX + 1, topY + 2, 16, 14, 2.5);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(startX + 5, topY);
-    ctx.lineTo(startX + 5, topY + 4);
-    ctx.moveTo(startX + 13, topY);
-    ctx.lineTo(startX + 13, topY + 4);
-    ctx.moveTo(startX + 1, topY + 7);
-    ctx.lineTo(startX + 17, topY + 7);
-    ctx.stroke();
-  } else {
-    const cx = startX + 9;
-    ctx.beginPath();
-    ctx.arc(cx, topY + 7, 5.5, Math.PI, 0, false);
-    ctx.quadraticCurveTo(cx + 5.5, topY + 12, cx, topY + 17);
-    ctx.quadraticCurveTo(cx - 5.5, topY + 12, cx - 5.5, topY + 7);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, topY + 7, 2, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
+  drawLucideIcon(ctx, kind, startX, topY, iconSize, '#64748b');
 
   ctx.textAlign = 'left';
   ctx.fillText(text, startX + iconSize + gap, baselineY, maxWidth - iconSize - gap);
