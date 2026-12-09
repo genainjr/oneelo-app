@@ -396,74 +396,72 @@ export default function AgendaVisualizacaoPage() {
               const statusLabel = STATUS_EVENTO_LABEL[evento.status] || evento.status;
 
               return (
-                <EntityCard key={evento.id} className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
-                  <div className="min-w-0 flex-1 space-y-3">
-                    <div className="min-w-0 space-y-2">
-                      <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
-                        {evento.titulo}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${statusClass}`}>
-                          {statusLabel}
-                        </span>
-                        <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
-                          {t(`event.type.${evento.tipo}` as any)}
-                        </span>
-                        {evento.aceitaInscricao && (
-                          evento.vagasRestantes !== null && evento.vagasRestantes !== undefined ? (
-                            <span
-                              className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
-                                evento.vagasRestantes === 0
-                                  ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                  : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              }`}
-                            >
-                              {evento.vagasRestantes === 0
-                                ? tReg('spotsFull')
-                                : tReg('spotsRemaining', { count: evento.vagasRestantes })}
-                            </span>
-                          ) : (
-                            <span className="inline-flex shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
-                              {tReg('openRegistrations')}
-                            </span>
-                          )
-                        )}
-                      </div>
-                    </div>
-
-                    {evento.descricao && (
-                      <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{evento.descricao}</p>
-                    )}
-
-                    <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 xl:grid-cols-4">
-                      <span className="inline-flex min-w-0 items-center gap-1.5">
-                        <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                        <span className="truncate">{t('event.start')}: {formatDate(evento.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                <EntityCard key={evento.id} className="flex flex-col gap-3 p-4 sm:p-5">
+                  <div className="min-w-0 space-y-2">
+                    <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
+                      {evento.titulo}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${statusClass}`}>
+                        {statusLabel}
                       </span>
-                      {evento.dataFim && (
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="truncate">{t('event.end')}: {formatDate(evento.dataFim, 'dd/MM/yyyy HH:mm')}</span>
-                        </span>
-                      )}
-                      {evento.local && (
-                        <span className="inline-flex min-w-0 items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="truncate">{evento.local}</span>
-                        </span>
-                      )}
-                      {evento.ministerios?.length ? (
-                        <span className="inline-flex min-w-0 items-start gap-1.5 sm:col-span-2 xl:col-span-1">
-                          <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          <span className="min-w-0 break-words">
-                            {t('event.ministerios')}: {evento.ministerios.map((item) => item.ministerio?.nome).filter(Boolean).join(', ')}
+                      <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
+                        {t(`event.type.${evento.tipo}` as any)}
+                      </span>
+                      {evento.aceitaInscricao && (
+                        evento.vagasRestantes !== null && evento.vagasRestantes !== undefined ? (
+                          <span
+                            className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
+                              evento.vagasRestantes === 0
+                                ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            {evento.vagasRestantes === 0
+                              ? tReg('spotsFull')
+                              : tReg('spotsRemaining', { count: evento.vagasRestantes })}
                           </span>
-                        </span>
-                      ) : null}
+                        ) : (
+                          <span className="inline-flex shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                            {tReg('openRegistrations')}
+                          </span>
+                        )
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex w-full flex-wrap items-center justify-start gap-2 pt-2 sm:justify-end md:w-auto md:self-auto md:pt-0">
+                  {evento.descricao && (
+                    <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{evento.descricao}</p>
+                  )}
+
+                  <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 lg:grid-cols-4">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                      <span className="break-words">{t('event.start')}: {formatDate(evento.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                    </span>
+                    {evento.dataFim && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <Clock3 className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span className="break-words">{t('event.end')}: {formatDate(evento.dataFim, 'dd/MM/yyyy HH:mm')}</span>
+                      </span>
+                    )}
+                    {evento.local && (
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span className="break-words">{evento.local}</span>
+                      </span>
+                    )}
+                    {evento.ministerios?.length ? (
+                      <span className="inline-flex min-w-0 items-start gap-1.5 sm:col-span-2 lg:col-span-1">
+                        <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                        <span className="min-w-0 break-words">
+                          {t('event.ministerios')}: {evento.ministerios.map((item) => item.ministerio?.nome).filter(Boolean).join(', ')}
+                        </span>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-start gap-2 border-t border-gray-100 pt-3">
                     {evento.aceitaInscricao && evento.canManageInscricoes && (
                       <button
                         type="button"
@@ -494,7 +492,7 @@ export default function AgendaVisualizacaoPage() {
                           onClick={() => setTicketModalEvento(evento)}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
                         >
-                          <QrCode className="h-3.5 w-3.5" />
+                          <QrCode className="h-3.5 w-3.5 shrink-0" />
                           {tReg('viewTicket')} ({evento.minhaInscricao.codigoConfirmacao})
                         </button>
                       ) : (
@@ -524,7 +522,7 @@ export default function AgendaVisualizacaoPage() {
                           }}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-sm hover:bg-brand-hover disabled:opacity-50"
                         >
-                          <Ticket className="h-3.5 w-3.5" />
+                          <Ticket className="h-3.5 w-3.5 shrink-0" />
                           {confirmingId === evento.id ? 'Confirmando...' : tReg('confirmPresence')}
                         </button>
                       )

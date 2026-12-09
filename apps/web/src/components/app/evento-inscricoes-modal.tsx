@@ -126,6 +126,7 @@ export function EventoInscricoesModal({
         title={t('manageRegistrations')}
         description={data?.evento.titulo || eventoTitulo}
         size="xl"
+        bodyClassName="p-4 sm:p-6"
         footer={
           <button
             type="button"
@@ -137,7 +138,7 @@ export function EventoInscricoesModal({
         }
       >
         <div className="space-y-4">
-          <ModalError message={error || actionError} />
+          <ModalError message={error || actionError} className="mx-0 mt-0" />
 
           {actionFeedback ? (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">

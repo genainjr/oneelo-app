@@ -188,6 +188,7 @@ export function EventoTicketModal({
         title={t('ticketTitle')}
         description={organizationName}
         size="md"
+        bodyClassName="p-4 sm:p-6"
         footer={
           <button
             type="button"
@@ -199,7 +200,7 @@ export function EventoTicketModal({
         }
       >
         <div className="space-y-4">
-          <ModalError message={error} />
+          <ModalError message={error} className="mx-0 mt-0" />
 
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-center print:border-0 print:bg-white">
             <div className="mb-2 flex items-center justify-center gap-2">

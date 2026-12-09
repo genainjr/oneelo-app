@@ -216,6 +216,7 @@ export function EventoQrScannerModal({
       title={t('scannerTitle')}
       description={eventoTitulo}
       size="md"
+      bodyClassName="p-4 sm:p-6"
       footer={
         <button
           type="button"

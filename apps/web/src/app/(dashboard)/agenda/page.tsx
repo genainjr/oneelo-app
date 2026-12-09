@@ -667,66 +667,64 @@ export default function AgendaPage() {
             };
 
             return (
-              <EntityCard key={ev.id} className="flex flex-col gap-4 p-4 sm:p-5 md:flex-row md:items-start md:justify-between">
-                <div className="min-w-0 flex-1 space-y-3">
-                  <div className="min-w-0 space-y-2">
-                    <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
-                      {ev.titulo}
-                    </h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${colors[evStatus]}`}>
-                        {t(statusTranslationKeys[evStatus])}
-                      </span>
-                      <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
-                        {t(typeTranslationKeys[ev.tipo])}
-                      </span>
-                    </div>
+              <EntityCard key={ev.id} className="flex flex-col gap-3 p-4 sm:p-5">
+                <div className="min-w-0 space-y-2">
+                  <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
+                    {ev.titulo}
+                  </h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-bold ${colors[evStatus]}`}>
+                      {t(statusTranslationKeys[evStatus])}
+                    </span>
+                    <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
+                      {t(typeTranslationKeys[ev.tipo])}
+                    </span>
                   </div>
+                </div>
 
-                  {ev.descricao && <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{ev.descricao}</p>}
+                {ev.descricao && <p className="max-w-3xl break-words text-sm leading-6 text-gray-500">{ev.descricao}</p>}
 
-                  <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid gap-2 text-xs font-medium text-gray-500 sm:grid-cols-2 lg:grid-cols-4">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="break-words">{t('event.start')}: {formatDate(ev.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                  </span>
+                  {ev.dataFim && (
                     <span className="flex min-w-0 items-center gap-1.5">
                       <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      <span className="truncate">{t('event.start')}: {formatDate(ev.dataInicio, 'dd/MM/yyyy HH:mm')}</span>
+                      <span className="break-words">{t('event.end')}: {formatDate(ev.dataFim, 'dd/MM/yyyy HH:mm')}</span>
                     </span>
-                    {ev.dataFim && (
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span className="truncate">{t('event.end')}: {formatDate(ev.dataFim, 'dd/MM/yyyy HH:mm')}</span>
-                      </span>
-                    )}
-                    {ev.local && (
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                          />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="truncate">{t('event.location')}: {ev.local}</span>
-                      </span>
-                    )}
-                    {ministeriosRelacionados && (
-                      <span className="flex min-w-0 items-start gap-1.5 sm:col-span-2 xl:col-span-1">
-                        <svg className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
-                        </svg>
-                        <span className="min-w-0 break-words">{t('event.ministerios')}: {ministeriosRelacionados}</span>
-                      </span>
-                    )}
-                  </div>
+                  )}
+                  {ev.local && (
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <svg className="h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
+                        />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                      <span className="break-words">{t('event.location')}: {ev.local}</span>
+                    </span>
+                  )}
+                  {ministeriosRelacionados && (
+                    <span className="flex min-w-0 items-start gap-1.5 sm:col-span-2 lg:col-span-1">
+                      <svg className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+                      </svg>
+                      <span className="min-w-0 break-words">{t('event.ministerios')}: {ministeriosRelacionados}</span>
+                    </span>
+                  )}
                 </div>
 
                 {canManage && (
-                  <div className="flex w-full justify-start sm:w-auto sm:justify-end md:self-start">
-                    <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                    <div className="flex flex-wrap items-center gap-2">
                       {ev.aceitaInscricao && (
                         <button
                           type="button"
