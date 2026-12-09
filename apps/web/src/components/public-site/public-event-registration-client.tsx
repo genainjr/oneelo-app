@@ -307,7 +307,7 @@ export function PublicEventRegistrationClient({
                   <img
                     src={evento.bannerUrl}
                     alt={evento.titulo}
-                    className="max-h-[420px] w-full object-contain lg:w-auto"
+                    className="h-auto w-full object-cover lg:max-h-[420px] lg:w-auto lg:object-contain"
                   />
                 </div>
               </div>
