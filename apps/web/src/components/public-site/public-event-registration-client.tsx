@@ -5,13 +5,18 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import {
   AlertCircle,
+  ArrowLeft,
   CalendarDays,
+  Check,
   CheckCircle2,
+  Clock3,
   Download,
   ExternalLink,
   MapPin,
   Printer,
+  QrCode,
   Search,
+  Share2,
   Ticket,
   UserPlus,
   Users,
@@ -26,6 +31,7 @@ import {
 import { InternationalPhoneInput } from '@/components/app/international-phone-input';
 import { TurnstileWidget } from '@/components/public-site/signup/turnstile-widget';
 import { AddToCalendarButton } from '@/components/app/add-to-calendar-button';
+import { ChurchBrandMark } from '@/components/public-site/church-brand-mark';
 import { mapEventoToCalendarEvent } from '@/lib/calendar-url-builder';
 import {
   downloadEventTicketPng,
@@ -36,12 +42,14 @@ interface PublicEventRegistrationClientProps {
   tenant: PublicSiteTenant;
   evento: PublicSiteEvent;
   basePath?: string;
+  homeHref?: string;
 }
 
 export function PublicEventRegistrationClient({
   tenant,
   evento,
   basePath,
+  homeHref,
 }: PublicEventRegistrationClientProps) {
   const [nome, setNome] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -60,9 +68,9 @@ export function PublicEventRegistrationClient({
     useState<PublicEventTicketSummary | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   // Lookup state
-  const [lookupOpen, setLookupOpen] = useState(false);
   const [lookupWhatsapp, setLookupWhatsapp] = useState('');
   const [lookupIdentifier, setLookupIdentifier] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -76,6 +84,8 @@ export function PublicEventRegistrationClient({
   );
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const resolvedHomeHref =
+    homeHref ?? (basePath !== undefined ? basePath || '/' : `/${tenant.slug}`);
   const eventBasePath =
     basePath !== undefined
       ? `${basePath}/eventos/${evento.id}`
@@ -121,6 +131,17 @@ export function PublicEventRegistrationClient({
     minute: '2-digit',
     timeZone: 'America/Sao_Paulo',
   }).format(start);
+
+  const deadlineLabel = evento.inscricoesEncerramEm
+    ? new Intl.DateTimeFormat('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'America/Sao_Paulo',
+      }).format(new Date(evento.inscricoesEncerramEm))
+    : null;
 
   const isFull = vagasRestantes !== null && vagasRestantes <= 0;
   const isClosed =
@@ -205,351 +226,503 @@ export function PublicEventRegistrationClient({
     }
   }
 
+  async function handleShare() {
+    if (typeof window === 'undefined') return;
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${evento.titulo} | ${tenant.nome}`,
+          url,
+        });
+        return;
+      } catch {
+        // Fallback to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedShare(true);
+      window.setTimeout(() => setCopiedShare(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm sm:rounded-3xl">
+    <div className="bg-zinc-50 pb-14">
+      {/* ─── Hero Imersivo Estilo Sympla ───────────────────────────────────── */}
+      <section className="relative overflow-hidden border-b border-zinc-800 bg-zinc-950 text-white print:hidden">
         {evento.bannerUrl ? (
-          <div className="relative flex w-full items-center justify-center overflow-hidden bg-zinc-900/5">
-            {/* Ambient blurred backdrop (padrão Sympla) para harmonizar flyers verticais no desktop */}
-            <img
-              src={evento.bannerUrl}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-2xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/15"
-            />
-            <img
-              src={evento.bannerUrl}
-              alt={evento.titulo}
-              className="relative z-10 max-h-[480px] w-auto max-w-full object-contain sm:my-2 sm:rounded-xl sm:shadow-lg"
-            />
-          </div>
+          <img
+            src={evento.bannerUrl}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-3xl"
+          />
         ) : null}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-zinc-950/60 via-zinc-950/75 to-zinc-950/95"
+        />
 
-        <div className="p-4 sm:p-8">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-accent-soft-border)] bg-[var(--theme-accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--theme-accent-ink)]">
-              <Ticket className="h-3.5 w-3.5" />
-              Inscrição Gratuita
-            </span>
-            {vagasRestantes !== null ? (
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
-                  isFull
-                    ? 'bg-rose-50 text-rose-700'
-                    : 'bg-emerald-50 text-emerald-700'
-                }`}
-              >
-                <Users className="h-3.5 w-3.5" />
-                {isFull
-                  ? 'Vagas esgotadas'
-                  : `${vagasRestantes} ${vagasRestantes === 1 ? 'vaga restante' : 'vagas restantes'}`}
-              </span>
-            ) : null}
+        <div className="relative mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <Link
+              href={resolvedHomeHref}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-300 transition hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Voltar para {tenant.nome}
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => void handleShare()}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-xs transition hover:bg-white/20"
+            >
+              {copiedShare ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  Link copiado!
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" />
+                  Compartilhar
+                </>
+              )}
+            </button>
           </div>
 
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-zinc-900 sm:text-3xl">
-            {evento.titulo}
-          </h1>
-
-          <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-600">
-            <span className="inline-flex items-center gap-2">
-              <CalendarDays className="h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
-              <span>
-                <span className="capitalize">{dateLabel}</span> às {timeLabel}
-              </span>
-            </span>
-            {evento.local ? (
-              <span className="inline-flex items-center gap-2">
-                <MapPin className="h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
-                {evento.local}
-              </span>
+          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
+            {/* Banner em destaque (topo no mobile, direita no desktop como o Sympla) */}
+            {evento.bannerUrl ? (
+              <div className="order-1 lg:order-2 lg:col-span-6">
+                <div className="relative flex items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-zinc-900/70 shadow-2xl">
+                  <img
+                    src={evento.bannerUrl}
+                    alt={evento.titulo}
+                    className="max-h-[420px] w-full object-contain"
+                  />
+                </div>
+              </div>
             ) : null}
-            {evento.inscricoesEncerramEm ? (
-              <span className="inline-flex items-center gap-2 text-xs text-zinc-500">
-                Inscrições até{' '}
-                {new Intl.DateTimeFormat('pt-BR', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  timeZone: 'America/Sao_Paulo',
-                }).format(new Date(evento.inscricoesEncerramEm))}
-              </span>
-            ) : null}
-          </div>
 
-          {evento.descricao ? (
-            <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-zinc-600">
-              {evento.descricao}
-            </p>
-          ) : null}
+            {/* Informações principais do evento */}
+            <div
+              className={`order-2 space-y-4 lg:order-1 ${
+                evento.bannerUrl ? 'lg:col-span-6' : 'lg:col-span-12'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--site-accent-border)] bg-[var(--site-accent-tint)] px-3 py-1 text-xs font-semibold text-white">
+                  <Ticket className="h-3.5 w-3.5 text-[var(--site-accent-text)]" />
+                  Inscrição Gratuita
+                </span>
+                {vagasRestantes !== null ? (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                      isFull
+                        ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
+                        : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    {isFull
+                      ? 'Vagas esgotadas'
+                      : `${vagasRestantes} ${vagasRestantes === 1 ? 'vaga restante' : 'vagas restantes'}`}
+                  </span>
+                ) : null}
+              </div>
 
-          <div className="mt-8 border-t border-zinc-200 pt-6">
-            {createdTicket ? (
-              <div className="space-y-5 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 text-center">
-                <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Inscrição confirmada!
+              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
+                {evento.titulo}
+              </h1>
+
+              <div className="space-y-2.5 text-sm text-zinc-200">
+                <div className="flex items-start gap-2.5">
+                  <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[var(--site-accent-text)]" />
+                  <span>
+                    <span className="capitalize font-medium text-white">
+                      {dateLabel}
+                    </span>{' '}
+                    às <span className="font-medium text-white">{timeLabel}</span>
+                  </span>
                 </div>
 
-                <div>
-                  <h2 className="text-xl font-bold text-zinc-900">
-                    {createdTicket.nome}
-                  </h2>
-                  <p className="mt-1 text-xs uppercase tracking-wider text-zinc-500">
-                    Código de confirmação
-                  </p>
-                  <p className="font-mono text-2xl font-bold text-[var(--theme-accent-ink)]">
-                    {formatConfirmationCode(createdTicket.codigoConfirmacao)}
-                  </p>
-                </div>
-
-                {qrDataUrl ? (
-                  <div className="flex justify-center">
-                    <img
-                      src={qrDataUrl}
-                      alt={`QR Code ${createdTicket.codigoConfirmacao}`}
-                      className="h-48 w-48 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
-                    />
+                {evento.local ? (
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--site-accent-text)]" />
+                    <span>{evento.local}</span>
                   </div>
                 ) : null}
 
-                <div className="flex flex-wrap items-center justify-center gap-2 print:hidden">
-                  <button
-                    type="button"
-                    onClick={() => void handleDownloadPng()}
-                    disabled={downloadingPng}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Salvar Comprovante (PNG)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    Imprimir / PDF
-                  </button>
-                  <AddToCalendarButton
-                    event={mapEventoToCalendarEvent(
-                      {
-                        id: evento.id,
-                        titulo: evento.titulo,
-                        descricao: evento.descricao ?? undefined,
-                        local: evento.local ?? undefined,
-                        dataInicio: evento.dataInicio,
-                        dataFim: evento.dataFim ?? undefined,
-                        tipo: 'GERAL',
-                        ministerios: [],
-                      },
-                      origin,
-                      {
-                        ticketUrl: ticketFullUrl,
-                        confirmationCode: createdTicket.codigoConfirmacao,
-                      },
-                    )}
-                    variant="secondary"
-                    label="Adicionar à Agenda"
-                  />
-                </div>
+                {deadlineLabel ? (
+                  <div className="flex items-start gap-2.5 text-xs text-zinc-300">
+                    <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
+                    <span>Inscrições abertas até {deadlineLabel}</span>
+                  </div>
+                ) : null}
+              </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs print:hidden">
-                  <Link
-                    href={ticketRelativePath}
-                    className="inline-flex items-center gap-1 font-semibold text-[var(--theme-accent-ink)] hover:underline"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Abrir link permanente do ingresso
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCreatedTicket(null);
-                      setNome('');
-                      setObservacao('');
-                      setError(null);
-                      setDuplicateTicket(null);
-                    }}
-                    className="inline-flex items-center gap-1 font-semibold text-zinc-700 hover:underline"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    Inscrever outro familiar
-                  </button>
+              <div className="flex items-center gap-3 border-t border-white/10 pt-4">
+                <ChurchBrandMark
+                  logoUrl={tenant.logoUrl}
+                  churchName={tenant.nome}
+                  size="sm"
+                />
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase tracking-wider text-zinc-400">
+                    Organizado por
+                  </p>
+                  <p className="truncate text-sm font-semibold text-white">
+                    {tenant.nome}
+                  </p>
                 </div>
               </div>
-            ) : isClosed ? (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-center">
-                <p className="text-sm font-semibold text-amber-900">
-                  {evento.status === 'CANCELADO'
-                    ? 'Este evento foi cancelado.'
-                    : isFull
-                      ? 'As vagas para este evento estão esgotadas.'
-                      : 'As inscrições para este evento foram encerradas.'}
-                </p>
-                <p className="mt-1 text-xs text-amber-700">
-                  Caso já tenha se inscrito, você pode consultar seu ingresso abaixo.
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <h2 className="text-lg font-bold text-zinc-900">
-                  Garanta sua vaga
-                </h2>
+            </div>
+          </div>
+        </div>
+      </section>
 
-                {error ? (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-800">
-                    <div className="flex items-start gap-2">
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <div>
-                        <p className="font-medium">{error}</p>
-                        {duplicateTicket ? (
-                          <Link
-                            href={`${eventBasePath}/ingresso/${duplicateTicket.ticketToken}`}
-                            className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-rose-900 underline"
-                          >
-                            Ver meu ingresso ({duplicateTicket.codigoConfirmacao})
-                            <ExternalLink className="h-3 w-3" />
-                          </Link>
-                        ) : null}
+      {/* ─── Conteúdo 2 Colunas (Descrição à esquerda + Box Inscrição sticky à direita) ─ */}
+      <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+          {/* Coluna Direita Sticky no Desktop (aparece primeiro no mobile) */}
+          <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20">
+            <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-md">
+              <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-900 px-5 py-3.5 text-white">
+                <div className="flex items-center gap-2">
+                  <Ticket className="h-4 w-4 text-[var(--site-accent-text)]" />
+                  <span className="text-sm font-bold">Ingresso do Evento</span>
+                </div>
+                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-300">
+                  Gratuito
+                </span>
+              </div>
+
+              <div className="p-5 sm:p-6">
+                {createdTicket ? (
+                  <div className="space-y-4 text-center">
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-4 w-4" />
+                      Inscrição confirmada!
+                    </div>
+
+                    <div>
+                      <h2 className="text-lg font-bold text-zinc-900">
+                        {createdTicket.nome}
+                      </h2>
+                      <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                        Código de confirmação
+                      </p>
+                      <p className="font-mono text-2xl font-bold text-[var(--theme-accent-ink)]">
+                        {formatConfirmationCode(createdTicket.codigoConfirmacao)}
+                      </p>
+                    </div>
+
+                    {qrDataUrl ? (
+                      <div className="flex justify-center">
+                        <img
+                          src={qrDataUrl}
+                          alt={`QR Code ${createdTicket.codigoConfirmacao}`}
+                          className="h-44 w-44 rounded-xl border border-zinc-200 bg-white p-2 shadow-xs"
+                        />
                       </div>
+                    ) : null}
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 print:hidden">
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadPng()}
+                        disabled={downloadingPng}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+                      >
+                        <Download className="h-3.5 w-3.5 shrink-0" />
+                        Salvar PNG
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-zinc-50"
+                      >
+                        <Printer className="h-3.5 w-3.5 shrink-0" />
+                        Imprimir / PDF
+                      </button>
+                    </div>
+
+                    <div className="flex justify-center print:hidden">
+                      <AddToCalendarButton
+                        event={mapEventoToCalendarEvent(
+                          {
+                            id: evento.id,
+                            titulo: evento.titulo,
+                            descricao: evento.descricao ?? undefined,
+                            local: evento.local ?? undefined,
+                            dataInicio: evento.dataInicio,
+                            dataFim: evento.dataFim ?? undefined,
+                            tipo: 'GERAL',
+                            ministerios: [],
+                          },
+                          origin,
+                          {
+                            ticketUrl: ticketFullUrl,
+                            confirmationCode: createdTicket.codigoConfirmacao,
+                          },
+                        )}
+                        variant="secondary"
+                        label="Adicionar à Agenda"
+                      />
+                    </div>
+
+                    <div className="flex flex-col items-center gap-2 border-t border-zinc-100 pt-3 text-xs print:hidden">
+                      <Link
+                        href={ticketRelativePath}
+                        className="inline-flex items-center gap-1 font-semibold text-[var(--theme-accent-ink)] hover:underline"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        Abrir link permanente do ingresso
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreatedTicket(null);
+                          setNome('');
+                          setObservacao('');
+                          setError(null);
+                          setDuplicateTicket(null);
+                        }}
+                        className="inline-flex items-center gap-1 font-semibold text-zinc-600 hover:text-zinc-900 hover:underline"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Inscrever outro familiar
+                      </button>
+                    </div>
+                  </div>
+                ) : isClosed ? (
+                  <div className="space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-center">
+                    <p className="text-sm font-bold text-amber-900">
+                      {evento.status === 'CANCELADO'
+                        ? 'Este evento foi cancelado.'
+                        : isFull
+                          ? 'Vagas esgotadas'
+                          : 'Inscrições encerradas'}
+                    </p>
+                    <p className="text-xs leading-relaxed text-amber-800">
+                      {evento.status === 'CANCELADO'
+                        ? 'Entre em contato com a igreja para mais informações.'
+                        : isFull
+                          ? 'Todas as vagas disponíveis já foram preenchidas. Caso já tenha se inscrito, consulte seu ingresso abaixo.'
+                          : 'O prazo de inscrições para este evento foi encerrado. Caso já tenha se inscrito, consulte seu ingresso abaixo.'}
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="space-y-3.5">
+                    <div>
+                      <h2 className="text-base font-bold text-zinc-900">
+                        Garanta sua vaga
+                      </h2>
+                      <p className="text-xs text-zinc-500">
+                        Preencha seus dados para gerar seu ingresso com QR Code.
+                      </p>
+                    </div>
+
+                    {error ? (
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                          <div>
+                            <p className="font-medium">{error}</p>
+                            {duplicateTicket ? (
+                              <Link
+                                href={`${eventBasePath}/ingresso/${duplicateTicket.ticketToken}`}
+                                className="mt-1.5 inline-flex items-center gap-1 font-bold text-rose-900 underline"
+                              >
+                                Ver meu ingresso ({duplicateTicket.codigoConfirmacao})
+                                <ExternalLink className="h-3 w-3" />
+                              </Link>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {/* Honeypot anti-bot */}
+                    <div className="hidden" aria-hidden="true">
+                      <input
+                        type="text"
+                        name="website"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={honeypot}
+                        onChange={(e) => setHoneypot(e.target.value)}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="pub-ev-nome"
+                        className="mb-1 block text-xs font-semibold text-zinc-700"
+                      >
+                        Nome completo *
+                      </label>
+                      <input
+                        id="pub-ev-nome"
+                        type="text"
+                        required
+                        minLength={2}
+                        maxLength={120}
+                        value={nome}
+                        onChange={(e) => setNome(e.target.value)}
+                        placeholder="Ex: Maria da Silva"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <InternationalPhoneInput
+                        id="pub-ev-whatsapp"
+                        label="WhatsApp"
+                        countryLabel="País"
+                        required
+                        value={whatsapp}
+                        onChange={setWhatsapp}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="pub-ev-email"
+                        className="mb-1 block text-xs font-semibold text-zinc-700"
+                      >
+                        E-mail (opcional)
+                      </label>
+                      <input
+                        id="pub-ev-email"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="voce@exemplo.com"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="pub-ev-obs"
+                        className="mb-1 block text-xs font-semibold text-zinc-700"
+                      >
+                        Observação (opcional)
+                      </label>
+                      <input
+                        id="pub-ev-obs"
+                        type="text"
+                        maxLength={500}
+                        value={observacao}
+                        onChange={(e) => setObservacao(e.target.value)}
+                        placeholder="Ex: Levarei 1 criança / acessibilidade"
+                        className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
+                      />
+                    </div>
+
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
+                      <input
+                        type="checkbox"
+                        checked={desejaContatoPastoral}
+                        onChange={(e) => setDesejaContatoPastoral(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-zinc-300"
+                      />
+                      <span>
+                        Sou visitante / gostaria que a equipe da igreja entrasse em contato comigo após o evento.
+                      </span>
+                    </label>
+
+                    <TurnstileWidget
+                      onVerify={setTurnstileToken}
+                      onExpire={() => setTurnstileToken('')}
+                      resetSignal={turnstileReset}
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--site-accent)] px-5 py-3 text-sm font-bold text-[var(--site-accent-foreground)] shadow-sm transition hover:opacity-90 disabled:opacity-50"
+                    >
+                      <Ticket className="h-4 w-4" />
+                      {submitting ? 'Confirmando inscrição...' : 'Confirmar Inscrição'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Coluna Esquerda: Sobre o Evento + Resgate de Ingresso + Organizador */}
+          <div className="order-2 space-y-6 lg:order-1 lg:col-span-7">
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs sm:p-7">
+              <h2 className="text-lg font-bold text-zinc-900">
+                Sobre o evento
+              </h2>
+
+              {evento.descricao ? (
+                <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700">
+                  {evento.descricao}
+                </p>
+              ) : (
+                <p className="mt-3 text-sm text-zinc-500">
+                  Participe deste encontro promovido por {tenant.nome}. Confirme sua presença para garantir sua vaga.
+                </p>
+              )}
+
+              <div className="mt-6 grid gap-3 rounded-xl border border-zinc-100 bg-zinc-50/80 p-4 text-xs text-zinc-600 sm:grid-cols-2">
+                <div className="flex items-start gap-2.5">
+                  <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
+                  <div>
+                    <p className="font-semibold text-zinc-900">Data e horário</p>
+                    <p className="capitalize">
+                      {dateLabel} às {timeLabel}
+                    </p>
+                  </div>
+                </div>
+                {evento.local ? (
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
+                    <div>
+                      <p className="font-semibold text-zinc-900">Local</p>
+                      <p>{evento.local}</p>
                     </div>
                   </div>
                 ) : null}
-
-                {/* Honeypot anti-bot */}
-                <div className="hidden" aria-hidden="true">
-                  <input
-                    type="text"
-                    name="website"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={honeypot}
-                    onChange={(e) => setHoneypot(e.target.value)}
-                  />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="pub-ev-nome"
-                      className="mb-1 block text-xs font-semibold text-zinc-700"
-                    >
-                      Nome completo *
-                    </label>
-                    <input
-                      id="pub-ev-nome"
-                      type="text"
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={nome}
-                      onChange={(e) => setNome(e.target.value)}
-                      placeholder="Ex: Maria da Silva"
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
-                    />
+                {evento.exigirCheckin ? (
+                  <div className="flex items-start gap-2.5 sm:col-span-2">
+                    <QrCode className="mt-0.5 h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
+                    <div>
+                      <p className="font-semibold text-zinc-900">
+                        Entrada com QR Code
+                      </p>
+                      <p>
+                        Após confirmar sua inscrição, apresente o QR Code ou código curto na recepção do evento.
+                      </p>
+                    </div>
                   </div>
+                ) : null}
+              </div>
+            </section>
 
-                  <div className="min-w-0">
-                    <InternationalPhoneInput
-                      id="pub-ev-whatsapp"
-                      label="WhatsApp"
-                      countryLabel="País"
-                      required
-                      value={whatsapp}
-                      onChange={setWhatsapp}
-                    />
-                  </div>
-                </div>
+            {/* Resgate de Ingresso (sempre visível estilo "Já se inscreveu?") */}
+            <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs sm:p-7 print:hidden">
+              <div className="flex items-center gap-2">
+                <Search className="h-4 w-4 text-[var(--theme-accent-ink)]" />
+                <h2 className="text-base font-bold text-zinc-900">
+                  Já se inscreveu? Ver meu ingresso
+                </h2>
+              </div>
+              <p className="mt-1 text-xs text-zinc-500">
+                Informe o WhatsApp usado na inscrição e seu primeiro nome ou código do ingresso para acessar seus comprovantes.
+              </p>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="pub-ev-email"
-                      className="mb-1 block text-xs font-semibold text-zinc-700"
-                    >
-                      E-mail (opcional)
-                    </label>
-                    <input
-                      id="pub-ev-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="voce@exemplo.com"
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="pub-ev-obs"
-                      className="mb-1 block text-xs font-semibold text-zinc-700"
-                    >
-                      Observação (opcional)
-                    </label>
-                    <input
-                      id="pub-ev-obs"
-                      type="text"
-                      maxLength={500}
-                      value={observacao}
-                      onChange={(e) => setObservacao(e.target.value)}
-                      placeholder="Ex: Levarei 1 criança / acessibilidade"
-                      className="w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs text-zinc-700">
-                  <input
-                    type="checkbox"
-                    checked={desejaContatoPastoral}
-                    onChange={(e) => setDesejaContatoPastoral(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 rounded border-zinc-300"
-                  />
-                  <span>
-                    Sou visitante / gostaria que a equipe da igreja entrasse em contato comigo após o evento.
-                  </span>
-                </label>
-
-                <TurnstileWidget
-                  onVerify={setTurnstileToken}
-                  onExpire={() => setTurnstileToken('')}
-                  resetSignal={turnstileReset}
-                />
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--site-accent)] px-5 py-3 text-sm font-bold text-[var(--site-accent-foreground)] shadow-sm transition hover:opacity-90 disabled:opacity-50"
-                >
-                  <Ticket className="h-4 w-4" />
-                  {submitting ? 'Confirmando inscrição...' : 'Confirmar Inscrição'}
-                </button>
-              </form>
-            )}
-          </div>
-
-          <div className="mt-8 border-t border-zinc-200 pt-6 print:hidden">
-            <button
-              type="button"
-              onClick={() => setLookupOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--theme-accent-ink)] hover:underline"
-            >
-              <Search className="h-4 w-4" />
-              Já se inscreveu? Ver meu ingresso
-            </button>
-
-            {lookupOpen ? (
-              <form
-                onSubmit={handleLookup}
-                className="mt-4 space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4"
-              >
+              <form onSubmit={handleLookup} className="mt-4 space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="min-w-0">
                     <InternationalPhoneInput
@@ -587,7 +760,7 @@ export function PublicEventRegistrationClient({
                 <button
                   type="submit"
                   disabled={lookupLoading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50"
                 >
                   <Search className="h-3.5 w-3.5" />
                   {lookupLoading ? 'Buscando...' : 'Buscar ingresso'}
@@ -599,7 +772,7 @@ export function PublicEventRegistrationClient({
                       <Link
                         key={item.id}
                         href={`${eventBasePath}/ingresso/${item.ticketToken}`}
-                        className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm hover:border-zinc-400"
+                        className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm transition hover:border-zinc-400 hover:bg-white"
                       >
                         <div>
                           <span className="font-semibold text-zinc-900">
@@ -618,7 +791,7 @@ export function PublicEventRegistrationClient({
                   </div>
                 ) : null}
               </form>
-            ) : null}
+            </section>
           </div>
         </div>
       </div>
