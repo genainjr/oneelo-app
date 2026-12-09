@@ -273,6 +273,7 @@ export type StatusDocumentJob = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED
 export interface DocumentJobDetalhes {
   titulo: string;
   subtitulo?: string;
+  modulo?: 'grupos' | 'financeiro' | string | null;
   fotoUrl?: string | null;
   cargo?: string | null;
   matricula?: string | null;

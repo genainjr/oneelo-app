@@ -1,4 +1,20 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Logger,
+  Optional,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { memoryStorage } from 'multer';
@@ -7,7 +23,9 @@ import { performance } from 'node:perf_hooks';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ExportServiceUnavailableException } from '../../common/export';
 import { MAX_FINANCIAL_RECEIPT_SIZE } from '../../common/storage/image-upload';
+import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { DocumentJobsService } from '../documents/document-jobs.service';
 import { ConfirmFinancialTransactionDto } from './dto/confirm-financial-transaction.dto';
 import { CreateFinancialAccountDto } from './dto/create-financial-account.dto';
 import { CreateFinancialCategoryDto } from './dto/create-financial-category.dto';
@@ -37,6 +55,8 @@ function getClientIp(req: Request): string | undefined {
 
 @Controller('financeiro')
 export class FinanceiroController {
+  private readonly logger = new Logger(FinanceiroController.name);
+
   constructor(
     private readonly financeiroService: FinanceiroService,
     private readonly accountsService: FinancialAccountsService,
@@ -44,6 +64,10 @@ export class FinanceiroController {
     private readonly transactionsService: FinancialTransactionsService,
     private readonly documentRenderer: FinanceiroDocumentRendererService,
     private readonly tenantPixConfigService: TenantPixConfigService,
+    @Optional()
+    private readonly documentJobsService?: DocumentJobsService,
+    @Optional()
+    private readonly storageService?: SupabaseStorageService,
   ) {}
 
   @Get('pix-config')
@@ -230,6 +254,41 @@ export class FinanceiroController {
 
       if (document.notModified) {
         return res.status(304).end();
+      }
+
+      if (
+        document.kind === 'single' &&
+        this.documentJobsService &&
+        this.storageService
+      ) {
+        this.documentJobsService
+          .persistReportExport({
+            storageService: this.storageService,
+            tenantId: user.tenantId!,
+            userId: user.sub,
+            modulo: 'financeiro',
+            parametros: {
+              modulo: 'financeiro',
+              startDate: query.startDate ?? null,
+              endDate: query.endDate ?? null,
+              status: query.status ?? null,
+              type: query.type ?? null,
+              source: query.source ?? null,
+              accountId: query.accountId ?? null,
+              categoryId: query.categoryId ?? null,
+              eventoId: query.eventoId ?? null,
+              memberId: query.memberId ?? null,
+              recurringGroupId: query.recurringGroupId ?? null,
+              description: query.description ?? null,
+              totalItems: input.items.length,
+            },
+            document,
+          })
+          .catch((err) =>
+            this.logger.warn(
+              `Falha ao registrar extrato financeiro na Central de Documentos: ${err?.message}`,
+            ),
+          );
       }
 
       res.setHeader('Content-Type', document.mimeType);

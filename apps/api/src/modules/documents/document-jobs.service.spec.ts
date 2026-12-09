@@ -340,4 +340,126 @@ describe('DocumentJobsService', () => {
       );
     });
   });
+
+  describe('Relatórios de Grupos e Financeiro (RELATORIO + FinancePermission)', () => {
+    it('oculta relatórios financeiros em listJobs e bloqueia getJobById sem FinancePermission ativa', async () => {
+      const findPermission = jest.fn().mockResolvedValue(null);
+      const prismaFinance = {
+        ...prismaMock,
+        financePermission: { findUnique: findPermission },
+      };
+      const finService = new DocumentJobsService(prismaFinance as unknown as PrismaService);
+
+      const jobs = [
+        {
+          id: 'job-grp',
+          tenantId,
+          tipoDocumento: TipoDocumento.RELATORIO,
+          formato: FormatoDocumento.PDF,
+          parametros: { modulo: 'grupos', groupTerminology: 'CELULAS' },
+          createdAt: new Date('2026-12-08T12:00:00Z'),
+        },
+        {
+          id: 'job-fin',
+          tenantId,
+          tipoDocumento: TipoDocumento.RELATORIO,
+          formato: FormatoDocumento.PDF,
+          parametros: { modulo: 'financeiro', startDate: '2026-12-01', endDate: '2026-12-31' },
+          createdAt: new Date('2026-12-08T13:00:00Z'),
+        },
+      ];
+      prismaMock.client.documentJob.findMany.mockResolvedValue(jobs);
+
+      const actor = { sub: userId, email: 'a@b.com', role: 'ADMIN', tenantId } as any;
+      const listWithoutPerm = await finService.listJobs(tenantId, {}, actor);
+      expect(listWithoutPerm.items.map((i: any) => i.id)).toEqual(['job-grp']);
+      expect(listWithoutPerm.items[0].detalhes).toMatchObject({
+        titulo: 'Saúde — Células',
+        modulo: 'grupos',
+      });
+
+      prismaMock.client.documentJob.findFirst.mockResolvedValue(jobs[1]);
+      await expect(finService.getJobById(tenantId, 'job-fin', actor)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+
+      // Com permissão financeira ativa, exibe e libera acesso
+      findPermission.mockResolvedValue({ role: 'FINANCE_VIEWER', revokedAt: null });
+      const listWithPerm = await finService.listJobs(
+        tenantId,
+        { categoria: 'FINANCEIRO' },
+        actor,
+      );
+      expect(listWithPerm.items.map((i: any) => i.id)).toEqual(['job-fin']);
+      expect(listWithPerm.items[0].detalhes).toMatchObject({
+        titulo: 'Extrato Financeiro',
+        subtitulo: '01/12/2026 a 31/12/2026',
+        modulo: 'financeiro',
+      });
+
+      const jobAllowed = await finService.getJobById(tenantId, 'job-fin', actor);
+      expect(jobAllowed.id).toBe('job-fin');
+    });
+
+    it('persistReportExport remove versão obsoleta, faz upload e registra DocumentJob COMPLETED', async () => {
+      const deleteMany = jest.fn().mockResolvedValue({ count: 1 });
+      const prismaPersist = {
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ plano: Plano.BASICO, limiteMembros: 100 }),
+        },
+        client: {
+          documentJob: {
+            ...prismaMock.client.documentJob,
+            deleteMany,
+          },
+        },
+      };
+      prismaMock.client.documentJob.findMany.mockResolvedValue([
+        {
+          id: 'old-job',
+          tenantId,
+          tipoDocumento: TipoDocumento.RELATORIO,
+          formato: FormatoDocumento.PDF,
+          storageKey: 'tenants/t/old.pdf',
+          parametros: { modulo: 'grupos', perfil: null, search: null, onlyMyGroups: false },
+        },
+      ]);
+      prismaMock.client.documentJob.create.mockResolvedValue({ id: 'new-job' });
+
+      const storageService = {
+        deleteObject: jest.fn().mockResolvedValue(undefined),
+        uploadPublicObject: jest.fn().mockResolvedValue(undefined),
+      } as any;
+
+      const persistService = new DocumentJobsService(prismaPersist as unknown as PrismaService);
+      const saved = await persistService.persistReportExport({
+        storageService,
+        tenantId,
+        userId,
+        modulo: 'grupos',
+        parametros: { modulo: 'grupos', perfil: null, search: null, onlyMyGroups: false },
+        document: {
+          kind: 'single',
+          buffer: Buffer.from('%PDF-1.4'),
+          mimeType: 'application/pdf',
+          fileName: 'saude-grupos-crescimento-2026-12-08.pdf',
+          pageCount: 1,
+          etag: '"abc123"',
+        },
+      });
+
+      expect(storageService.deleteObject).toHaveBeenCalledWith(
+        'tenant-documents',
+        'tenants/t/old.pdf',
+      );
+      expect(deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['old-job'] } } });
+      expect(storageService.uploadPublicObject).toHaveBeenCalledWith(
+        'tenant-documents',
+        `tenants/${tenantId}/documents/reports/grupos-abc123.pdf`,
+        expect.any(Buffer),
+        'application/pdf',
+      );
+      expect(saved).toEqual({ id: 'new-job' });
+    });
+  });
 });
