@@ -250,24 +250,24 @@ export function PublicEventRegistrationClient({
   }
 
   return (
-    <div className="bg-zinc-50 pb-14">
-      {/* ─── Hero Imersivo Estilo Sympla ───────────────────────────────────── */}
-      <section className="relative overflow-hidden border-b border-zinc-800 bg-zinc-950 text-white print:hidden">
+    <div className="bg-zinc-50 pb-24 lg:pb-14">
+      {/* ─── Hero Imersivo Estilo Sympla (Desktop escuro 2 colunas / Mobile limpo full-bleed) ─── */}
+      <section className="relative overflow-hidden border-b border-zinc-200 bg-white text-zinc-900 lg:border-zinc-800 lg:bg-zinc-950 lg:text-white print:hidden">
         {evento.bannerUrl ? (
           <img
             src={evento.bannerUrl}
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-3xl"
+            className="pointer-events-none absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-40 blur-3xl lg:block"
           />
         ) : null}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-zinc-950/60 via-zinc-950/75 to-zinc-950/95"
+          className="pointer-events-none absolute inset-0 hidden bg-gradient-to-b from-zinc-950/60 via-zinc-950/75 to-zinc-950/95 lg:block"
         />
 
-        <div className="relative mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 lg:px-8">
-          <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="relative mx-auto max-w-6xl lg:px-8 lg:py-10">
+          <div className="hidden items-center justify-between gap-3 px-4 pt-4 sm:px-6 lg:mb-5 lg:flex lg:px-0 lg:pt-0">
             <Link
               href={resolvedHomeHref}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-300 transition hover:text-white"
@@ -295,11 +295,11 @@ export function PublicEventRegistrationClient({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
-            {/* Banner em destaque (topo no mobile, direita no desktop como o Sympla) */}
+          <div className="grid grid-cols-1 items-center gap-0 lg:grid-cols-12 lg:gap-10">
+            {/* Banner em destaque (full-width no mobile, direita no desktop como o Sympla) */}
             {evento.bannerUrl ? (
               <div className="order-1 lg:order-2 lg:col-span-6">
-                <div className="relative flex items-center justify-center overflow-hidden rounded-2xl border border-white/15 bg-zinc-900/70 shadow-2xl">
+                <div className="relative flex items-center justify-center overflow-hidden bg-zinc-100 lg:rounded-2xl lg:border lg:border-white/15 lg:bg-zinc-900/70 lg:shadow-2xl">
                   <img
                     src={evento.bannerUrl}
                     alt={evento.titulo}
@@ -311,21 +311,81 @@ export function PublicEventRegistrationClient({
 
             {/* Informações principais do evento */}
             <div
-              className={`order-2 space-y-4 lg:order-1 ${
+              className={`order-2 space-y-3 px-4 py-5 sm:px-6 lg:order-1 lg:space-y-4 lg:px-0 lg:py-0 ${
                 evento.bannerUrl ? 'lg:col-span-6' : 'lg:col-span-12'
               }`}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--site-accent-border)] bg-[var(--site-accent-tint)] px-3 py-1 text-xs font-semibold text-white">
-                  <Ticket className="h-3.5 w-3.5 text-[var(--site-accent-text)]" />
+              <div className="flex items-center justify-between gap-2 lg:hidden">
+                <Link
+                  href={resolvedHomeHref}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  {tenant.nome}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => void handleShare()}
+                  className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-700"
+                >
+                  {copiedShare ? (
+                    <>
+                      <Check className="h-3 w-3 text-emerald-600" />
+                      Copiado!
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-3 w-3" />
+                      Compartilhar
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <h1 className="text-xl font-extrabold tracking-tight text-zinc-900 sm:text-2xl lg:text-4xl lg:text-white">
+                {evento.titulo}
+              </h1>
+
+              <div className="space-y-2 text-sm text-zinc-600 lg:space-y-2.5 lg:text-zinc-200">
+                <div className="flex items-start gap-2.5">
+                  <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[var(--theme-accent-ink)] lg:text-[var(--site-accent-text)]" />
+                  <span>
+                    <span className="capitalize font-medium text-zinc-900 lg:text-white">
+                      {dateLabel}
+                    </span>{' '}
+                    às{' '}
+                    <span className="font-medium text-zinc-900 lg:text-white">
+                      {timeLabel}
+                    </span>
+                  </span>
+                </div>
+
+                {evento.local ? (
+                  <div className="flex items-start gap-2.5">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--theme-accent-ink)] lg:text-[var(--site-accent-text)]" />
+                    <span>{evento.local}</span>
+                  </div>
+                ) : null}
+
+                {deadlineLabel ? (
+                  <div className="flex items-start gap-2.5 text-xs text-zinc-500 lg:text-zinc-300">
+                    <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
+                    <span>Inscrições abertas até {deadlineLabel}</span>
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-accent-soft-border)] bg-[var(--theme-accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--theme-accent-ink)] lg:border-[var(--site-accent-border)] lg:bg-[var(--site-accent-tint)] lg:text-white">
+                  <Ticket className="h-3.5 w-3.5" />
                   Inscrição Gratuita
                 </span>
                 {vagasRestantes !== null ? (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold ${
                       isFull
-                        ? 'bg-rose-500/20 text-rose-200 border border-rose-400/30'
-                        : 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30'
+                        ? 'border-rose-200 bg-rose-50 text-rose-700 lg:border-rose-400/30 lg:bg-rose-500/20 lg:text-rose-200'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-700 lg:border-emerald-400/30 lg:bg-emerald-500/20 lg:text-emerald-200'
                     }`}
                   >
                     <Users className="h-3.5 w-3.5" />
@@ -336,37 +396,7 @@ export function PublicEventRegistrationClient({
                 ) : null}
               </div>
 
-              <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
-                {evento.titulo}
-              </h1>
-
-              <div className="space-y-2.5 text-sm text-zinc-200">
-                <div className="flex items-start gap-2.5">
-                  <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[var(--site-accent-text)]" />
-                  <span>
-                    <span className="capitalize font-medium text-white">
-                      {dateLabel}
-                    </span>{' '}
-                    às <span className="font-medium text-white">{timeLabel}</span>
-                  </span>
-                </div>
-
-                {evento.local ? (
-                  <div className="flex items-start gap-2.5">
-                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--site-accent-text)]" />
-                    <span>{evento.local}</span>
-                  </div>
-                ) : null}
-
-                {deadlineLabel ? (
-                  <div className="flex items-start gap-2.5 text-xs text-zinc-300">
-                    <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
-                    <span>Inscrições abertas até {deadlineLabel}</span>
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="flex items-center gap-3 border-t border-white/10 pt-4">
+              <div className="hidden items-center gap-3 border-t border-white/10 pt-4 lg:flex">
                 <ChurchBrandMark
                   logoUrl={tenant.logoUrl}
                   churchName={tenant.nome}
@@ -387,10 +417,10 @@ export function PublicEventRegistrationClient({
       </section>
 
       {/* ─── Conteúdo 2 Colunas (Descrição à esquerda + Box Inscrição sticky à direita) ─ */}
-      <div className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Coluna Direita Sticky no Desktop (aparece primeiro no mobile) */}
-          <div className="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-20">
+          <div id="inscricao-box" className="order-1 scroll-mt-20 lg:order-2 lg:col-span-5 lg:sticky lg:top-20">
             <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-md">
               <div className="flex items-center justify-between border-b border-zinc-100 bg-zinc-900 px-5 py-3.5 text-white">
                 <div className="flex items-center gap-2">
@@ -795,6 +825,35 @@ export function PublicEventRegistrationClient({
           </div>
         </div>
       </div>
+
+      {/* Barra fixa inferior no mobile (estilo Sympla) quando inscrição está aberta */}
+      {!isClosed && !createdTicket ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur-md lg:hidden print:hidden">
+          <div className="mx-auto flex max-w-lg items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-zinc-900">
+                Inscrição Gratuita
+              </p>
+              {vagasRestantes !== null ? (
+                <p className="truncate text-[11px] text-emerald-700 font-medium">
+                  {vagasRestantes} {vagasRestantes === 1 ? 'vaga restante' : 'vagas restantes'}
+                </p>
+              ) : (
+                <p className="truncate text-[11px] text-zinc-500">
+                  Garanta sua vaga
+                </p>
+              )}
+            </div>
+            <a
+              href="#inscricao-box"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-xs font-bold text-[var(--site-accent-foreground)] shadow-sm"
+            >
+              <Ticket className="h-3.5 w-3.5" />
+              Inscrever-se agora
+            </a>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
