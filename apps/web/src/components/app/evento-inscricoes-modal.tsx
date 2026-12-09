@@ -190,9 +190,9 @@ export function EventoInscricoesModal({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-1 flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-1 sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:min-w-[200px] sm:flex-1">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -201,61 +201,63 @@ export function EventoInscricoesModal({
                     setFilters((prev) => ({ ...prev, search: e.target.value }))
                   }
                   placeholder={t('filterSearchPlaceholder')}
-                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 focus:border-primary-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 focus:border-brand focus:outline-none"
                 />
               </div>
-              <select
-                value={filters.origem ?? ''}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    origem: e.target.value as '' | 'MEMBRO' | 'PUBLICO',
-                  }))
-                }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-              >
-                <option value="">Todas origens</option>
-                <option value="MEMBRO">{t('originMember')}</option>
-                <option value="PUBLICO">{t('originPublic')}</option>
-              </select>
-              <select
-                value={filters.status ?? ''}
-                onChange={(e) =>
-                  setFilters((prev) => ({
-                    ...prev,
-                    status: e.target.value as
-                      | ''
-                      | 'CONFIRMADA'
-                      | 'PRESENTE'
-                      | 'CANCELADA',
-                  }))
-                }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
-              >
-                <option value="">Todos status</option>
-                <option value="CONFIRMADA">Confirmada</option>
-                <option value="PRESENTE">Presente</option>
-                <option value="CANCELADA">Cancelada</option>
-              </select>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                <select
+                  value={filters.origem ?? ''}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      origem: e.target.value as '' | 'MEMBRO' | 'PUBLICO',
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:w-auto"
+                >
+                  <option value="">Todas origens</option>
+                  <option value="MEMBRO">{t('originMember')}</option>
+                  <option value="PUBLICO">{t('originPublic')}</option>
+                </select>
+                <select
+                  value={filters.status ?? ''}
+                  onChange={(e) =>
+                    setFilters((prev) => ({
+                      ...prev,
+                      status: e.target.value as
+                        | ''
+                        | 'CONFIRMADA'
+                        | 'PRESENTE'
+                        | 'CANCELADA',
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 sm:w-auto"
+                >
+                  <option value="">Todos status</option>
+                  <option value="CONFIRMADA">Confirmada</option>
+                  <option value="PRESENTE">Presente</option>
+                  <option value="CANCELADA">Cancelada</option>
+                </select>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={isEventCancelled}
                 onClick={() => setScannerOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-sm hover:bg-brand-hover disabled:opacity-50 sm:flex-initial"
               >
-                <QrCode className="h-4 w-4" />
+                <QrCode className="h-4 w-4 shrink-0" />
                 {t('scannerTitle')}
               </button>
               {data?.canExport ? (
                 <button
                   type="button"
                   onClick={handleExportCsv}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:flex-initial"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-3.5 w-3.5 shrink-0" />
                   {t('exportCsv')}
                 </button>
               ) : null}
@@ -278,14 +280,14 @@ export function EventoInscricoesModal({
               {data.inscricoes.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-wrap items-center justify-between gap-3 p-3.5 hover:bg-slate-50/70"
+                  className="flex flex-col gap-3 p-3.5 hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-slate-600">
                         {item.codigoConfirmacao}
                       </span>
-                      <span className="font-semibold text-slate-900">
+                      <span className="break-words font-semibold text-slate-900">
                         {item.nome}
                       </span>
                       <span
@@ -322,9 +324,9 @@ export function EventoInscricoesModal({
                         </span>
                       ) : null}
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-500">
-                      {item.whatsapp ? <span>WhatsApp: {item.whatsapp}</span> : null}
-                      {item.email ? <span>E-mail: {item.email}</span> : null}
+                    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-500">
+                      {item.whatsapp ? <span className="break-all">WhatsApp: {item.whatsapp}</span> : null}
+                      {item.email ? <span className="break-all">E-mail: {item.email}</span> : null}
                       {item.checkedInAt ? (
                         <span>
                           Check-in:{' '}

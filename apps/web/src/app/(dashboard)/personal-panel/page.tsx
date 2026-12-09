@@ -623,7 +623,7 @@ export default function PersonalPanelPage() {
             {minhasInscricoes.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3"
+                className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-gray-50/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-gray-900">
@@ -631,7 +631,7 @@ export default function PersonalPanelPage() {
                   </p>
                   <p className="text-xs text-gray-500">
                     {formatDate(item.evento.dataInicio, 'dd/MM/yyyy HH:mm')} ·{' '}
-                    <span className="font-mono font-semibold text-primary-700">
+                    <span className="font-mono font-semibold text-accent-ink">
                       {item.codigoConfirmacao}
                     </span>
                   </p>
@@ -639,9 +639,9 @@ export default function PersonalPanelPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedTicketItem(item)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground transition hover:bg-brand-hover"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground transition hover:bg-brand-hover sm:w-auto sm:py-1.5"
                 >
-                  <QrCode className="h-3.5 w-3.5" />
+                  <QrCode className="h-3.5 w-3.5 shrink-0" />
                   {tReg('viewTicket')}
                 </button>
               </div>

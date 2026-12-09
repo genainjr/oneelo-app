@@ -25,7 +25,7 @@ export function SiteEventsSection({
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--site-accent-border)] bg-[var(--site-accent-tint)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--site-accent-text)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-accent-soft-border)] bg-[var(--theme-accent-soft)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--theme-accent-ink)]">
             <Ticket className="h-3.5 w-3.5" aria-hidden="true" />
             Inscrições Abertas
           </span>
@@ -64,7 +64,7 @@ export function SiteEventsSection({
             return (
               <article
                 key={evento.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
               >
                 {evento.bannerUrl ? (
                   <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-100">
@@ -79,7 +79,7 @@ export function SiteEventsSection({
                 <div className="flex flex-1 flex-col p-5">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
-                      <CalendarDays className="h-3.5 w-3.5 text-[var(--site-accent-text)]" />
+                      <CalendarDays className="h-3.5 w-3.5 text-[var(--theme-accent-ink)]" />
                       {dateStr} · {timeStr}
                     </span>
                     {evento.vagasRestantes !== null ? (

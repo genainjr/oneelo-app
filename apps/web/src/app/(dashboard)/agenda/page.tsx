@@ -3,9 +3,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { endOfWeek, startOfWeek } from 'date-fns';
-import { AlertTriangle, CalendarPlus, Check, Copy, ImagePlus, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, Check, Copy, ImagePlus, QrCode, Trash2, Users, X } from 'lucide-react';
 import { EventoInput, useEventos } from '@/hooks/use-eventos';
 import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal';
+import { EventoQrScannerModal } from '@/components/app/evento-qr-scanner-modal';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/app/empty-state';
@@ -126,6 +127,7 @@ export default function AgendaPage() {
   const [pendingBannerFile, setPendingBannerFile] = useState<File | null>(null);
   const [removeBannerFlag, setRemoveBannerFlag] = useState(false);
   const [inscricoesModalEvento, setInscricoesModalEvento] = useState<Evento | null>(null);
+  const [scannerModalEvento, setScannerModalEvento] = useState<Evento | null>(null);
   const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   const {
@@ -723,19 +725,30 @@ export default function AgendaPage() {
                 </div>
 
                 {canManage && (
-                  <div className="flex w-full justify-end sm:w-auto md:self-start">
-                    <div className="flex flex-wrap items-center justify-end gap-2">
+                  <div className="flex w-full justify-start sm:w-auto sm:justify-end md:self-start">
+                    <div className="flex flex-wrap items-center justify-start gap-2 sm:justify-end">
                       {ev.aceitaInscricao && (
                         <button
                           type="button"
                           onClick={() => setInscricoesModalEvento(ev)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2 text-xs font-semibold text-primary-700 transition-all hover:bg-primary-100"
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-accent-soft-border bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-ink transition-all hover:bg-accent-soft-hover"
                         >
-                          <Users className="h-3.5 w-3.5" />
+                          <Users className="h-3.5 w-3.5 shrink-0" />
                           <span>
                             Inscritos ({ev.vagasOcupadas ?? 0}
                             {ev.limiteVagas != null ? `/${ev.limiteVagas}` : ''})
                           </span>
+                        </button>
+                      )}
+                      {ev.aceitaInscricao && ev.status === 'AGENDADO' && (
+                        <button
+                          type="button"
+                          onClick={() => setScannerModalEvento(ev)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-xs transition-all hover:bg-brand-hover"
+                          title="Abrir leitor de QR Code para check-in na portaria"
+                        >
+                          <QrCode className="h-3.5 w-3.5 shrink-0" />
+                          <span>Check-in QR</span>
                         </button>
                       )}
                       {ev.permitirInscricaoPublica && tenantSlug && (
@@ -1287,6 +1300,22 @@ export default function AgendaPage() {
         eventoId={inscricoesModalEvento?.id ?? null}
         eventoTitulo={inscricoesModalEvento?.titulo ?? ''}
         onChanged={() => void refetch()}
+      />
+
+      <EventoQrScannerModal
+        open={Boolean(scannerModalEvento)}
+        onClose={() => setScannerModalEvento(null)}
+        eventoTitulo={scannerModalEvento?.titulo ?? ''}
+        onCheckin={async (payload) => {
+          const res = await api.post<{
+            alreadyCheckedIn: boolean;
+            checkedInAt: string;
+            message: string;
+            inscricao: { nome: string; codigoConfirmacao: string };
+          }>(`/api/eventos/${scannerModalEvento!.id}/checkin`, payload);
+          void refetch();
+          return res;
+        }}
       />
     </div>
   );

@@ -207,9 +207,9 @@ export function PublicEventRegistrationClient({
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm sm:rounded-3xl">
         {evento.bannerUrl ? (
-          <div className="aspect-[21/9] w-full overflow-hidden bg-zinc-100">
+          <div className="aspect-[16/9] w-full overflow-hidden bg-zinc-100 sm:aspect-[21/9]">
             <img
               src={evento.bannerUrl}
               alt={evento.titulo}
@@ -218,9 +218,9 @@ export function PublicEventRegistrationClient({
           </div>
         ) : null}
 
-        <div className="p-6 sm:p-8">
+        <div className="p-4 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--site-accent-tint)] px-3 py-1 text-xs font-semibold text-[var(--site-accent-text)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--theme-accent-soft-border)] bg-[var(--theme-accent-soft)] px-3 py-1 text-xs font-semibold text-[var(--theme-accent-ink)]">
               <Ticket className="h-3.5 w-3.5" />
               Inscrição Gratuita
             </span>
@@ -246,12 +246,12 @@ export function PublicEventRegistrationClient({
 
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-600">
             <span className="inline-flex items-center gap-2">
-              <CalendarDays className="h-4 w-4 text-[var(--site-accent-text)]" />
+              <CalendarDays className="h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
               <span className="capitalize">{dateLabel}</span> às {timeLabel}
             </span>
             {evento.local ? (
               <span className="inline-flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-[var(--site-accent-text)]" />
+                <MapPin className="h-4 w-4 shrink-0 text-[var(--theme-accent-ink)]" />
                 {evento.local}
               </span>
             ) : null}
@@ -278,7 +278,7 @@ export function PublicEventRegistrationClient({
                   <p className="mt-1 text-xs uppercase tracking-wider text-zinc-500">
                     Código de confirmação
                   </p>
-                  <p className="font-mono text-2xl font-bold text-[var(--site-accent-text)]">
+                  <p className="font-mono text-2xl font-bold text-[var(--theme-accent-ink)]">
                     {formatConfirmationCode(createdTicket.codigoConfirmacao)}
                   </p>
                 </div>
@@ -337,7 +337,7 @@ export function PublicEventRegistrationClient({
                 <div className="flex flex-wrap items-center justify-center gap-4 pt-2 text-xs print:hidden">
                   <Link
                     href={ticketRelativePath}
-                    className="inline-flex items-center gap-1 font-semibold text-[var(--site-accent-text)] hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--theme-accent-ink)] hover:underline"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     Abrir link permanente do ingresso
@@ -410,7 +410,7 @@ export function PublicEventRegistrationClient({
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="pub-ev-nome"
                       className="mb-1 block text-xs font-semibold text-zinc-700"
@@ -430,7 +430,7 @@ export function PublicEventRegistrationClient({
                     />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <InternationalPhoneInput
                       id="pub-ev-whatsapp"
                       label="WhatsApp"
@@ -443,7 +443,7 @@ export function PublicEventRegistrationClient({
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="pub-ev-email"
                       className="mb-1 block text-xs font-semibold text-zinc-700"
@@ -513,7 +513,7 @@ export function PublicEventRegistrationClient({
             <button
               type="button"
               onClick={() => setLookupOpen((prev) => !prev)}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--site-accent-text)] hover:underline"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--theme-accent-ink)] hover:underline"
             >
               <Search className="h-4 w-4" />
               Já se inscreveu? Ver meu ingresso
@@ -525,15 +525,17 @@ export function PublicEventRegistrationClient({
                 className="mt-4 space-y-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-4"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <InternationalPhoneInput
-                    id="pub-lookup-whatsapp"
-                    label="WhatsApp usado na inscrição"
-                    countryLabel="País"
-                    required
-                    value={lookupWhatsapp}
-                    onChange={setLookupWhatsapp}
-                  />
-                  <div>
+                  <div className="min-w-0">
+                    <InternationalPhoneInput
+                      id="pub-lookup-whatsapp"
+                      label="WhatsApp usado na inscrição"
+                      countryLabel="País"
+                      required
+                      value={lookupWhatsapp}
+                      onChange={setLookupWhatsapp}
+                    />
+                  </div>
+                  <div className="min-w-0">
                     <label
                       htmlFor="pub-lookup-id"
                       className="mb-1 block text-xs font-semibold text-zinc-700"
@@ -581,7 +583,7 @@ export function PublicEventRegistrationClient({
                             ({item.codigoConfirmacao})
                           </span>
                         </div>
-                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--site-accent-text)]">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--theme-accent-ink)]">
                           Abrir ingresso
                           <ExternalLink className="h-3.5 w-3.5" />
                         </span>

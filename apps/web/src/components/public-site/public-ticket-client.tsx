@@ -172,11 +172,11 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
         <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           Código do ingresso
         </p>
-        <p className="mt-0.5 font-mono text-3xl font-bold tracking-wider text-[var(--site-accent-text)]">
+        <p className="mt-0.5 font-mono text-3xl font-bold tracking-wider text-[var(--theme-accent-ink)]">
           {formatConfirmationCode(ticket.codigoConfirmacao)}
         </p>
 
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2 print:hidden">
+        <div className="mt-6 flex flex-col items-stretch justify-center gap-2 sm:flex-row sm:flex-wrap sm:items-center print:hidden">
           <button
             type="button"
             onClick={() => void handleDownloadPng()}

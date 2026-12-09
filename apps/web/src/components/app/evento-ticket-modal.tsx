@@ -254,32 +254,32 @@ export function EventoTicketModal({
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               {t('confirmationCodeLabel')}
             </p>
-            <p className="mt-0.5 font-mono text-2xl font-bold tracking-wider text-primary-700">
+            <p className="mt-0.5 font-mono text-2xl font-bold tracking-wider text-accent-ink">
               {formattedCode}
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 print:hidden">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 print:hidden">
             <button
               type="button"
               onClick={handleDownloadPng}
               disabled={downloadingPng}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5 shrink-0" />
               {t('saveReceipt')}
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              <Printer className="h-3.5 w-3.5" />
+              <Printer className="h-3.5 w-3.5 shrink-0" />
               {t('printPdf')}
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-2 print:hidden">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden">
             <AddToCalendarButton
               event={calendarEvent}
               variant="secondary"

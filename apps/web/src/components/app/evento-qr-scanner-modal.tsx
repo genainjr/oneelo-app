@@ -287,9 +287,9 @@ export function EventoQrScannerModal({
           <button
             type="submit"
             disabled={submitting || !manualCode.trim()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-sm hover:bg-brand-hover disabled:opacity-50"
           >
-            <QrCode className="h-4 w-4" />
+            <QrCode className="h-4 w-4 shrink-0" />
             {submitting ? 'Validando...' : t('scannerManualAction')}
           </button>
         </form>
