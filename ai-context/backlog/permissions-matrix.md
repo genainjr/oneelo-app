@@ -63,7 +63,9 @@ Decisao de produto: os enums tecnicos nao devem ser renomeados. Termos como "Adm
 | Escalas - adicionar/remover membros | sim | sim | seus ministerios | seus ministerios | nao |
 | Escalas - confirmar/recusar propria presenca | sim | sim | sim | sim | sim |
 | Agenda - listar | sim | sim | sim | sim | sim |
-| Agenda - gerir eventos globais | sim | sim | pendente decisao | pendente decisao | nao |
+| Agenda - gerir eventos globais | sim | sim | nao | nao | nao |
+| Agenda - listar inscritos / check-in | sim | sim | eventos com seu ministerio vinculado (contatos mascarados) | eventos com seu ministerio vinculado (contatos mascarados) | nao |
+| Agenda - inscrição assistida (`+ Inscrever Membro`) e busca escopada | sim (todos os tipos) | sim (todos os tipos) | apenas `MINISTERIO` e `REUNIAO_INTERNA` do seu ministerio (sem e-mail/WhatsApp) | apenas `MINISTERIO` e `REUNIAO_INTERNA` do seu ministerio (sem e-mail/WhatsApp) | nao |
 | Meu Perfil | sim | sim | sim | sim | sim |
 | Meu Perfil - alterar propria senha | sim | sim | sim | sim | sim |
 | Usuarios do tenant | sim | nao | nao | nao | nao |

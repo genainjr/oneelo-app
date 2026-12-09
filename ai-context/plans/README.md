@@ -17,6 +17,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 09/12/2026 | [agenda-notificacao-inscricao-assistida-plan.md](agenda-notificacao-inscricao-assistida-plan.md) | UX Assertiva de Notificação de Eventos e Inscrição Assistida de Membros sem Login (IMP-020 — Concluído) |
 | 08/12/2026 | [inscricoes-confirmacao-eventos-plan.md](inscricoes-confirmacao-eventos-plan.md) | Inscrições, Confirmação de Presença e Check-in com QR Code em Eventos (FT-030 — Planejado) |
 | 03/12/2026 | [migracao-pwa-e-oauth-dinamico-plan.md](migracao-pwa-e-oauth-dinamico-plan.md) | Aviso de Migração de Domínio no PWA Antigo e Callback Dinâmico Google OAuth (IMP-016 — Concluído) |
 | 01/12/2026 | [pequenos-grupos-celulas-plan.md](pequenos-grupos-celulas-plan.md) | Módulo de Grupos de Crescimento / Pequenos Grupos / Células (FT-028 — Concluído em 02/12/2026) |

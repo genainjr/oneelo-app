@@ -25,6 +25,9 @@ import { CreateEventosEmLoteDto } from './dto/create-eventos-em-lote.dto';
 import { ExportEventoDto } from './dto/export-evento.dto';
 import { FilterInscricoesDto } from './dto/filter-inscricoes.dto';
 import { CheckinInscricaoDto } from './dto/checkin-inscricao.dto';
+import { NotifyAgendaEventoDto } from './dto/notify-agenda-evento.dto';
+import { AssistirInscricaoDto } from './dto/assistir-inscricao.dto';
+import { FilterMembrosEventoDto } from './dto/filter-membros-evento.dto';
 import {
   MAX_IMAGE_SIZE,
   validateImageUpload,
@@ -166,6 +169,40 @@ export class EventosController {
     return this.eventosService.removeBanner(tenantId, id, user);
   }
 
+  @Get(':id/membros-disponiveis')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  listarMembrosDisponiveis(
+    @Param('id') id: string,
+    @Query() query: FilterMembrosEventoDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.listarMembrosDisponiveis(
+      tenantId,
+      id,
+      query,
+      user,
+    );
+  }
+
+  @Post(':id/inscricoes/assistida')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  inscreverMembroAssistido(
+    @Param('id') id: string,
+    @Body() dto: AssistirInscricaoDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.inscreverMembroAssistido(
+      tenantId,
+      id,
+      dto,
+      user,
+    );
+  }
+
   @Post(':id/inscricoes')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
   confirmarPresenca(@Param('id') id: string, @Req() req: Request) {
@@ -248,10 +285,16 @@ export class EventosController {
 
   @Post(':id/notificar-agenda')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
-  notificarAgenda(@Param('id') id: string, @Req() req: Request) {
+  notificarAgenda(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Body() dto?: NotifyAgendaEventoDto,
+  ) {
     const tenantId = req['tenantId'] as string;
     const user = req['user'] as JwtPayload;
-    return this.eventosService.notificarAgendaEvento(tenantId, id, user);
+    return dto
+      ? this.eventosService.notificarAgendaEvento(tenantId, id, user, dto)
+      : this.eventosService.notificarAgendaEvento(tenantId, id, user);
   }
 
   @Patch(':id')

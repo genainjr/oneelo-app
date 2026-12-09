@@ -109,6 +109,12 @@ describe('EventoInscricoesService', () => {
       membro: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
+      client: {
+        membro: {
+          findMany: jest.fn().mockResolvedValue([]),
+          findFirst: jest.fn().mockResolvedValue(null),
+        },
+      },
       eventoInscricao: {
         findMany: jest.fn().mockResolvedValue([]),
         findFirst: jest.fn().mockResolvedValue(null),
@@ -360,5 +366,150 @@ describe('EventoInscricoesService', () => {
         adminUser,
       ),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  describe('Inscrição Assistida de Membros sem Login (IMP-020)', () => {
+    it('lista membros ativos disponíveis excluindo inscritos e oculta contatos para BASIC líder em MINISTERIO', async () => {
+      const { service, prisma } = buildMocks({
+        plano: Plano.BASICO,
+        evento: {
+          id: eventoId,
+          tenantId,
+          tipo: EventoTipo.MINISTERIO,
+          status: StatusEvento.AGENDADO,
+          aceitaInscricao: true,
+        },
+      });
+      prisma.eventoMinisterio.findFirst.mockResolvedValue({ eventoId });
+      prisma.eventoInscricao.findMany.mockResolvedValue([
+        { membroId: 'mem-ja-inscrito' },
+      ]);
+      prisma.client.membro.findMany.mockResolvedValue([
+        {
+          id: 'mem-crianca',
+          nome: 'Lucas Silva',
+          nomeExibicao: 'Luquinhas',
+          whatsapp: '+5511999990001',
+          email: 'pai@igreja.com',
+          user: null,
+        },
+        {
+          id: 'mem-outro',
+          nome: 'Ana Souza',
+          nomeExibicao: null,
+          user: { id: 'u-ana' },
+        },
+      ]);
+
+      const resBasic = await service.listarMembrosDisponiveis(
+        tenantId,
+        eventoId,
+        { search: 'luq' },
+        basicLeaderUser,
+      );
+
+      expect(resBasic).toEqual([
+        {
+          id: 'mem-crianca',
+          nome: 'Lucas Silva',
+          nomeExibicao: 'Luquinhas',
+          temUsuario: false,
+        },
+      ]);
+      expect((resBasic[0] as any).whatsapp).toBeUndefined();
+      expect((resBasic[0] as any).email).toBeUndefined();
+    });
+
+    it('bloqueia busca e inscrição assistida (403) para BASIC comum e para BASIC líder em evento GERAL', async () => {
+      const { service, prisma } = buildMocks({
+        plano: Plano.BASICO,
+        evento: {
+          id: eventoId,
+          tenantId,
+          tipo: EventoTipo.GERAL,
+          status: StatusEvento.AGENDADO,
+          aceitaInscricao: true,
+        },
+      });
+      // Mesmo se o líder de recepção estiver vinculado a evento GERAL, resolveAssistedRegistrationAccess retorna false
+      prisma.eventoMinisterio.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.listarMembrosDisponiveis(tenantId, eventoId, {}, basicLeaderUser),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        service.inscreverMembroAssistido(
+          tenantId,
+          eventoId,
+          { membroId: 'mem-1' },
+          basicLeaderUser,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('inscreve membro ativo sem User gerando código EVT-XXXX e respeitando limiteVagas/duplicidade', async () => {
+      const { service, prisma, tx } = buildMocks({
+        plano: Plano.BASICO,
+        evento: {
+          id: eventoId,
+          tenantId,
+          tipo: EventoTipo.GERAL,
+          status: StatusEvento.AGENDADO,
+          aceitaInscricao: true,
+          limiteVagas: 10,
+        },
+      });
+      prisma.client.membro.findFirst.mockResolvedValue({
+        id: 'mem-idoso',
+        nome: 'Dona Maria',
+        email: null,
+        whatsapp: null,
+        user: null,
+      });
+
+      const res = await service.inscreverMembroAssistido(
+        tenantId,
+        eventoId,
+        { membroId: 'mem-idoso' },
+        adminUser,
+      );
+
+      expect(res.inscricao.codigoConfirmacao).toMatch(/^EVT-/);
+      expect(tx.eventoInscricao.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId,
+            eventoId,
+            membroId: 'mem-idoso',
+            userId: null,
+            origem: OrigemInscricaoEvento.MEMBRO,
+            status: StatusInscricaoEvento.CONFIRMADA,
+          }),
+        }),
+      );
+
+      // Duplicidade
+      tx.eventoInscricao.findFirst.mockResolvedValueOnce({ id: 'insc-existente' });
+      await expect(
+        service.inscreverMembroAssistido(
+          tenantId,
+          eventoId,
+          { membroId: 'mem-idoso' },
+          adminUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      // Lotação
+      tx.eventoInscricao.count.mockResolvedValueOnce(10);
+      await expect(
+        service.inscreverMembroAssistido(
+          tenantId,
+          eventoId,
+          { membroId: 'mem-idoso' },
+          adminUser,
+        ),
+      ).rejects.toThrow(ConflictException);
+    });
   });
 });

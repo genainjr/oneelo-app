@@ -78,4 +78,8 @@ export class CreateEventoDto {
   @IsBoolean()
   @IsOptional()
   exigirCheckin?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  notificarMembros?: boolean;
 }

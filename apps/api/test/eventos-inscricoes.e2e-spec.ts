@@ -302,4 +302,103 @@ describe('Eventos - Inscrições, Check-in & Site Público (e2e)', () => {
       .set('Cookie', otherProCtx.admin.cookie)
       .expect(404);
   });
+
+  it('permite inscrição assistida de membro sem login e aplica RBAC estrito entre ADMIN, BASIC líder e BASIC comum (IMP-020)', async () => {
+    const memberNoLogin = await harness.prisma.membro.create({
+      data: {
+        tenantId: basicCtx.tenantId,
+        nome: 'Criança Sem App E2E',
+        whatsapp: '+5511966665555',
+        status: 'ATIVO',
+      },
+    });
+
+    const minRes = await request(harness.server)
+      .post('/api/ministerios')
+      .set('Cookie', basicCtx.admin.cookie)
+      .send({ nome: 'Infantil E2E', usaEscalas: false })
+      .expect(201);
+
+    await harness.prisma.ministerioMembro.create({
+      data: {
+        ministerioId: minRes.body.id,
+        membroId: basicCtx.basic.memberId!,
+        role: 'LEADER',
+      },
+    });
+
+    const evGeral = await request(harness.server)
+      .post('/api/eventos')
+      .set('Cookie', basicCtx.admin.cookie)
+      .send({
+        titulo: 'Culto Geral Assistido E2E',
+        dataInicio: futureDate,
+        tipo: 'GERAL',
+        ministerioIds: [minRes.body.id],
+        aceitaInscricao: true,
+        notificarMembros: true,
+      })
+      .expect(201);
+
+    const evMin = await request(harness.server)
+      .post('/api/eventos')
+      .set('Cookie', basicCtx.admin.cookie)
+      .send({
+        titulo: 'Encontro Infantil E2E',
+        dataInicio: futureDate,
+        tipo: 'MINISTERIO',
+        ministerioIds: [minRes.body.id],
+        aceitaInscricao: true,
+      })
+      .expect(201);
+
+    // BASIC líder vinculado em evento GERAL não pode buscar membros nem fazer inscrição assistida
+    await request(harness.server)
+      .get(`/api/eventos/${evGeral.body.id}/membros-disponiveis`)
+      .set('Cookie', basicCtx.basic.cookie)
+      .expect(403);
+
+    await request(harness.server)
+      .post(`/api/eventos/${evGeral.body.id}/inscricoes/assistida`)
+      .set('Cookie', basicCtx.basic.cookie)
+      .send({ membroId: memberNoLogin.id })
+      .expect(403);
+
+    // ADMIN pode buscar e inscrever em evento GERAL
+    const adminAvail = await request(harness.server)
+      .get(`/api/eventos/${evGeral.body.id}/membros-disponiveis?search=Crianca`)
+      .set('Cookie', basicCtx.admin.cookie)
+      .expect(200);
+    expect(adminAvail.body.some((m: any) => m.id === memberNoLogin.id)).toBe(true);
+
+    const assistGeral = await request(harness.server)
+      .post(`/api/eventos/${evGeral.body.id}/inscricoes/assistida`)
+      .set('Cookie', basicCtx.admin.cookie)
+      .send({ membroId: memberNoLogin.id })
+      .expect(201);
+    expect(assistGeral.body.inscricao.codigoConfirmacao).toMatch(/^EVT-/);
+
+    // BASIC líder de ministério vinculado em evento MINISTERIO busca sem PII e inscreve
+    const leaderAvail = await request(harness.server)
+      .get(`/api/eventos/${evMin.body.id}/membros-disponiveis?search=Crianca`)
+      .set('Cookie', basicCtx.basic.cookie)
+      .expect(200);
+    const foundLeader = leaderAvail.body.find((m: any) => m.id === memberNoLogin.id);
+    expect(foundLeader).toBeTruthy();
+    expect(foundLeader.whatsapp).toBeUndefined();
+
+    const assistMin = await request(harness.server)
+      .post(`/api/eventos/${evMin.body.id}/inscricoes/assistida`)
+      .set('Cookie', basicCtx.basic.cookie)
+      .send({ membroId: memberNoLogin.id })
+      .expect(201);
+
+    // Check-in do código gerado funciona normalmente
+    const checkin = await request(harness.server)
+      .post(`/api/eventos/${evMin.body.id}/checkin`)
+      .set('Cookie', basicCtx.basic.cookie)
+      .send({ codigoConfirmacao: assistMin.body.inscricao.codigoConfirmacao })
+      .expect(201);
+    expect(checkin.body.alreadyCheckedIn).toBe(false);
+  });
 });

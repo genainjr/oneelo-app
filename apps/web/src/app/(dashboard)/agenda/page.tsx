@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { endOfWeek, startOfWeek } from 'date-fns';
-import { AlertTriangle, CalendarPlus, Check, Copy, ImagePlus, QrCode, Trash2, Users, X } from 'lucide-react';
+import { AlertTriangle, Bell, Check, Copy, ImagePlus, QrCode, Trash2, Users, X } from 'lucide-react';
 import { EventoInput, useEventos } from '@/hooks/use-eventos';
 import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal';
 import { EventoQrScannerModal } from '@/components/app/evento-qr-scanner-modal';
@@ -23,7 +23,7 @@ import { CreationModeSelector } from '@/components/app/creation-mode-selector';
 import { SearchCombobox } from '@/components/app/search-combobox';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { api, HttpError } from '@/lib/api';
-import { Evento, AuthUser, EventoMinisterioInput, EventoTipo, StatusEvento, Ministerio } from '@/types';
+import { Evento, AuthUser, EventoMinisterioInput, EventoTipo, NotificarAgendaPublico, StatusEvento, Ministerio } from '@/types';
 import { formatDate } from '@/lib/utils';
 import {
   EVENT_BATCH_MAX_OCCURRENCES,
@@ -94,7 +94,7 @@ export default function AgendaPage() {
     [weekStart, weekEnd],
   );
 
-  const { eventos, loading, error, refetch, applyFilter, createEvento, createEventosEmLote, updateEvento, deleteEvento, uploadBanner, removeBanner } = useEventos(initialFilter, { scope: 'MANAGE' });
+  const { eventos, loading, error, refetch, applyFilter, createEvento, createEventosEmLote, updateEvento, deleteEvento, uploadBanner, removeBanner, notificarAgenda } = useEventos(initialFilter, { scope: 'MANAGE' });
   const tReg = useTranslations('eventRegistrations');
   const { ministerios, loading: ministeriosLoading } = useMinisterios();
 
@@ -156,6 +156,8 @@ export default function AgendaPage() {
   const [pendingStatusEvento, setPendingStatusEvento] = useState<Evento | null>(null);
   const [pendingNotifyEvento, setPendingNotifyEvento] = useState<Evento | null>(null);
   const [notifyCancellation, setNotifyCancellation] = useState(true);
+  const [notifyOnCreate, setNotifyOnCreate] = useState(false);
+  const [notifyAudience, setNotifyAudience] = useState<NotificarAgendaPublico>('ALL_ELIGIBLE');
   const [confirmLoading, setConfirmLoading] = useState(false);
   const [notifyLoading, setNotifyLoading] = useState(false);
 
@@ -346,16 +348,24 @@ export default function AgendaPage() {
         });
         await refetch();
       } else {
+        const shouldNotifyOnCreate = status === 'AGENDADO' && notifyOnCreate;
         const created = await createEvento({
           ...commonPayload,
           dataInicio: new Date(dataInicio).toISOString(),
           dataFim: dataFim ? new Date(dataFim).toISOString() : undefined,
+          ...(shouldNotifyOnCreate ? { notificarMembros: true } : {}),
         });
         if (pendingBannerFile && created?.id) {
           await uploadBanner(created.id, pendingBannerFile);
         }
         if (created?.permitirInscricaoPublica) {
           await revalidatePublicSiteEvent(created.id);
+        }
+        if (shouldNotifyOnCreate) {
+          setFeedback({
+            type: 'success',
+            message: t('notify.createdAndSent'),
+          });
         }
       }
       setIsModalOpen(false);
@@ -434,16 +444,19 @@ export default function AgendaPage() {
     setNotifyLoading(true);
     setFeedback(null);
     try {
-      await api.post(`/api/eventos/${pendingNotifyEvento.id}/notificar-agenda`, {});
+      const res = await notificarAgenda(
+        pendingNotifyEvento.id,
+        pendingNotifyEvento.aceitaInscricao ? notifyAudience : undefined,
+      );
       setFeedback({
         type: 'success',
-        message: 'Convite para salvar o evento na agenda enviado com sucesso!',
+        message: res.message,
       });
       setPendingNotifyEvento(null);
     } catch (error: unknown) {
       setFeedback({
         type: 'error',
-        message: getErrorMessage(error, 'Falha ao notificar membros sobre o evento.'),
+        message: getErrorMessage(error, t('notify.errorSend')),
       });
     } finally {
       setNotifyLoading(false);
@@ -484,6 +497,7 @@ export default function AgendaPage() {
     setBannerDimensionInfo(null);
     setPendingBannerFile(null);
     setRemoveBannerFlag(false);
+    setNotifyOnCreate(false);
     setModalError(null);
     setIsModalOpen(true);
   }
@@ -513,6 +527,7 @@ export default function AgendaPage() {
     setBannerDimensionInfo(null);
     setPendingBannerFile(null);
     setRemoveBannerFlag(false);
+    setNotifyOnCreate(false);
     setModalError(null);
     setIsModalOpen(true);
   }
@@ -778,12 +793,16 @@ export default function AgendaPage() {
                       {ev.status === 'AGENDADO' && (
                         <button
                           type="button"
-                          onClick={() => setPendingNotifyEvento(ev)}
-                          className="flex items-center justify-center rounded-xl border border-gray-200 bg-white p-2 text-accent-ink transition-all hover:border-accent-soft-border hover:bg-accent-soft"
-                          title="Divulgar e convidar membros para adicionar à agenda"
-                          aria-label="Divulgar e convidar membros para adicionar à agenda"
+                          onClick={() => {
+                            setNotifyAudience('ALL_ELIGIBLE');
+                            setPendingNotifyEvento(ev);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-accent-ink transition-all hover:border-accent-soft-border hover:bg-accent-soft"
+                          title={t('notify.buttonTooltip')}
+                          aria-label={t('notify.buttonTooltip')}
                         >
-                          <CalendarPlus className="h-4 w-4" />
+                          <Bell className="h-3.5 w-3.5 shrink-0" />
+                          <span>{t('notify.button')}</span>
                         </button>
                       )}
                       <button
@@ -1249,6 +1268,29 @@ export default function AgendaPage() {
                 </div>
               )}
             </div>
+
+            {!selectedEvento && createMode === 'single' && status === 'AGENDADO' && (
+              <label
+                htmlFor="ev-create-notify"
+                className="flex items-start gap-3 rounded-2xl border border-accent-soft-border bg-accent-soft/40 p-4 text-left cursor-pointer"
+              >
+                <input
+                  id="ev-create-notify"
+                  type="checkbox"
+                  checked={notifyOnCreate}
+                  onChange={(e) => setNotifyOnCreate(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-sm font-medium text-gray-800">
+                    {t('notify.onCreateLabel')}
+                  </span>
+                  <span className="block text-xs leading-5 text-gray-500">
+                    {t('notify.onCreateHint')}
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
         </form>
       </ModalShell>
@@ -1323,19 +1365,69 @@ export default function AgendaPage() {
         onCancel={() => setPendingDeleteEvento(null)}
       />
 
-      <ConfirmDialog
+      <ModalShell
         isOpen={!!pendingNotifyEvento}
-        title="Divulgar e Convidar para a Agenda"
-        description={
-          pendingNotifyEvento
-            ? `Deseja enviar uma notificação para os membros convidando-os a adicionar o evento "${pendingNotifyEvento.titulo}" à sua agenda pessoal?`
-            : ''
+        title={t('notify.modalTitle')}
+        icon={<Bell className="h-5 w-5" />}
+        onClose={() => {
+          if (!notifyLoading) setPendingNotifyEvento(null);
+        }}
+        size="sm"
+        bodyClassName="p-6"
+        footer={
+          <ModalFooter
+            type="button"
+            primaryLabel={t('notify.confirmAction')}
+            cancelLabel={t('modal.cancel')}
+            loading={notifyLoading}
+            onClick={() => void handleNotifyAgenda()}
+            onCancel={() => setPendingNotifyEvento(null)}
+          />
         }
-        confirmLabel="Enviar Notificação"
-        loading={notifyLoading}
-        onConfirm={handleNotifyAgenda}
-        onCancel={() => setPendingNotifyEvento(null)}
-      />
+      >
+        <div className="space-y-4 text-sm leading-6 text-gray-600">
+          <p>
+            {pendingNotifyEvento
+              ? t('notify.modalDescription', { title: pendingNotifyEvento.titulo })
+              : ''}
+          </p>
+
+          {pendingNotifyEvento?.aceitaInscricao && (
+            <fieldset className="space-y-2">
+              <legend className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+                {t('notify.audienceLegend')}
+              </legend>
+              {(['ALL_ELIGIBLE', 'NOT_REGISTERED', 'REGISTERED'] as const).map((option) => (
+                <label
+                  key={option}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                    notifyAudience === option
+                      ? 'border-brand bg-accent-soft/50'
+                      : 'border-gray-200 bg-white hover:bg-gray-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="notify-audience"
+                    value={option}
+                    checked={notifyAudience === option}
+                    onChange={() => setNotifyAudience(option)}
+                    className="mt-1 h-4 w-4 border-gray-300 text-brand focus:ring-brand"
+                  />
+                  <span className="space-y-0.5">
+                    <span className="block text-xs font-semibold text-gray-800">
+                      {t(`notify.audience.${option}.label`)}
+                    </span>
+                    <span className="block text-xs leading-5 text-gray-500">
+                      {t(`notify.audience.${option}.hint`)}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
+        </div>
+      </ModalShell>
 
       <EventoInscricoesModal
         open={Boolean(inscricoesModalEvento)}
