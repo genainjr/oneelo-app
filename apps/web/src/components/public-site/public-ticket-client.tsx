@@ -93,6 +93,7 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
         confirmationCode: formatConfirmationCode(ticket.codigoConfirmacao),
         qrPayload: ticketUrl,
         accentColor: tenant.primaryColor,
+        showQrCode: evento.exigirCheckin ?? true,
       });
     } finally {
       setDownloadingPng(false);
@@ -110,6 +111,7 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
       confirmationCode: formatConfirmationCode(ticket.codigoConfirmacao),
       qrPayload: ticketUrl,
       accentColor: tenant.primaryColor,
+      showQrCode: evento.exigirCheckin ?? true,
     });
   }
 
@@ -175,7 +177,7 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
           ) : null}
         </div>
 
-        {qrDataUrl ? (
+        {(evento.exigirCheckin ?? true) && qrDataUrl ? (
           <div className="my-6 flex justify-center">
             <img
               src={qrDataUrl}

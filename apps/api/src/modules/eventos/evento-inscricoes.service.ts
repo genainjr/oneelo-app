@@ -34,6 +34,8 @@ import {
 } from '../membros/member-deduplication.helper';
 import { CheckinInscricaoDto } from './dto/checkin-inscricao.dto';
 import { FilterInscricoesDto } from './dto/filter-inscricoes.dto';
+import { AssistirInscricaoDto } from './dto/assistir-inscricao.dto';
+import { FilterMembrosEventoDto } from './dto/filter-membros-evento.dto';
 import {
   canSelfCancelRegistration,
   extractCheckinIdentifier,
@@ -112,6 +114,69 @@ export class EventoInscricoesService {
       allowed: Boolean(linkedLeader),
       isFullAccess: false,
     };
+  }
+
+  async resolveAssistedRegistrationAccess(
+    tenantId: string,
+    eventoId: string,
+    user: JwtPayload,
+  ): Promise<{ allowed: boolean; isFullAccess: boolean }> {
+    if (this.authorization.canManageTenant(user)) {
+      return { allowed: true, isFullAccess: true };
+    }
+
+    if (user.role !== Role.BASIC || !user.memberId) {
+      return { allowed: false, isFullAccess: false };
+    }
+
+    const linkedLeader = await this.prisma.eventoMinisterio.findFirst({
+      where: {
+        eventoId,
+        evento: {
+          tenantId,
+          tipo: { in: [EventoTipo.MINISTERIO, EventoTipo.REUNIAO_INTERNA] },
+        },
+        ministerio: {
+          tenantId,
+          ativo: true,
+          membros: {
+            some: {
+              membroId: user.memberId,
+              role: {
+                in: [MinistryRole.LEADER, MinistryRole.ASSISTANT_LEADER],
+              },
+            },
+          },
+        },
+      },
+      select: { eventoId: true },
+    });
+
+    return {
+      allowed: Boolean(linkedLeader),
+      isFullAccess: false,
+    };
+  }
+
+  private async generateUniqueConfirmationCode(
+    tx: Prisma.TransactionClient,
+    eventoId: string,
+  ): Promise<string> {
+    let codigoConfirmacao = generateConfirmationCode();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const collision = await tx.eventoInscricao.findUnique({
+        where: {
+          eventoId_codigoConfirmacao: {
+            eventoId,
+            codigoConfirmacao,
+          },
+        },
+        select: { id: true },
+      });
+      if (!collision) break;
+      codigoConfirmacao = generateConfirmationCode();
+    }
+    return codigoConfirmacao;
   }
 
   private async assertCanUserRegisterForEvent(
@@ -195,6 +260,7 @@ export class EventoInscricoesService {
       email: maskEmail(item.email),
       observacao: null,
       desejaContatoPastoral: false,
+      ticketToken: undefined,
       contactsMasked: true,
     };
   }
@@ -312,20 +378,10 @@ export class EventoInscricoesService {
         }
       }
 
-      let codigoConfirmacao = generateConfirmationCode();
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        const collision = await tx.eventoInscricao.findUnique({
-          where: {
-            eventoId_codigoConfirmacao: {
-              eventoId,
-              codigoConfirmacao,
-            },
-          },
-          select: { id: true },
-        });
-        if (!collision) break;
-        codigoConfirmacao = generateConfirmationCode();
-      }
+      const codigoConfirmacao = await this.generateUniqueConfirmationCode(
+        tx,
+        eventoId,
+      );
 
       const created = await tx.eventoInscricao.create({
         data: {
@@ -553,9 +609,14 @@ export class EventoInscricoesService {
       return true;
     });
 
+    const assistAccess = access.isFullAccess
+      ? access
+      : await this.resolveAssistedRegistrationAccess(tenantId, eventoId, user);
+
     return {
       evento,
       canManagePastoralConversion: access.isFullAccess,
+      canAssistRegister: assistAccess.allowed,
       canExport: access.isFullAccess,
       contactsMasked: !access.isFullAccess,
       resumo: {
@@ -569,6 +630,241 @@ export class EventoInscricoesService {
       inscricoes: filtered.map((row) =>
         this.sanitizeInscricaoForView(row, access.isFullAccess),
       ),
+    };
+  }
+
+  async listarMembrosDisponiveis(
+    tenantId: string,
+    eventoId: string,
+    query: FilterMembrosEventoDto,
+    user: JwtPayload,
+  ) {
+    await this.assertInternalRegistrationEnabled(tenantId);
+
+    const access = await this.resolveAssistedRegistrationAccess(
+      tenantId,
+      eventoId,
+      user,
+    );
+    if (!access.allowed) {
+      throw new ForbiddenException(
+        'Acesso negado para buscar membros neste evento.',
+      );
+    }
+
+    const evento = await this.prisma.evento.findFirst({
+      where: { id: eventoId, tenantId },
+      select: { id: true },
+    });
+    if (!evento) {
+      throw new NotFoundException('Evento não encontrado.');
+    }
+
+    const activeRegistrations = await this.prisma.eventoInscricao.findMany({
+      where: {
+        tenantId,
+        eventoId,
+        membroId: { not: null },
+        status: {
+          in: [
+            StatusInscricaoEvento.CONFIRMADA,
+            StatusInscricaoEvento.PRESENTE,
+          ],
+        },
+      },
+      select: { membroId: true },
+    });
+
+    const registeredMemberIds = Array.from(
+      new Set(
+        activeRegistrations
+          .map((item) => item.membroId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+
+    const membros = await this.prisma.client.membro.findMany({
+      where: {
+        tenantId,
+        status: StatusMembro.ATIVO,
+        ...(registeredMemberIds.length > 0
+          ? { id: { notIn: registeredMemberIds } }
+          : {}),
+      },
+      select: {
+        id: true,
+        nome: true,
+        nomeExibicao: true,
+        ...(access.isFullAccess ? { whatsapp: true, email: true } : {}),
+        user: { select: { id: true } },
+      },
+      orderBy: { nome: 'asc' },
+    });
+
+    const searchNorm = query.search?.trim()
+      ? normalizeSearchText(query.search)
+      : '';
+
+    const filtered = searchNorm
+      ? membros.filter(
+          (m) =>
+            normalizeSearchText(m.nome).includes(searchNorm) ||
+            normalizeSearchText(m.nomeExibicao).includes(searchNorm),
+        )
+      : membros;
+
+    return filtered.map((m) => ({
+      id: m.id,
+      nome: m.nome,
+      nomeExibicao: m.nomeExibicao ?? null,
+      temUsuario: Boolean(m.user?.id),
+      ...(access.isFullAccess
+        ? {
+            whatsapp: m.whatsapp ?? null,
+            email: m.email ?? null,
+          }
+        : {}),
+    }));
+  }
+
+  async inscreverMembroAssistido(
+    tenantId: string,
+    eventoId: string,
+    dto: AssistirInscricaoDto,
+    user: JwtPayload,
+  ) {
+    await this.assertInternalRegistrationEnabled(tenantId);
+
+    const access = await this.resolveAssistedRegistrationAccess(
+      tenantId,
+      eventoId,
+      user,
+    );
+    if (!access.allowed) {
+      throw new ForbiddenException(
+        'Acesso negado para inscrever membros neste evento.',
+      );
+    }
+
+    const evento = await this.prisma.evento.findFirst({
+      where: { id: eventoId, tenantId },
+      select: {
+        id: true,
+        status: true,
+        aceitaInscricao: true,
+        limiteVagas: true,
+      },
+    });
+    if (!evento) {
+      throw new NotFoundException('Evento não encontrado.');
+    }
+
+    if (!evento.aceitaInscricao) {
+      throw new BadRequestException(
+        'Este evento não está configurado para receber inscrições.',
+      );
+    }
+
+    if (evento.status !== StatusEvento.AGENDADO) {
+      throw new BadRequestException(
+        'Só é possível inscrever membros em eventos agendados.',
+      );
+    }
+
+    const membro = await this.prisma.client.membro.findFirst({
+      where: {
+        id: dto.membroId,
+        tenantId,
+        status: StatusMembro.ATIVO,
+      },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        whatsapp: true,
+        user: { select: { id: true } },
+      },
+    });
+
+    if (!membro) {
+      throw new NotFoundException('Membro ativo não encontrado.');
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM tb_event WHERE id = ${eventoId} AND tenant_id = ${tenantId} FOR UPDATE`;
+
+      const existing = await tx.eventoInscricao.findFirst({
+        where: {
+          tenantId,
+          eventoId,
+          status: {
+            in: [
+              StatusInscricaoEvento.CONFIRMADA,
+              StatusInscricaoEvento.PRESENTE,
+            ],
+          },
+          OR: [
+            { membroId: membro.id },
+            ...(membro.user?.id ? [{ userId: membro.user.id }] : []),
+          ],
+        },
+      });
+
+      if (existing) {
+        throw new ConflictException({
+          code: 'EVENT_MEMBER_ALREADY_REGISTERED',
+          message: 'Este membro já possui inscrição ativa neste evento.',
+        });
+      }
+
+      if (evento.limiteVagas !== null && evento.limiteVagas !== undefined) {
+        const activeCount = await tx.eventoInscricao.count({
+          where: {
+            tenantId,
+            eventoId,
+            status: {
+              in: [
+                StatusInscricaoEvento.CONFIRMADA,
+                StatusInscricaoEvento.PRESENTE,
+              ],
+            },
+          },
+        });
+
+        if (activeCount >= evento.limiteVagas) {
+          throw new ConflictException({
+            code: 'EVENT_CAPACITY_REACHED',
+            message: 'Vagas esgotadas para este evento.',
+          });
+        }
+      }
+
+      const codigoConfirmacao = await this.generateUniqueConfirmationCode(
+        tx,
+        eventoId,
+      );
+
+      return tx.eventoInscricao.create({
+        data: {
+          tenantId,
+          eventoId,
+          membroId: membro.id,
+          userId: membro.user?.id ?? null,
+          codigoConfirmacao,
+          ticketToken: generateTicketToken(),
+          origem: OrigemInscricaoEvento.MEMBRO,
+          nome: membro.nome.trim(),
+          nomeNormalizado: normalizeName(membro.nome),
+          whatsapp: membro.whatsapp ?? null,
+          email: membro.email ?? null,
+          status: StatusInscricaoEvento.CONFIRMADA,
+        },
+      });
+    });
+
+    return {
+      message: 'Inscrição realizada com sucesso.',
+      inscricao: this.sanitizeInscricaoForView(created, access.isFullAccess),
     };
   }
 

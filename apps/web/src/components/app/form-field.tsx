@@ -5,7 +5,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const fieldClass =
-  'w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-accent-ring focus:bg-white transition-all disabled:opacity-50';
+  'w-full min-w-0 max-w-full appearance-none px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-accent-ring focus:bg-white transition-all disabled:opacity-50';
 
 interface FieldWrapperProps {
   id?: string;
@@ -29,7 +29,7 @@ function FieldWrapper({
   children,
 }: FieldWrapperProps) {
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <label
         htmlFor={id}
         className={cn(

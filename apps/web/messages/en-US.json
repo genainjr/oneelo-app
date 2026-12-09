@@ -677,6 +677,32 @@
       "label": "Notify members and volunteers about cancellation",
       "hint": "Sends an in-app and Push alert to linked ministries and scheduled volunteers. Uncheck if removing an event created by mistake."
     },
+    "notify": {
+      "button": "Notify",
+      "buttonTooltip": "Notify involved members about this event",
+      "onCreateLabel": "Notify involved members on save",
+      "onCreateHint": "Immediately sends an in-app and Push notification to eligible members based on event type and linked ministries.",
+      "createdAndSent": "Event created and notification sent to involved members!",
+      "modalTitle": "Notify Members about Event",
+      "modalDescription": "Send an in-app and Push notification to members involved in \"{title}\".",
+      "audienceLegend": "Notification audience",
+      "audience": {
+        "ALL_ELIGIBLE": {
+          "label": "All eligible",
+          "hint": "Sends to all eligible active members with a direct link to confirm attendance."
+        },
+        "NOT_REGISTERED": {
+          "label": "Not yet confirmed",
+          "hint": "Sends only to eligible members who haven't confirmed attendance yet."
+        },
+        "REGISTERED": {
+          "label": "Already registered",
+          "hint": "Sends a direct reminder to members who have already confirmed."
+        }
+      },
+      "confirmAction": "Send Notification",
+      "errorSend": "Failed to notify members about the event."
+    },
     "status": {
       "AGENDADO": "Scheduled",
       "REALIZADO": "Completed",
@@ -1045,6 +1071,18 @@
     "publicSectionSubtitle": "Check out the church's open schedule and reserve your free spot.",
     "publicRegisterCta": "Register",
     "publicLookupTitle": "Already registered? View my ticket",
-    "publicCancelTitle": "Cancel registration"
+    "publicCancelTitle": "Cancel registration",
+    "assistButton": "+ Register Member",
+    "assistPanelTitle": "Assisted member registration",
+    "assistPanelHint": "Search any active church member (even without an app login) and register in 1 click.",
+    "assistSearchPlaceholder": "Search active member by name...",
+    "assistLoadingMembers": "Loading available members...",
+    "assistEmptyMembers": "No available active members found.",
+    "assistNoLoginBadge": "No app login",
+    "assistConfirmOneClick": "Register",
+    "assistSuccess": "{name} registered successfully! Code: {code}.",
+    "assistError": "Could not register member.",
+    "assistLoadError": "Could not load available members.",
+    "assistViewTicket": "View ticket / QR"
   }
 }

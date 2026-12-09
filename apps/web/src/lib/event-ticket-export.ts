@@ -10,6 +10,7 @@ export interface EventTicketExportData {
   confirmationCode: string;
   qrPayload: string;
   accentColor?: string | null;
+  showQrCode?: boolean;
 }
 
 export function formatConfirmationCode(raw?: string | null): string {
@@ -46,8 +47,9 @@ async function renderEventTicketCanvas(
     window.getComputedStyle(document.body).fontFamily ||
     'system-ui, -apple-system, sans-serif';
 
+  const showQrCode = data.showQrCode !== false;
   const width = 900;
-  const height = 1060;
+  const height = showQrCode ? 1060 : 660;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -173,51 +175,59 @@ async function renderEventTicketCanvas(
     drawIconWithCenteredText(ctx, 'pin', data.eventLocation, width / 2, 352, width - 160);
   }
 
-  // QR Code inside bordered rounded container (matches on-screen card)
-  const qrDataUrl = await QRCode.toDataURL(data.qrPayload, {
-    width: 360,
-    margin: 2,
-    color: {
-      dark: '#0f172a',
-      light: '#ffffff',
-    },
-  });
+  if (showQrCode) {
+    // QR Code inside bordered rounded container (matches on-screen card)
+    const qrDataUrl = await QRCode.toDataURL(data.qrPayload, {
+      width: 360,
+      margin: 2,
+      color: {
+        dark: '#0f172a',
+        light: '#ffffff',
+      },
+    });
 
-  const qrImg = new Image();
-  await new Promise<void>((resolve, reject) => {
-    qrImg.onload = () => resolve();
-    qrImg.onerror = () => reject(new Error('Falha ao renderizar QR Code.'));
-    qrImg.src = qrDataUrl;
-  });
+    const qrImg = new Image();
+    await new Promise<void>((resolve, reject) => {
+      qrImg.onload = () => resolve();
+      qrImg.onerror = () => reject(new Error('Falha ao renderizar QR Code.'));
+      qrImg.src = qrDataUrl;
+    });
 
-  const qrBoxSize = 392;
-  const qrBoxX = (width - qrBoxSize) / 2;
-  const qrBoxY = 396;
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 24);
-  ctx.fill();
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 2;
-  ctx.stroke();
+    const qrBoxSize = 392;
+    const qrBoxX = (width - qrBoxSize) / 2;
+    const qrBoxY = 396;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 24);
+    ctx.fill();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
 
-  ctx.drawImage(qrImg, (width - 360) / 2, qrBoxY + 16, 360, 360);
+    ctx.drawImage(qrImg, (width - 360) / 2, qrBoxY + 16, 360, 360);
+  }
+
+  const codeLabelY = showQrCode ? 850 : 445;
+  const codeValueY = showQrCode ? 912 : 507;
+  const footerY = showQrCode ? 972 : 572;
 
   // Confirmation Code
   ctx.fillStyle = '#64748b';
   ctx.font = `600 17px ${fontFamily}`;
-  ctx.fillText('CÓDIGO DO INGRESSO', width / 2, 850);
+  ctx.fillText('CÓDIGO DO INGRESSO', width / 2, codeLabelY);
 
   ctx.fillStyle = accent;
   ctx.font = 'bold 52px monospace';
-  ctx.fillText(formatConfirmationCode(data.confirmationCode), width / 2, 912);
+  ctx.fillText(formatConfirmationCode(data.confirmationCode), width / 2, codeValueY);
 
   ctx.fillStyle = '#94a3b8';
   ctx.font = `18px ${fontFamily}`;
   ctx.fillText(
-    'Apresente este QR Code ou código na recepção do evento',
+    showQrCode
+      ? 'Apresente este QR Code ou código na recepção do evento'
+      : 'Comprovante de inscrição confirmada',
     width / 2,
-    972,
+    footerY,
   );
 
   return canvas;

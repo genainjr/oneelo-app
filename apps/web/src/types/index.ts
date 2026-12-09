@@ -478,6 +478,22 @@ export type StatusEvento = 'AGENDADO' | 'REALIZADO' | 'CANCELADO';
 export type EventoTipo = 'GERAL' | 'MINISTERIO' | 'REUNIAO_INTERNA';
 export type OrigemInscricaoEvento = 'MEMBRO' | 'PUBLICO';
 export type StatusInscricaoEvento = 'CONFIRMADA' | 'PRESENTE' | 'CANCELADA';
+export type NotificarAgendaPublico = 'ALL_ELIGIBLE' | 'NOT_REGISTERED' | 'REGISTERED';
+
+export interface NotificarAgendaResponse {
+  message: string;
+  notificationId: string | null;
+  recipientsCount?: number;
+}
+
+export interface EventoMembroDisponivelOption {
+  id: string;
+  nome: string;
+  nomeExibicao?: string | null;
+  temUsuario: boolean;
+  whatsapp?: string | null;
+  email?: string | null;
+}
 
 export interface EventoMinisterio {
   eventoId: string;
@@ -551,6 +567,7 @@ export interface EventoInscricoesListResponse {
     | 'exigirCheckin'
   >;
   canManagePastoralConversion: boolean;
+  canAssistRegister?: boolean;
   canExport: boolean;
   contactsMasked: boolean;
   resumo: EventoInscricoesResumo;

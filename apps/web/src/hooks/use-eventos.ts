@@ -5,30 +5,17 @@ import { api, buildQuery, HttpError } from '@/lib/api';
 import {
   Evento,
   EventoInscricao,
-  EventoInscricoesResumo,
+  EventoInscricoesListResponse,
+  EventoMembroDisponivelOption,
   EventoMinisterioInput,
   EventosEmLoteInput,
   EventosEmLoteResponse,
   MinhaInscricaoEvento,
+  NotificarAgendaPublico,
+  NotificarAgendaResponse,
 } from '@/types';
 
-export interface EventoInscricoesListResponse {
-  evento: {
-    id: string;
-    titulo: string;
-    status: 'AGENDADO' | 'CANCELADO';
-    dataInicio: string;
-    dataFim?: string | null;
-    local?: string | null;
-    limiteVagas?: number | null;
-    exigirCheckin: boolean;
-  };
-  canManagePastoralConversion: boolean;
-  canExport: boolean;
-  contactsMasked: boolean;
-  resumo: EventoInscricoesResumo;
-  inscricoes: EventoInscricao[];
-}
+export type { EventoInscricoesListResponse };
 
 export interface FilterEventos {
   dataInicio?: string;
@@ -177,16 +164,31 @@ export function useEventos(initialFilter: FilterEventos = {}, options: UseEvento
     return res;
   }
 
-  function applyFilter(newFilter: FilterEventos) {
-    const merged = { ...filter, ...newFilter };
-    const periodChanged =
-      (merged.dataInicio ?? '') !== (fetchedPeriodRef.current.dataInicio ?? '') ||
-      (merged.dataFim ?? '') !== (fetchedPeriodRef.current.dataFim ?? '');
-    setFilter(merged);
-    if (periodChanged) {
-      void fetchEventos(merged);
-    }
+  async function notificarAgenda(
+    eventoId: string,
+    publicoAlvo?: NotificarAgendaPublico,
+  ) {
+    return api.post<NotificarAgendaResponse>(
+      `/api/eventos/${eventoId}/notificar-agenda`,
+      publicoAlvo ? { publicoAlvo } : {},
+    );
   }
+
+  const applyFilter = useCallback(
+    (newFilter: FilterEventos) => {
+      setFilter((prev) => {
+        const merged = { ...prev, ...newFilter };
+        const periodChanged =
+          (merged.dataInicio ?? '') !== (fetchedPeriodRef.current.dataInicio ?? '') ||
+          (merged.dataFim ?? '') !== (fetchedPeriodRef.current.dataFim ?? '');
+        if (periodChanged) {
+          void fetchEventos(merged);
+        }
+        return merged;
+      });
+    },
+    [fetchEventos],
+  );
 
   return {
     eventos,
@@ -203,6 +205,7 @@ export function useEventos(initialFilter: FilterEventos = {}, options: UseEvento
     removeBanner,
     confirmarPresenca,
     cancelarMinhaInscricao,
+    notificarAgenda,
   };
 }
 
@@ -282,6 +285,25 @@ export function useEventoInscricoes(eventoId: string | null) {
     return res;
   }
 
+  async function listarMembrosDisponiveis(search?: string) {
+    if (!eventoId) throw new Error('Evento não selecionado.');
+    return api.get<EventoMembroDisponivelOption[]>(
+      `/api/eventos/${eventoId}/membros-disponiveis${buildQuery({
+        search: search?.trim() || undefined,
+      })}`,
+    );
+  }
+
+  async function inscreverMembroAssistido(membroId: string) {
+    if (!eventoId) throw new Error('Evento não selecionado.');
+    const res = await api.post<{
+      message: string;
+      inscricao: EventoInscricao;
+    }>(`/api/eventos/${eventoId}/inscricoes/assistida`, { membroId });
+    await fetchInscricoes(filters);
+    return res;
+  }
+
   return {
     data,
     loading,
@@ -291,6 +313,8 @@ export function useEventoInscricoes(eventoId: string | null) {
     refetch: () => fetchInscricoes(filters),
     realizarCheckin,
     converterVisitante,
+    listarMembrosDisponiveis,
+    inscreverMembroAssistido,
   };
 }
 

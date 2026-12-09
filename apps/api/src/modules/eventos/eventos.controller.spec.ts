@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventosController } from './eventos.controller';
 import { EventosService } from './eventos.service';
+import { EventoInscricoesService } from './evento-inscricoes.service';
+import { NotificarAgendaPublico } from './dto/notify-agenda-evento.dto';
 import { ExportServiceUnavailableException } from '../../common/export';
 import { Role } from '@prisma/client';
 import type { Request, Response } from 'express';
@@ -8,6 +10,7 @@ import type { Request, Response } from 'express';
 describe('EventosController', () => {
   let controller: EventosController;
   let eventosService: jest.Mocked<EventosService>;
+  let eventoInscricoesService: jest.Mocked<EventoInscricoesService>;
 
   beforeEach(async () => {
     const mockEventosService = {
@@ -20,6 +23,10 @@ describe('EventosController', () => {
       remove: jest.fn(),
       exportar: jest.fn(),
     };
+    const mockEventoInscricoesService = {
+      listarMembrosDisponiveis: jest.fn(),
+      inscreverMembroAssistido: jest.fn(),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [EventosController],
@@ -28,11 +35,16 @@ describe('EventosController', () => {
           provide: EventosService,
           useValue: mockEventosService,
         },
+        {
+          provide: EventoInscricoesService,
+          useValue: mockEventoInscricoesService,
+        },
       ],
     }).compile();
 
     controller = module.get<EventosController>(EventosController);
     eventosService = module.get(EventosService);
+    eventoInscricoesService = module.get(EventoInscricoesService);
   });
 
   afterEach(() => {
@@ -161,5 +173,60 @@ describe('EventosController', () => {
       message: 'Convite para adicionar o evento à agenda enviado com sucesso.',
       notificationId: 'notif-1',
     });
+  });
+
+  it('repassa NotifyAgendaEventoDto quando informado em notificarAgenda', async () => {
+    eventosService.notificarAgendaEvento.mockResolvedValue({
+      message: 'Notificação enviada com sucesso.',
+      notificationId: 'notif-2',
+      recipientsCount: 5,
+    });
+
+    const dto = { publicoAlvo: NotificarAgendaPublico.NOT_REGISTERED };
+    const response = await controller.notificarAgenda('evento-123', mockReq, dto);
+
+    expect(eventosService.notificarAgendaEvento).toHaveBeenCalledWith(
+      'tenant-123',
+      'evento-123',
+      mockReq['user'],
+      dto,
+    );
+    expect(response.recipientsCount).toBe(5);
+  });
+
+  it('delega listarMembrosDisponiveis e inscreverMembroAssistido para EventoInscricoesService', async () => {
+    eventoInscricoesService.listarMembrosDisponiveis.mockResolvedValue([
+      { id: 'mem-1', nome: 'Maria', nomeExibicao: null, temUsuario: false },
+    ]);
+    eventoInscricoesService.inscreverMembroAssistido.mockResolvedValue({
+      message: 'Inscrição realizada com sucesso.',
+      inscricao: { id: 'insc-1', codigoConfirmacao: 'EVT-4K9P' } as any,
+    });
+
+    const membros = await controller.listarMembrosDisponiveis(
+      'evento-123',
+      { search: 'Maria' },
+      mockReq,
+    );
+    expect(eventoInscricoesService.listarMembrosDisponiveis).toHaveBeenCalledWith(
+      'tenant-123',
+      'evento-123',
+      { search: 'Maria' },
+      mockReq['user'],
+    );
+    expect(membros).toHaveLength(1);
+
+    const insc = await controller.inscreverMembroAssistido(
+      'evento-123',
+      { membroId: 'mem-1' },
+      mockReq,
+    );
+    expect(eventoInscricoesService.inscreverMembroAssistido).toHaveBeenCalledWith(
+      'tenant-123',
+      'evento-123',
+      { membroId: 'mem-1' },
+      mockReq['user'],
+    );
+    expect(insc.inscricao.codigoConfirmacao).toBe('EVT-4K9P');
   });
 });

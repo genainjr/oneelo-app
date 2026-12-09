@@ -677,6 +677,32 @@
       "label": "Notificar membros e voluntários sobre o cancelamento",
       "hint": "Envia alerta na app e Push para ministérios associados e voluntários escalados. Desmarque se estiver a remover um evento criado por engano."
     },
+    "notify": {
+      "button": "Notificar",
+      "buttonTooltip": "Notificar membros envolvidos sobre este evento",
+      "onCreateLabel": "Notificar membros envolvidos ao guardar",
+      "onCreateHint": "Envia notificação imediata na app e Push para os membros elegíveis consoante o tipo e os ministérios do evento.",
+      "createdAndSent": "Evento criado e notificação enviada aos membros envolvidos!",
+      "modalTitle": "Notificar Membros sobre o Evento",
+      "modalDescription": "Envie uma notificação na app e Push para os membros envolvidos em \"{title}\".",
+      "audienceLegend": "Público da notificação",
+      "audience": {
+        "ALL_ELIGIBLE": {
+          "label": "Todos os elegíveis",
+          "hint": "Envia para todos os membros ativos elegíveis para o evento com ligação para confirmar presença."
+        },
+        "NOT_REGISTERED": {
+          "label": "Ainda não confirmados",
+          "hint": "Envia apenas para quem ainda não confirmou presença neste evento."
+        },
+        "REGISTERED": {
+          "label": "Já inscritos",
+          "hint": "Envia um lembrete direto para quem já tem presença confirmada."
+        }
+      },
+      "confirmAction": "Enviar Notificação",
+      "errorSend": "Falha ao notificar membros sobre o evento."
+    },
     "status": {
       "AGENDADO": "Agendado",
       "REALIZADO": "Realizado",
@@ -1045,6 +1071,18 @@
     "publicSectionSubtitle": "Consulte a agenda aberta da igreja e garanta o seu lugar gratuitamente.",
     "publicRegisterCta": "Inscrever-se",
     "publicLookupTitle": "Já se inscreveu? Ver o meu bilhete",
-    "publicCancelTitle": "Cancelar inscrição"
+    "publicCancelTitle": "Cancelar inscrição",
+    "assistButton": "+ Inscrever Membro",
+    "assistPanelTitle": "Inscrição assistida de membro",
+    "assistPanelHint": "Procure qualquer membro ativo da igreja (mesmo sem login na app) e inscreva em 1 clique.",
+    "assistSearchPlaceholder": "Procurar membro ativo pelo nome...",
+    "assistLoadingMembers": "A carregar membros disponíveis...",
+    "assistEmptyMembers": "Nenhum membro ativo disponível encontrado.",
+    "assistNoLoginBadge": "Sem login na app",
+    "assistConfirmOneClick": "Inscrever",
+    "assistSuccess": "{name} inscrito(a) com sucesso! Código: {code}.",
+    "assistError": "Não foi possível inscrever o membro.",
+    "assistLoadError": "Não foi possível carregar os membros disponíveis.",
+    "assistViewTicket": "Ver bilhete / QR"
   }
 }
