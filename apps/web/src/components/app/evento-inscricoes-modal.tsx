@@ -317,9 +317,9 @@ export function EventoInscricoesModal({
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-1 sm:flex-wrap sm:items-center">
-              <div className="relative w-full sm:min-w-[200px] sm:flex-1">
+          <div className="space-y-2.5">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative w-full sm:flex-1">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
@@ -368,7 +368,7 @@ export function EventoInscricoesModal({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               {data?.canAssistRegister && isEventScheduled ? (
                 <button
                   type="button"
@@ -520,7 +520,7 @@ export function EventoInscricoesModal({
                   className="flex flex-col gap-3 p-3.5 hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       <span className="font-mono text-xs font-semibold text-slate-600">
                         {item.codigoConfirmacao}
                       </span>
@@ -576,7 +576,7 @@ export function EventoInscricoesModal({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     {data.canManagePastoralConversion &&
                     item.status !== 'CANCELADA' &&
                     item.ticketToken ? (
