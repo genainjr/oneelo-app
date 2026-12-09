@@ -2,6 +2,7 @@ import QRCode from 'qrcode';
 
 export interface EventTicketExportData {
   organizationName: string;
+  organizationLogoUrl?: string | null;
   eventTitle: string;
   eventDateLabel: string;
   eventLocation?: string | null;
@@ -64,22 +65,104 @@ async function renderEventTicketCanvas(
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Organization & badge
+  // Organization & logo
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(data.organizationName, width / 2, 82);
+
+  let drewLogo = false;
+  if (data.organizationLogoUrl) {
+    try {
+      const logoImg = new Image();
+      logoImg.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error('timeout')), 2500);
+        logoImg.onload = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+        logoImg.onerror = () => {
+          window.clearTimeout(timer);
+          reject(new Error('error'));
+        };
+        logoImg.src = data.organizationLogoUrl!;
+      });
+
+      const logoSize = 54;
+      ctx.font = 'bold 26px system-ui, -apple-system, sans-serif';
+      const textWidth = Math.min(ctx.measureText(data.organizationName).width, width - 220);
+      const totalWidth = logoSize + 14 + textWidth;
+      const startX = (width - totalWidth) / 2;
+      const logoY = 38;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(startX, logoY, logoSize, logoSize, 12);
+      ctx.clip();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(startX, logoY, logoSize, logoSize);
+      ctx.drawImage(logoImg, startX, logoY, logoSize, logoSize);
+      ctx.restore();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.fillText(
+        data.organizationName,
+        startX + logoSize + 14,
+        logoY + logoSize / 2 + 9,
+        width - 220,
+      );
+      ctx.textAlign = 'center';
+      drewLogo = true;
+    } catch {
+      drewLogo = false;
+    }
+  }
+
+  if (!drewLogo) {
+    ctx.font = 'bold 28px system-ui, -apple-system, sans-serif';
+    ctx.fillText(data.organizationName, width / 2, 82);
+  }
+
+  // Status pill ("Inscrição confirmada")
+  const pillW = 246;
+  const pillH = 34;
+  const pillX = (width - pillW) / 2;
+  const pillY = 152;
+  ctx.fillStyle = '#dbeafe';
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, 17);
+  ctx.fill();
+
+  // Check circle icon inside pill
+  const iconCx = pillX + 24;
+  const iconCy = pillY + pillH / 2;
+  ctx.strokeStyle = '#1d4ed8';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(iconCx, iconCy, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(iconCx - 3.5, iconCy);
+  ctx.lineTo(iconCx - 1, iconCy + 2.8);
+  ctx.lineTo(iconCx + 4, iconCy - 2.8);
+  ctx.stroke();
+
+  ctx.fillStyle = '#1d4ed8';
+  ctx.font = 'bold 16px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('Inscrição confirmada', iconCx + 14, iconCy + 5.5);
+  ctx.textAlign = 'center';
 
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 34px system-ui, -apple-system, sans-serif';
-  wrapCanvasText(ctx, data.eventTitle, width / 2, 210, width - 170, 42);
+  wrapCanvasText(ctx, data.eventTitle, width / 2, 234, width - 170, 42);
 
   // Date & Location
   ctx.fillStyle = '#475569';
   ctx.font = '24px system-ui, -apple-system, sans-serif';
-  ctx.fillText(data.eventDateLabel, width / 2, 305);
+  ctx.fillText(data.eventDateLabel, width / 2, 322);
   if (data.eventLocation) {
-    ctx.fillText(data.eventLocation, width / 2, 342);
+    ctx.fillText(data.eventLocation, width / 2, 356);
   }
 
   // Divider

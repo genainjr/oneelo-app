@@ -212,6 +212,7 @@ export function PublicEventRegistrationClient({
     try {
       await downloadEventTicketPng({
         organizationName: tenant.nome,
+        organizationLogoUrl: tenant.logoUrl,
         eventTitle: evento.titulo,
         eventDateLabel: `${dateLabel} · ${timeLabel}`,
         eventLocation: evento.local,
@@ -231,6 +232,7 @@ export function PublicEventRegistrationClient({
     if (!createdTicket) return;
     await printEventTicketPdf({
       organizationName: tenant.nome,
+      organizationLogoUrl: tenant.logoUrl,
       eventTitle: evento.titulo,
       eventDateLabel: `${dateLabel} · ${timeLabel}`,
       eventLocation: evento.local,

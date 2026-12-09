@@ -552,6 +552,7 @@ export default function AgendaVisualizacaoPage() {
         open={Boolean(ticketModalEvento && ticketModalEvento.minhaInscricao)}
         onClose={() => setTicketModalEvento(null)}
         organizationName={tenantName}
+        organizationLogoUrl={tenantLogoUrl}
         tenantSlug={user?.tenant?.slug}
         evento={ticketModalEvento}
         inscricao={ticketModalEvento?.minhaInscricao ?? null}

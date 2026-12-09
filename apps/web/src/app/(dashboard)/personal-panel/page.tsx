@@ -725,6 +725,7 @@ export default function PersonalPanelPage() {
         open={Boolean(selectedTicketItem)}
         onClose={() => setSelectedTicketItem(null)}
         organizationName={user?.tenant?.nome || 'OneElo'}
+        organizationLogoUrl={user?.tenant?.logoUrl}
         tenantSlug={user?.tenant?.slug}
         evento={
           selectedTicketItem

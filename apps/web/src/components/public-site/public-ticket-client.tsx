@@ -85,6 +85,7 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
     try {
       await downloadEventTicketPng({
         organizationName: tenant.nome,
+        organizationLogoUrl: tenant.logoUrl,
         eventTitle: evento.titulo,
         eventDateLabel: `${dateLabel} · ${timeLabel}`,
         eventLocation: evento.local,
@@ -101,6 +102,7 @@ export function PublicTicketClient({ data, basePath }: PublicTicketClientProps) 
   async function handlePrintPdf() {
     await printEventTicketPdf({
       organizationName: tenant.nome,
+      organizationLogoUrl: tenant.logoUrl,
       eventTitle: evento.titulo,
       eventDateLabel: `${dateLabel} · ${timeLabel}`,
       eventLocation: evento.local,

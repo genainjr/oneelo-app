@@ -49,6 +49,7 @@ interface EventoTicketModalProps {
   open: boolean;
   onClose: () => void;
   organizationName: string;
+  organizationLogoUrl?: string | null;
   tenantSlug?: string | null;
   participantFallbackName?: string | null;
   evento: TicketModalEventoInfo | null;
@@ -60,6 +61,7 @@ export function EventoTicketModal({
   open,
   onClose,
   organizationName,
+  organizationLogoUrl,
   tenantSlug,
   participantFallbackName,
   evento,
@@ -153,6 +155,7 @@ export function EventoTicketModal({
     try {
       await downloadEventTicketPng({
         organizationName,
+        organizationLogoUrl,
         eventTitle: evento.titulo,
         eventDateLabel: formattedDate,
         eventLocation: evento.local,
@@ -173,6 +176,7 @@ export function EventoTicketModal({
     try {
       await printEventTicketPdf({
         organizationName,
+        organizationLogoUrl,
         eventTitle: evento.titulo,
         eventDateLabel: formattedDate,
         eventLocation: evento.local,
