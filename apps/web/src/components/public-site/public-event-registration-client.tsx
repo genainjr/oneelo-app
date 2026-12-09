@@ -255,6 +255,19 @@ export function PublicEventRegistrationClient({
                 {evento.local}
               </span>
             ) : null}
+            {evento.inscricoesEncerramEm ? (
+              <span className="inline-flex items-center gap-2 text-xs text-zinc-500">
+                Inscrições até{' '}
+                {new Intl.DateTimeFormat('pt-BR', {
+                  day: '2-digit',
+                  month: '2-digit',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  timeZone: 'America/Sao_Paulo',
+                }).format(new Date(evento.inscricoesEncerramEm))}
+              </span>
+            ) : null}
           </div>
 
           {evento.descricao ? (

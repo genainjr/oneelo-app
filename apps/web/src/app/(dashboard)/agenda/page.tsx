@@ -478,15 +478,7 @@ export default function AgendaPage() {
     setAceitaInscricao(Boolean(ev.aceitaInscricao));
     setPermitirInscricaoPublica(Boolean(ev.permitirInscricaoPublica));
     setLimiteVagas(ev.limiteVagas != null ? String(ev.limiteVagas) : '');
-    if (ev.inscricoesEncerramEm) {
-      const d = new Date(ev.inscricoesEncerramEm);
-      const pad = (n: number) => String(n).padStart(2, '0');
-      setInscricoesEncerramEm(
-        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
-      );
-    } else {
-      setInscricoesEncerramEm('');
-    }
+    setInscricoesEncerramEm(toLocalDatetimeString(ev.inscricoesEncerramEm ?? undefined));
     setExigirCheckin(ev.exigirCheckin ?? true);
     setBannerPreviewUrl(ev.bannerUrl ?? null);
     setBannerDimensionInfo(null);
