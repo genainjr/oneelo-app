@@ -3,8 +3,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { endOfWeek, startOfWeek } from 'date-fns';
-import { AlertTriangle, CalendarPlus, Check, X } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, Check, Copy, ImagePlus, Trash2, Users, X } from 'lucide-react';
 import { EventoInput, useEventos } from '@/hooks/use-eventos';
+import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal';
+import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/app/empty-state';
 import { EntityCard } from '@/components/app/entity-card';
@@ -91,7 +93,8 @@ export default function AgendaPage() {
     [weekStart, weekEnd],
   );
 
-  const { eventos, loading, error, refetch, applyFilter, createEvento, createEventosEmLote, updateEvento, deleteEvento } = useEventos(initialFilter, { scope: 'MANAGE' });
+  const { eventos, loading, error, refetch, applyFilter, createEvento, createEventosEmLote, updateEvento, deleteEvento, uploadBanner, removeBanner } = useEventos(initialFilter, { scope: 'MANAGE' });
+  const tReg = useTranslations('eventRegistrations');
   const { ministerios, loading: ministeriosLoading } = useMinisterios();
 
   const { user: currentUser } = useAuthUser();
@@ -113,6 +116,17 @@ export default function AgendaPage() {
   const [weeklyDays, setWeeklyDays] = useState<WeeklyEventDay[]>(createInitialWeeklyDays);
   const [excludedOccurrences, setExcludedOccurrences] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+
+  const [aceitaInscricao, setAceitaInscricao] = useState(false);
+  const [permitirInscricaoPublica, setPermitirInscricaoPublica] = useState(false);
+  const [limiteVagas, setLimiteVagas] = useState('');
+  const [inscricoesEncerramEm, setInscricoesEncerramEm] = useState('');
+  const [exigirCheckin, setExigirCheckin] = useState(true);
+  const [bannerPreviewUrl, setBannerPreviewUrl] = useState<string | null>(null);
+  const [pendingBannerFile, setPendingBannerFile] = useState<File | null>(null);
+  const [removeBannerFlag, setRemoveBannerFlag] = useState(false);
+  const [inscricoesModalEvento, setInscricoesModalEvento] = useState<Evento | null>(null);
+  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
 
   const {
     formState: filterState,
@@ -177,6 +191,22 @@ export default function AgendaPage() {
     (currentUser.membro?.ministerios?.some((membership) => membership.role === 'LEADER' || membership.role === 'ASSISTANT_LEADER') ?? false);
   const canCreateGeneralEvent = currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF';
   const canManage = currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF' || basicHasLeadership;
+  const canInternalRegistration = currentUser?.tenant?.planCapabilities?.eventRegistrationInternal ?? false;
+  const canPublicRegistration = currentUser?.tenant?.planCapabilities?.eventRegistrationPublic ?? false;
+  const tenantSlug = currentUser?.tenant?.slug ?? null;
+
+  async function revalidatePublicSiteEvent(eventoId?: string) {
+    if (!tenantSlug) return;
+    try {
+      await fetch('/api/site/revalidate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: tenantSlug, eventoId }),
+      });
+    } catch {
+      // Best-effort revalidation
+    }
+  }
   const ministeriosAtivos = useMemo(() => ministerios.filter((ministerio: Ministerio) => ministerio.ativo), [ministerios]);
   const ministeriosSelecionados = useMemo(
     () => ministeriosAtivos.filter((ministerio) => ministeriosConfig.some((config) => config.ministerioId === ministerio.id)),
@@ -273,6 +303,11 @@ export default function AgendaPage() {
         tipo,
         local: local.trim() || undefined,
         status,
+        aceitaInscricao,
+        permitirInscricaoPublica: aceitaInscricao && tipo === 'GERAL' ? permitirInscricaoPublica : false,
+        limiteVagas: aceitaInscricao && limiteVagas.trim() ? Number(limiteVagas) : null,
+        inscricoesEncerramEm: aceitaInscricao && inscricoesEncerramEm ? new Date(inscricoesEncerramEm).toISOString() : null,
+        exigirCheckin: aceitaInscricao ? exigirCheckin : true,
         ministerios: ministeriosConfig.map((config) => ({
           ...config,
           requerEscala: config.requerEscala && Boolean(ministeriosAtivos.find((ministerio) => ministerio.id === config.ministerioId)?.usaEscalas),
@@ -288,7 +323,15 @@ export default function AgendaPage() {
             ? { notificarMembros: notifyCancellation }
             : {}),
         };
-        await updateEvento(selectedEvento.id, payload);
+        const updated = await updateEvento(selectedEvento.id, payload);
+        if (removeBannerFlag && selectedEvento.bannerUrl) {
+          await removeBanner(selectedEvento.id);
+        } else if (pendingBannerFile) {
+          await uploadBanner(selectedEvento.id, pendingBannerFile);
+        }
+        if (updated.permitirInscricaoPublica || selectedEvento.permitirInscricaoPublica) {
+          await revalidatePublicSiteEvent(selectedEvento.id);
+        }
       } else if (createMode === 'weekly') {
         const response = await createEventosEmLote({
           ...commonPayload,
@@ -300,11 +343,17 @@ export default function AgendaPage() {
         });
         await refetch();
       } else {
-        await createEvento({
+        const created = await createEvento({
           ...commonPayload,
           dataInicio: new Date(dataInicio).toISOString(),
           dataFim: dataFim ? new Date(dataFim).toISOString() : undefined,
         });
+        if (pendingBannerFile && created?.id) {
+          await uploadBanner(created.id, pendingBannerFile);
+        }
+        if (created?.permitirInscricaoPublica) {
+          await revalidatePublicSiteEvent(created.id);
+        }
       }
       setIsModalOpen(false);
       setSelectedEvento(null);
@@ -423,6 +472,22 @@ export default function AgendaPage() {
     setMinisterioSearch('');
     setCreateMode('single');
     setNotifyCancellation(true);
+    setAceitaInscricao(Boolean(ev.aceitaInscricao));
+    setPermitirInscricaoPublica(Boolean(ev.permitirInscricaoPublica));
+    setLimiteVagas(ev.limiteVagas != null ? String(ev.limiteVagas) : '');
+    if (ev.inscricoesEncerramEm) {
+      const d = new Date(ev.inscricoesEncerramEm);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      setInscricoesEncerramEm(
+        `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`,
+      );
+    } else {
+      setInscricoesEncerramEm('');
+    }
+    setExigirCheckin(ev.exigirCheckin ?? true);
+    setBannerPreviewUrl(ev.bannerUrl ?? null);
+    setPendingBannerFile(null);
+    setRemoveBannerFlag(false);
     setModalError(null);
     setIsModalOpen(true);
   }
@@ -443,6 +508,14 @@ export default function AgendaPage() {
     setWeeklyEndDate('');
     setWeeklyDays(createInitialWeeklyDays());
     setExcludedOccurrences(new Set());
+    setAceitaInscricao(false);
+    setPermitirInscricaoPublica(false);
+    setLimiteVagas('');
+    setInscricoesEncerramEm('');
+    setExigirCheckin(true);
+    setBannerPreviewUrl(null);
+    setPendingBannerFile(null);
+    setRemoveBannerFlag(false);
     setModalError(null);
     setIsModalOpen(true);
   }
@@ -651,7 +724,36 @@ export default function AgendaPage() {
 
                 {canManage && (
                   <div className="flex w-full justify-end sm:w-auto md:self-start">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {ev.aceitaInscricao && (
+                        <button
+                          type="button"
+                          onClick={() => setInscricoesModalEvento(ev)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2 text-xs font-semibold text-primary-700 transition-all hover:bg-primary-100"
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                          <span>
+                            Inscritos ({ev.vagasOcupadas ?? 0}
+                            {ev.limiteVagas != null ? `/${ev.limiteVagas}` : ''})
+                          </span>
+                        </button>
+                      )}
+                      {ev.permitirInscricaoPublica && tenantSlug && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/${tenantSlug}/eventos/${ev.id}`;
+                            void navigator.clipboard.writeText(url);
+                            setCopiedLinkId(ev.id);
+                            window.setTimeout(() => setCopiedLinkId(null), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-medium text-gray-600 transition-all hover:bg-gray-50"
+                          title="Copiar link público de inscrição"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>{copiedLinkId === ev.id ? 'Copiado!' : 'Link'}</span>
+                        </button>
+                      )}
                       {ev.status === 'AGENDADO' && (
                         <button
                           type="button"
@@ -948,6 +1050,149 @@ export default function AgendaPage() {
               onChange={(e) => setDescricao(e.target.value)}
               placeholder={t('modal.descriptionPlaceholder')}
             />
+
+            <div className="space-y-3 rounded-2xl border border-gray-200 bg-gray-50/60 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-gray-800">
+                  {tReg('configSectionTitle')}
+                </h4>
+              </div>
+
+              {!canInternalRegistration ? (
+                <PlanUpgradeGate
+                  feature="eventRegistrationInternal"
+                  variant="card"
+                  requiredPlan="BASICO"
+                  currentPlan={currentUser?.tenant?.plano}
+                />
+              ) : (
+                <div className="space-y-3">
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={aceitaInscricao}
+                      onChange={(e) => {
+                        setAceitaInscricao(e.target.checked);
+                        if (!e.target.checked) setPermitirInscricaoPublica(false);
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                    />
+                    <span className="text-sm">
+                      <span className="block font-medium text-gray-800">
+                        {tReg('acceptsRegistrationLabel')}
+                      </span>
+                      <span className="block text-xs text-gray-500">
+                        {tReg('acceptsRegistrationHint')}
+                      </span>
+                    </span>
+                  </label>
+
+                  {aceitaInscricao && (
+                    <div className="space-y-3 border-t border-gray-200 pt-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <InputField
+                          id="ev-limite-vagas"
+                          label={tReg('capacityLimitLabel')}
+                          type="number"
+                          min={1}
+                          value={limiteVagas}
+                          onChange={(e) => setLimiteVagas(e.target.value)}
+                          placeholder={tReg('capacityUnlimited')}
+                        />
+                        <InputField
+                          id="ev-encerramento"
+                          label={tReg('registrationClosesAtLabel')}
+                          type="datetime-local"
+                          value={inscricoesEncerramEm}
+                          onChange={(e) => setInscricoesEncerramEm(e.target.value)}
+                        />
+                      </div>
+
+                      <label className="flex items-center gap-2.5 cursor-pointer text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={exigirCheckin}
+                          onChange={(e) => setExigirCheckin(e.target.checked)}
+                          className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                        />
+                        <span>{tReg('requireCheckinLabel')}</span>
+                      </label>
+
+                      {!canPublicRegistration ? (
+                        <PlanUpgradeGate
+                          feature="eventRegistrationPublic"
+                          variant="card"
+                          requiredPlan="PROFISSIONAL"
+                          currentPlan={currentUser?.tenant?.plano}
+                        />
+                      ) : (
+                        <label className="flex items-start gap-3 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            disabled={tipo !== 'GERAL'}
+                            checked={tipo === 'GERAL' && permitirInscricaoPublica}
+                            onChange={(e) => setPermitirInscricaoPublica(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand disabled:opacity-50"
+                          />
+                          <span className="text-sm">
+                            <span className="block font-medium text-gray-800">
+                              {tReg('allowPublicLabel')}
+                            </span>
+                            <span className="block text-xs text-gray-500">
+                              {tipo !== 'GERAL' ? tReg('publicRequiresGeral') : tReg('allowPublicHint')}
+                            </span>
+                          </span>
+                        </label>
+                      )}
+
+                      <div className="space-y-1.5">
+                        <span className="block text-xs font-semibold text-gray-700">
+                          {tReg('bannerLabel')}
+                        </span>
+                        {bannerPreviewUrl && !removeBannerFlag ? (
+                          <div className="relative overflow-hidden rounded-xl border border-gray-200 bg-white">
+                            <img
+                              src={bannerPreviewUrl}
+                              alt="Banner do evento"
+                              className="h-32 w-full object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingBannerFile(null);
+                                setRemoveBannerFlag(true);
+                                setBannerPreviewUrl(null);
+                              }}
+                              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1 text-xs font-medium text-rose-600 shadow hover:bg-white"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              {tReg('bannerRemove')}
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-white px-4 py-3 text-xs font-medium text-gray-600 hover:border-brand hover:text-brand">
+                            <ImagePlus className="h-4 w-4" />
+                            <span>{tReg('bannerUpload')} (JPG, PNG, WEBP)</span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              className="hidden"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                setPendingBannerFile(file);
+                                setRemoveBannerFlag(false);
+                                setBannerPreviewUrl(URL.createObjectURL(file));
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </form>
       </ModalShell>
@@ -1034,6 +1279,14 @@ export default function AgendaPage() {
         loading={notifyLoading}
         onConfirm={handleNotifyAgenda}
         onCancel={() => setPendingNotifyEvento(null)}
+      />
+
+      <EventoInscricoesModal
+        open={Boolean(inscricoesModalEvento)}
+        onClose={() => setInscricoesModalEvento(null)}
+        eventoId={inscricoesModalEvento?.id ?? null}
+        eventoTitulo={inscricoesModalEvento?.titulo ?? ''}
+        onChanged={() => void refetch()}
       />
     </div>
   );

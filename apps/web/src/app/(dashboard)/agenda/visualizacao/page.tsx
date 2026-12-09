@@ -9,9 +9,14 @@ import {
   ListChecks,
   LoaderCircle,
   MapPin,
+  QrCode,
   Share2,
+  Ticket,
   TriangleAlert,
+  Users,
 } from 'lucide-react';
+import { EventoTicketModal } from '@/components/app/evento-ticket-modal';
+import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal';
 import { endOfWeek, startOfWeek } from 'date-fns';
 import { useEventos } from '@/hooks/use-eventos';
 import { useMinisterios } from '@/hooks/use-ministerios';
@@ -94,9 +99,15 @@ export default function AgendaVisualizacaoPage() {
     [],
   );
 
-  const { eventos, loading, error, filter, applyFilter, refetch } = useEventos(initialFilter);
+  const { eventos, loading, error, filter, applyFilter, refetch, confirmarPresenca, cancelarMinhaInscricao } = useEventos(initialFilter);
   const { ministerios } = useMinisterios();
   const { user } = useAuthUser();
+  const tReg = useTranslations('eventRegistrations');
+  const [ticketModalEvento, setTicketModalEvento] = useState<Evento | null>(null);
+  const [inscricoesModalEvento, setInscricoesModalEvento] = useState<Evento | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [registrationFeedback, setRegistrationFeedback] = useState<string | null>(null);
+  const [renderNowTs] = useState(() => Date.now());
 
   useEffect(() => {
     if (user?.tenant?.nome) {
@@ -396,6 +407,25 @@ export default function AgendaVisualizacaoPage() {
                         <span className="inline-flex shrink-0 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-600">
                           {t(`event.type.${evento.tipo}` as any)}
                         </span>
+                        {evento.aceitaInscricao && (
+                          evento.vagasRestantes !== null && evento.vagasRestantes !== undefined ? (
+                            <span
+                              className={`inline-flex shrink-0 rounded-lg border px-2.5 py-0.5 text-xs font-semibold ${
+                                evento.vagasRestantes === 0
+                                  ? 'border-rose-200 bg-rose-50 text-rose-700'
+                                  : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {evento.vagasRestantes === 0
+                                ? tReg('spotsFull')
+                                : tReg('spotsRemaining', { count: evento.vagasRestantes })}
+                            </span>
+                          ) : (
+                            <span className="inline-flex shrink-0 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700">
+                              {tReg('openRegistrations')}
+                            </span>
+                          )
+                        )}
                       </div>
                     </div>
 
@@ -431,14 +461,68 @@ export default function AgendaVisualizacaoPage() {
                     </div>
                   </div>
 
-                  {evento.status === 'AGENDADO' && (
-                    <div className="flex shrink-0 items-center justify-end self-end pt-2 md:self-auto md:pt-0">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 self-end pt-2 md:self-auto md:pt-0">
+                    {evento.aceitaInscricao && evento.canManageInscricoes && (
+                      <button
+                        type="button"
+                        onClick={() => setInscricoesModalEvento(evento)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50/70 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100"
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        {tReg('manageRegistrations')}
+                      </button>
+                    )}
+
+                    {evento.aceitaInscricao && evento.status === 'AGENDADO' && (
+                      evento.minhaInscricao ? (
+                        <button
+                          type="button"
+                          onClick={() => setTicketModalEvento(evento)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          {tReg('viewTicket')} ({evento.minhaInscricao.codigoConfirmacao})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={
+                            confirmingId === evento.id ||
+                            evento.vagasRestantes === 0 ||
+                            Boolean(
+                              evento.inscricoesEncerramEm &&
+                                new Date(evento.inscricoesEncerramEm).getTime() < renderNowTs,
+                            )
+                          }
+                          onClick={async () => {
+                            setConfirmingId(evento.id);
+                            setRegistrationFeedback(null);
+                            try {
+                              await confirmarPresenca(evento.id);
+                              setRegistrationFeedback('Presença confirmada!');
+                            } catch (err) {
+                              setRegistrationFeedback(
+                                err instanceof Error ? err.message : 'Não foi possível confirmar presença.',
+                              );
+                            } finally {
+                              setConfirmingId(null);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3 py-2 text-xs font-semibold text-brand-foreground shadow-sm hover:bg-brand-hover disabled:opacity-50"
+                        >
+                          <Ticket className="h-3.5 w-3.5" />
+                          {confirmingId === evento.id ? 'Confirmando...' : tReg('confirmPresence')}
+                        </button>
+                      )
+                    )}
+
+                    {evento.status === 'AGENDADO' && (
                       <AddToCalendarButton
                         event={mapEventoToCalendarEvent(evento)}
                         variant="secondary"
                       />
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </EntityCard>
               );
             })}
@@ -451,6 +535,32 @@ export default function AgendaVisualizacaoPage() {
         event={deepLinkCalendarEvent}
         onClose={() => setDeepLinkCalendarEvent(null)}
       />
+
+      <EventoTicketModal
+        open={Boolean(ticketModalEvento && ticketModalEvento.minhaInscricao)}
+        onClose={() => setTicketModalEvento(null)}
+        organizationName={tenantName}
+        tenantSlug={user?.tenant?.slug}
+        evento={ticketModalEvento}
+        inscricao={ticketModalEvento?.minhaInscricao ?? null}
+        onCancelRegistration={async (id) => {
+          await cancelarMinhaInscricao(id);
+        }}
+      />
+
+      <EventoInscricoesModal
+        open={Boolean(inscricoesModalEvento)}
+        onClose={() => setInscricoesModalEvento(null)}
+        eventoId={inscricoesModalEvento?.id ?? null}
+        eventoTitulo={inscricoesModalEvento?.titulo ?? ''}
+        onChanged={() => void refetch()}
+      />
+
+      {registrationFeedback ? (
+        <div className="fixed bottom-4 right-4 z-40 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+          {registrationFeedback}
+        </div>
+      ) : null}
 
       {!loading && sortedEventos.length > 0 && (
         <div className="print-area print-document print-document--agenda hidden" aria-hidden="true">

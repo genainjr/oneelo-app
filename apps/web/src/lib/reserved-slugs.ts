@@ -106,5 +106,19 @@ export function isPublicWebsitePath(pathname: string): boolean {
     return true;
   }
 
+  if (segments.length === 3 && segments[1] === 'eventos' && segments[2].length > 0) {
+    return true;
+  }
+
+  if (
+    segments.length === 5 &&
+    segments[1] === 'eventos' &&
+    segments[2].length > 0 &&
+    segments[3] === 'ingresso' &&
+    segments[4].length > 0
+  ) {
+    return true;
+  }
+
   return false;
 }

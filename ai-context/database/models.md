@@ -278,8 +278,39 @@ Calendar event.
 - `endAt` / `end_at`
 - `location`
 - `status` / `event_status`
+- `aceitaInscricao` / `accepts_registration`, defaults to `false`
+- `permitirInscricaoPublica` / `allow_public_registration`, defaults to `false`
+- `bannerUrl` / `banner_url`
+- `bannerKey` / `banner_key`
+- `limiteVagas` / `capacity_limit`
+- `inscricoesEncerramEm` / `registration_closes_at`
+- `exigirCheckin` / `require_checkin`, defaults to `true`
 - `createdAt` / `created_at`
 - `updatedAt` / `updated_at`
+
+### 15b. EventRegistration (`tb_event_registration`)
+
+Attendance confirmation or public registration on an event (`FT-030`).
+
+- `id`
+- `tenantId` / `tenant_id`
+- `eventoId` / `event_id`
+- `membroId` / `member_id` (optional)
+- `userId` / `user_id` (optional)
+- `codigoConfirmacao` / `confirmation_code` (short code `EVT-XXXX`, unique per event)
+- `ticketToken` / `ticket_token` (opaque unique token for public ticket URL)
+- `origem` / `origin`: `MEMBRO` (`MEMBER`) or `PUBLICO` (`PUBLIC`)
+- `nome` / `name` and `nomeNormalizado` / `normalized_name`
+- `whatsapp`, `email`, `observacao` / `notes`
+- `desejaContatoPastoral` / `wants_pastoral_contact`
+- `convertidoVisitanteEm` / `converted_to_visitor_at` and `visitanteMembroId` / `visitor_member_id`
+- `status`: `CONFIRMADA` (`CONFIRMED`), `PRESENTE` (`PRESENT`), `CANCELADA` (`CANCELLED`)
+- `checkedInAt` / `checked_in_at`, `checkedInByUserId` / `checked_in_by_user_id`, `cancelledAt` / `cancelled_at`
+- `createdAt` / `created_at`, `updatedAt` / `updated_at`
+
+Rules:
+
+- Three partial unique indexes enforce uniqueness for active (`status != 'CANCELLED'`) registrations per member, per user without member, and per public `(event_id, whatsapp, normalized_name)` (allowing family members on the same WhatsApp with distinct names).
 
 ### 16. EventMinistry (`tb_event_ministry`)
 

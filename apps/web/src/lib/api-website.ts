@@ -104,12 +104,67 @@ export interface PublicSitePix {
   brCode: string;
 }
 
+export interface PublicSiteEvent {
+  id: string;
+  titulo: string;
+  descricao: string | null;
+  dataInicio: string;
+  dataFim: string | null;
+  local: string | null;
+  status: 'AGENDADO' | 'CANCELADO';
+  bannerUrl: string | null;
+  aceitaInscricao: boolean;
+  permitirInscricaoPublica: boolean;
+  limiteVagas: number | null;
+  inscricoesEncerramEm: string | null;
+  exigirCheckin: boolean;
+  vagasOcupadas: number;
+  vagasRestantes: number | null;
+  inscricoesAbertas: boolean;
+}
+
 export interface PublicSiteData {
   tenant: PublicSiteTenant;
   config: PublicSiteConfig | null;
   schedules: PublicChurchSchedule[];
   news: PublicTenantNews[];
   pix?: PublicSitePix | null;
+  events?: PublicSiteEvent[];
+}
+
+export interface PublicEventDetailResponse {
+  tenant: PublicSiteTenant;
+  evento: PublicSiteEvent;
+}
+
+export interface PublicEventTicketSummary {
+  id: string;
+  codigoConfirmacao: string;
+  ticketToken: string;
+  nome: string;
+  status: 'CONFIRMADA' | 'PRESENTE' | 'CANCELADA';
+  checkedInAt?: string | null;
+  createdAt: string;
+}
+
+export interface PublicEventTicketDetailResponse {
+  tenant: PublicSiteTenant;
+  evento: {
+    id: string;
+    titulo: string;
+    descricao: string | null;
+    dataInicio: string;
+    dataFim: string | null;
+    local: string | null;
+    status: 'AGENDADO' | 'CANCELADO';
+    bannerUrl: string | null;
+    exigirCheckin: boolean;
+  };
+  ticket: PublicEventTicketSummary & {
+    origem: 'MEMBRO' | 'PUBLICO';
+    cancelledAt: string | null;
+    canSelfCancel: boolean;
+  };
 }
 
 export interface PublicNewsDetailResponse {
@@ -204,3 +259,142 @@ export const getPublicNewsItem = cache(
     }
   },
 );
+
+export async function getPublicEventDetail(
+  slug: string,
+  eventoId: string,
+): Promise<PublicEventDetailResponse | null> {
+  const cleanSlug = normalizeSlug(slug || '');
+  const cleanEventId = (eventoId || '').trim();
+
+  if (!cleanSlug || !cleanEventId || isReservedSlug(cleanSlug)) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(
+      `${getServerApiBase()}/api/public/site/${encodeURIComponent(cleanSlug)}/eventos/${encodeURIComponent(cleanEventId)}`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as PublicEventDetailResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function getPublicEventTicket(
+  slug: string,
+  eventoId: string,
+  token: string,
+): Promise<PublicEventTicketDetailResponse | null> {
+  const cleanSlug = normalizeSlug(slug || '');
+  const cleanEventId = (eventoId || '').trim();
+  const cleanToken = (token || '').trim();
+
+  if (!cleanSlug || !cleanEventId || !cleanToken || isReservedSlug(cleanSlug)) {
+    return null;
+  }
+
+  try {
+    const res = await fetch(
+      `${getServerApiBase()}/api/public/site/${encodeURIComponent(cleanSlug)}/eventos/${encodeURIComponent(cleanEventId)}/ingresso/${encodeURIComponent(cleanToken)}`,
+      {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as PublicEventTicketDetailResponse;
+  } catch {
+    return null;
+  }
+}
+
+function getClientPublicApiBase(): string {
+  return (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/+$/, '');
+}
+
+export async function registerPublicEvent(
+  slug: string,
+  eventoId: string,
+  payload: {
+    nome: string;
+    whatsapp: string;
+    email?: string;
+    observacao?: string;
+    desejaContatoPastoral?: boolean;
+    website?: string;
+    turnstileToken?: string;
+  },
+): Promise<{
+  created: boolean;
+  honeypot?: boolean;
+  ticket: PublicEventTicketSummary | null;
+}> {
+  const res = await fetch(
+    `${getClientPublicApiBase()}/api/public/site/${encodeURIComponent(normalizeSlug(slug))}/eventos/${encodeURIComponent(eventoId)}/inscricoes`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(data.message || 'Não foi possível concluir a inscrição.') as Error & {
+      status?: number;
+      code?: string;
+      existingTicket?: PublicEventTicketSummary;
+    };
+    error.status = res.status;
+    error.code = data.code;
+    error.existingTicket = data.existingTicket;
+    throw error;
+  }
+  return data;
+}
+
+export async function lookupPublicEventTickets(
+  slug: string,
+  eventoId: string,
+  payload: { whatsapp: string; identificador: string },
+): Promise<{ tickets: PublicEventTicketSummary[] }> {
+  const res = await fetch(
+    `${getClientPublicApiBase()}/api/public/site/${encodeURIComponent(normalizeSlug(slug))}/eventos/${encodeURIComponent(eventoId)}/ingressos/consultar`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Nenhuma inscrição encontrada.');
+  }
+  return data;
+}
+
+export async function cancelPublicEventTicket(
+  slug: string,
+  eventoId: string,
+  token: string,
+  payload: { whatsapp: string },
+): Promise<{ cancelled: boolean; alreadyCancelled: boolean }> {
+  const res = await fetch(
+    `${getClientPublicApiBase()}/api/public/site/${encodeURIComponent(normalizeSlug(slug))}/eventos/${encodeURIComponent(eventoId)}/ingresso/${encodeURIComponent(token)}`,
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Não foi possível cancelar a inscrição.');
+  }
+  return data;
+}

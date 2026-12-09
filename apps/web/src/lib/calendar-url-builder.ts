@@ -270,8 +270,16 @@ export function consolidateEscalasToCalendarEvents(
  * Mapeia um Evento da Agenda da igreja para CalendarEventParams.
  */
 export function mapEventoToCalendarEvent(
-  evento: Evento,
+  evento: Pick<
+    Evento,
+    'id' | 'titulo' | 'descricao' | 'local' | 'dataInicio' | 'dataFim' | 'tipo' | 'ministerios'
+  >,
   appOrigin?: string,
+  options?: {
+    ticketUrl?: string;
+    publicEventUrl?: string;
+    confirmationCode?: string;
+  },
 ): CalendarEventParams {
   const ministeriosNomes = (evento.ministerios ?? [])
     .map((m) => m.ministerio?.nome?.trim())
@@ -295,10 +303,22 @@ export function mapEventoToCalendarEvent(
     detailsLines.push(`Ministérios: ${ministeriosNomes.join(', ')}`);
   }
 
-  detailsLines.push(
-    '',
-    `Confira a programação atualizada em: ${agendaUrl}`,
-  );
+  if (options?.confirmationCode) {
+    detailsLines.push(`Código do ingresso: ${options.confirmationCode}`);
+  }
+
+  if (options?.ticketUrl) {
+    detailsLines.push(`Seu ingresso / QR Code: ${options.ticketUrl}`);
+  }
+
+  if (options?.publicEventUrl) {
+    detailsLines.push(`Página do evento: ${options.publicEventUrl}`);
+  } else {
+    detailsLines.push(
+      '',
+      `Confira a programação atualizada em: ${agendaUrl}`,
+    );
+  }
 
   return {
     uid: `evento-${evento.id}@oneelo.app`,

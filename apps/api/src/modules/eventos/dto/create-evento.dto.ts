@@ -1,11 +1,15 @@
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -52,4 +56,26 @@ export class CreateEventoDto {
   @IsEnum(StatusEvento)
   @IsOptional()
   status?: StatusEvento;
+
+  @IsBoolean()
+  @IsOptional()
+  aceitaInscricao?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  permitirInscricaoPublica?: boolean;
+
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  @IsOptional()
+  limiteVagas?: number;
+
+  @IsDateString()
+  @IsOptional()
+  inscricoesEncerramEm?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  exigirCheckin?: boolean;
 }

@@ -41,7 +41,9 @@ export type PlanFeatureKey =
   | 'memberCardIndividual'
   | 'memberCardBatchA4'
   | 'documentCenter'
-  | 'gruposCrescimento';
+  | 'gruposCrescimento'
+  | 'eventRegistrationInternal'
+  | 'eventRegistrationPublic';
 
 export type PlanLimitKey =
   | 'maxActiveMembers'
@@ -66,6 +68,8 @@ export interface PlanCapabilities {
   memberCardBatchA4: boolean;
   documentCenter: boolean;
   gruposCrescimento: boolean;
+  eventRegistrationInternal: boolean;
+  eventRegistrationPublic: boolean;
 }
 
 export interface TenantPlanData {
@@ -92,6 +96,8 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardBatchA4: false,
     documentCenter: false,
     gruposCrescimento: false,
+    eventRegistrationInternal: false,
+    eventRegistrationPublic: false,
   },
   BASICO: {
     maxActiveMembers: LIMITES_MEMBROS_POR_PLANO.BASICO,
@@ -111,6 +117,8 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardBatchA4: false,
     documentCenter: true,
     gruposCrescimento: true,
+    eventRegistrationInternal: true,
+    eventRegistrationPublic: false,
   },
   PROFISSIONAL: {
     maxActiveMembers: LIMITES_MEMBROS_POR_PLANO.PROFISSIONAL,
@@ -130,6 +138,8 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardBatchA4: true,
     documentCenter: true,
     gruposCrescimento: true,
+    eventRegistrationInternal: true,
+    eventRegistrationPublic: true,
   },
 };
 
@@ -148,6 +158,8 @@ const FEATURE_LABELS: Record<PlanFeatureKey, string> = {
   memberCardBatchA4: 'Carteirinhas em lote (A4)',
   documentCenter: 'Central de Documentos',
   gruposCrescimento: 'Grupos de Crescimento / Células',
+  eventRegistrationInternal: 'Confirmação de Presença e Check-in em Eventos',
+  eventRegistrationPublic: 'Inscrição Pública em Eventos no Site',
 };
 
 const PLAN_ORDER: Plano[] = [Plano.GRATUITO, Plano.BASICO, Plano.PROFISSIONAL];
