@@ -438,7 +438,7 @@ export function PublicEventRegistrationClient({
 
               <div className="p-5 sm:p-6">
                 {createdTicket ? (
-                  <div className="space-y-4 text-center">
+                  <div className="print-area print-document space-y-4 text-center print:mx-auto print:max-w-md print:rounded-2xl print:border print:border-zinc-200 print:p-6">
                     <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
                       <CheckCircle2 className="h-4 w-4" />
                       Inscrição confirmada!

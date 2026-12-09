@@ -202,7 +202,7 @@ export function EventoTicketModal({
         <div className="space-y-4">
           <ModalError message={error} className="mx-0 mt-0" />
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-center print:border-0 print:bg-white">
+          <div className="print-area print-document rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-center print:mx-auto print:max-w-md print:border print:bg-white print:p-6">
             <div className="mb-2 flex items-center justify-center gap-2">
               {inscricao.status === 'PRESENTE' ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
