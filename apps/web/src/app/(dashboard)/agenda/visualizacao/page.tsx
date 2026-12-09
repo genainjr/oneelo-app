@@ -110,6 +110,25 @@ export default function AgendaVisualizacaoPage() {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [registrationFeedback, setRegistrationFeedback] = useState<string | null>(null);
   const [renderNowTs] = useState(() => Date.now());
+  const [highlightedEventoId, setHighlightedEventoId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const targetId = params.get('eventoId');
+    if (targetId) {
+      setHighlightedEventoId(targetId);
+      applyFilter({});
+    }
+  }, [applyFilter]);
+
+  useEffect(() => {
+    if (!highlightedEventoId || loading) return;
+    const el = document.getElementById(`evento-${highlightedEventoId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [highlightedEventoId, loading, eventos]);
 
   useEffect(() => {
     if (user?.tenant?.nome) {
@@ -396,7 +415,12 @@ export default function AgendaVisualizacaoPage() {
               const statusLabel = STATUS_EVENTO_LABEL[evento.status] || evento.status;
 
               return (
-                <EntityCard key={evento.id} className="flex flex-col gap-3 p-4 sm:p-5">
+                <div key={evento.id} id={`evento-${evento.id}`}>
+                  <EntityCard
+                    className={`flex flex-col gap-3 p-4 sm:p-5 ${
+                      highlightedEventoId === evento.id ? 'ring-2 ring-brand ring-offset-2' : ''
+                    }`}
+                  >
                   <div className="min-w-0 space-y-2">
                     <h3 className="break-words text-base font-bold leading-6 tracking-tight text-gray-800 sm:text-lg">
                       {evento.titulo}
@@ -473,7 +497,7 @@ export default function AgendaVisualizacaoPage() {
                       </button>
                     )}
 
-                    {evento.aceitaInscricao && evento.canManageInscricoes && evento.status === 'AGENDADO' && (
+                    {evento.aceitaInscricao && evento.exigirCheckin && evento.canManageInscricoes && evento.status === 'AGENDADO' && (
                       <button
                         type="button"
                         onClick={() => setScannerModalEvento(evento)}
@@ -536,6 +560,7 @@ export default function AgendaVisualizacaoPage() {
                     )}
                   </div>
                 </EntityCard>
+                </div>
               );
             })}
           </div>

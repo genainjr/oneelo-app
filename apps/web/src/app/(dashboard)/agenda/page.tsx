@@ -733,7 +733,7 @@ export default function AgendaPage() {
                           </span>
                         </button>
                       )}
-                      {ev.aceitaInscricao && ev.status === 'AGENDADO' && (
+                      {ev.aceitaInscricao && ev.exigirCheckin && ev.status === 'AGENDADO' && (
                         <button
                           type="button"
                           onClick={() => setScannerModalEvento(ev)}
@@ -744,7 +744,7 @@ export default function AgendaPage() {
                           <span>Check-in QR</span>
                         </button>
                       )}
-                      {ev.permitirInscricaoPublica && tenantSlug && (
+                      {ev.permitirInscricaoPublica && tenantSlug ? (
                         <button
                           type="button"
                           onClick={() => {
@@ -759,7 +759,22 @@ export default function AgendaPage() {
                           <Copy className="h-3.5 w-3.5" />
                           <span>{copiedLinkId === ev.id ? 'Copiado!' : 'Link'}</span>
                         </button>
-                      )}
+                      ) : ev.aceitaInscricao ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const url = `${window.location.origin}/agenda/visualizacao?eventoId=${ev.id}`;
+                            void navigator.clipboard.writeText(url);
+                            setCopiedLinkId(ev.id);
+                            window.setTimeout(() => setCopiedLinkId(null), 2000);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-medium text-gray-600 transition-all hover:bg-gray-50"
+                          title="Copiar link interno do evento para compartilhar com membros (WhatsApp)"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          <span>{copiedLinkId === ev.id ? 'Copiado!' : 'Link App'}</span>
+                        </button>
+                      ) : null}
                       {ev.status === 'AGENDADO' && (
                         <button
                           type="button"

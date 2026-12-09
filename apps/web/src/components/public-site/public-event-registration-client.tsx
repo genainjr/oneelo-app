@@ -222,6 +222,7 @@ export function PublicEventRegistrationClient({
           ticketFullUrl ||
           `oneelo:checkin:${evento.id}:${createdTicket.codigoConfirmacao}`,
         accentColor: tenant.primaryColor,
+        showQrCode: evento.exigirCheckin ?? true,
       });
     } finally {
       setDownloadingPng(false);
@@ -242,6 +243,7 @@ export function PublicEventRegistrationClient({
         ticketFullUrl ||
         `oneelo:checkin:${evento.id}:${createdTicket.codigoConfirmacao}`,
       accentColor: tenant.primaryColor,
+      showQrCode: evento.exigirCheckin ?? true,
     });
   }
 
@@ -475,7 +477,7 @@ export function PublicEventRegistrationClient({
                       </p>
                     </div>
 
-                    {qrDataUrl ? (
+                    {(evento.exigirCheckin ?? true) && qrDataUrl ? (
                       <div className="flex justify-center">
                         <img
                           src={qrDataUrl}
@@ -577,7 +579,9 @@ export function PublicEventRegistrationClient({
                         Garanta sua vaga
                       </h2>
                       <p className="text-xs text-zinc-500">
-                        Preencha seus dados para gerar seu ingresso com QR Code.
+                        {evento.exigirCheckin
+                          ? 'Preencha seus dados para gerar seu ingresso com QR Code.'
+                          : 'Preencha seus dados para confirmar sua inscrição.'}
                       </p>
                     </div>
 

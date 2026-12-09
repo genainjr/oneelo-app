@@ -32,6 +32,7 @@ export interface TicketModalEventoInfo {
   local?: string | null;
   tipo: 'GERAL' | 'MINISTERIO' | 'REUNIAO_INTERNA';
   status: 'AGENDADO' | 'CANCELADO' | 'REALIZADO';
+  exigirCheckin?: boolean;
   ministerios?: Array<{ ministerioId: string; ministerio?: { id: string; nome: string } }>;
 }
 
@@ -162,6 +163,7 @@ export function EventoTicketModal({
         participantName,
         confirmationCode: formattedCode,
         qrPayload,
+        showQrCode: evento.exigirCheckin ?? true,
       });
     } catch {
       setError('Não foi possível gerar a imagem do comprovante.');
@@ -183,6 +185,7 @@ export function EventoTicketModal({
         participantName,
         confirmationCode: formattedCode,
         qrPayload,
+        showQrCode: evento.exigirCheckin ?? true,
       });
     } catch {
       setError('Não foi possível gerar o PDF do comprovante.');
@@ -261,19 +264,21 @@ export function EventoTicketModal({
               ) : null}
             </div>
 
-            <div className="my-4 flex justify-center">
-              {qrDataUrl ? (
-                <img
-                  src={qrDataUrl}
-                  alt={`QR Code ${formattedCode}`}
-                  className="h-48 w-48 rounded-lg border border-slate-200 bg-white p-2 shadow-sm"
-                />
-              ) : (
-                <div className="flex h-48 w-48 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white text-slate-400">
-                  <QrCode className="h-10 w-10" />
-                </div>
-              )}
-            </div>
+            {(evento.exigirCheckin ?? true) && (
+              <div className="my-4 flex justify-center">
+                {qrDataUrl ? (
+                  <img
+                    src={qrDataUrl}
+                    alt={`QR Code ${formattedCode}`}
+                    className="h-48 w-48 rounded-lg border border-slate-200 bg-white p-2 shadow-sm"
+                  />
+                ) : (
+                  <div className="flex h-48 w-48 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white text-slate-400">
+                    <QrCode className="h-10 w-10" />
+                  </div>
+                )}
+              </div>
+            )}
 
             <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               {t('confirmationCodeLabel')}
