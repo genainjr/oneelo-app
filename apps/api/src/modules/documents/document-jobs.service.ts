@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -7,6 +8,9 @@ import {
 import { createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
+import type { RenderedDocument } from '../../common/export';
+import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 import {
   getPlanCapabilities,
   throwPlanFeatureRestricted,
@@ -14,6 +18,7 @@ import {
 } from '../../common/utils/tenant-plan';
 import {
   FormatoDocumento,
+  GroupTerminology,
   Plano,
   StatusDocumentJob,
   TipoDocumento,
@@ -279,7 +284,33 @@ export class DocumentJobsService {
     });
   }
 
-  async getJobById(tenantId: string, jobId: string) {
+  private isFinanceReportJob(job: {
+    tipoDocumento: TipoDocumento;
+    parametros?: unknown;
+  }): boolean {
+    return (
+      job.tipoDocumento === TipoDocumento.RELATORIO &&
+      (job.parametros as Record<string, unknown> | null | undefined)?.modulo ===
+        'financeiro'
+    );
+  }
+
+  private async hasActiveFinancePermission(
+    tenantId: string,
+    userId?: string | null,
+  ): Promise<boolean> {
+    if (!userId) return false;
+    const model =
+      this.prisma.financePermission ?? this.prisma.client?.financePermission;
+    if (typeof model?.findUnique !== 'function') return false;
+    const permission = await model.findUnique({
+      where: { tenantId_userId: { tenantId, userId } },
+      select: { role: true, revokedAt: true },
+    });
+    return Boolean(permission && !permission.revokedAt);
+  }
+
+  async getJobById(tenantId: string, jobId: string, user?: JwtPayload) {
     const job = await this.prisma.client.documentJob.findFirst({
       where: { id: jobId, tenantId },
       include: {
@@ -297,6 +328,18 @@ export class DocumentJobsService {
       tenantId,
       this.resolveRequiredFeatureForDocumentType(job.tipoDocumento),
     );
+
+    if (this.isFinanceReportJob(job)) {
+      const canAccessFinance = await this.hasActiveFinancePermission(
+        tenantId,
+        user?.sub,
+      );
+      if (!canAccessFinance) {
+        throw new ForbiddenException(
+          'Acesso negado: permissão financeira insuficiente.',
+        );
+      }
+    }
 
     return job;
   }
@@ -333,10 +376,18 @@ export class DocumentJobsService {
     if (job.tipoDocumento === TipoDocumento.CARTEIRINHAS_LOTE) {
       return `carteirinhas_lote:${job.tenantId}`;
     }
+    if (job.tipoDocumento === TipoDocumento.RELATORIO) {
+      if (params.modulo === 'grupos') {
+        return `relatorio:grupos:${params.perfil || 'todos'}:${params.search || ''}:${params.onlyMyGroups ? 'meus' : 'todos'}:${job.formato}`;
+      }
+      if (params.modulo === 'financeiro') {
+        return `relatorio:financeiro:${params.startDate || ''}:${params.endDate || ''}:${params.status || ''}:${params.type || ''}:${params.source || ''}:${params.accountId || ''}:${params.categoryId || ''}:${params.eventoId || ''}:${params.memberId || ''}:${params.recurringGroupId || ''}:${params.description || ''}:${job.formato}`;
+      }
+    }
     return `job:${job.id}`;
   }
 
-  async listJobs(tenantId: string, query: FilterDocumentJobsDto) {
+  async listJobs(tenantId: string, query: FilterDocumentJobsDto, user?: JwtPayload) {
     await this.assertPlanFeature(tenantId, 'documentCenter');
 
     const limit = Math.min(Math.max(parseInt(query.limit ?? '20', 10), 1), 100);
@@ -359,7 +410,11 @@ export class DocumentJobsService {
         where.tipoDocumento = TipoDocumento.CARTEIRINHA_INDIVIDUAL;
       } else if (query.categoria === 'CARTEIRINHAS_LOTE') {
         where.tipoDocumento = TipoDocumento.CARTEIRINHAS_LOTE;
-      } else if (query.categoria === 'RELATORIOS') {
+      } else if (
+        query.categoria === 'RELATORIOS' ||
+        query.categoria === 'GRUPOS' ||
+        query.categoria === 'FINANCEIRO'
+      ) {
         where.tipoDocumento = TipoDocumento.RELATORIO;
       }
     } else if (query.tipoDocumento) {
@@ -376,19 +431,36 @@ export class DocumentJobsService {
       }
     }
 
-    const allJobs = await this.prisma.client.documentJob.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        requestedByUser: {
-          select: { id: true, nome: true, email: true },
+    const [allJobs, canAccessFinance] = await Promise.all([
+      this.prisma.client.documentJob.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          requestedByUser: {
+            select: { id: true, nome: true, email: true },
+          },
         },
-      },
+      }),
+      this.hasActiveFinancePermission(tenantId, user?.sub),
+    ]);
+
+    const visibleJobs = allJobs.filter((job) => {
+      if (this.isFinanceReportJob(job) && !canAccessFinance) {
+        return false;
+      }
+      const modulo = (job.parametros as Record<string, any> | null)?.modulo;
+      if (query.categoria === 'GRUPOS') {
+        return modulo === 'grupos';
+      }
+      if (query.categoria === 'FINANCEIRO') {
+        return modulo === 'financeiro';
+      }
+      return true;
     });
 
     // Auto-heal: se algum documento já tem storageKey ou fileSize mas está marcado como PROCESSING,
     // corrige imediatamente para COMPLETED no retorno e persiste no banco
-    for (const job of allJobs) {
+    for (const job of visibleJobs) {
       if (
         job.status === StatusDocumentJob.PROCESSING &&
         (job.storageKey || job.fileSize)
@@ -408,9 +480,9 @@ export class DocumentJobsService {
 
     // Mantém apenas o registro mais recente (último válido) por entidade de documento
     const seenKeys = new Set<string>();
-    const deduplicated: typeof allJobs = [];
+    const deduplicated: typeof visibleJobs = [];
 
-    for (const job of allJobs) {
+    for (const job of visibleJobs) {
       const key = this.getDocumentLogicalKey(job);
       if (!seenKeys.has(key)) {
         seenKeys.add(key);
@@ -521,6 +593,61 @@ export class DocumentJobsService {
           titulo: 'Carteirinhas em Lote (Folha A4)',
           subtitulo: 'Todos os membros ativos da igreja',
         };
+      } else if (job.tipoDocumento === TipoDocumento.RELATORIO) {
+        if (params.modulo === 'grupos') {
+          const terminologyTitles: Record<string, string> = {
+            [GroupTerminology.CELULAS]: 'Saúde — Células',
+            [GroupTerminology.PEQUENOS_GRUPOS]: 'Saúde — Pequenos Grupos',
+            [GroupTerminology.GRUPOS_CRESCIMENTO]: 'Saúde — Grupos de Crescimento',
+          };
+          const titulo =
+            terminologyTitles[params.groupTerminology] ||
+            'Saúde — Grupos de Crescimento';
+          const filterParts = [
+            params.perfil ? `Perfil: ${params.perfil}` : null,
+            params.search ? `Busca: ${params.search}` : null,
+            params.onlyMyGroups ? 'Somente meus grupos' : null,
+          ].filter(Boolean);
+          detalhes = {
+            titulo,
+            subtitulo:
+              filterParts.length > 0
+                ? filterParts.join(' • ')
+                : 'Panorama geral dos grupos',
+            modulo: 'grupos',
+          };
+        } else if (params.modulo === 'financeiro') {
+          const formatBr = (dStr: string) => {
+            const parts = String(dStr).slice(0, 10).split('-');
+            return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : dStr;
+          };
+          let periodo = 'Movimentações financeiras';
+          if (params.startDate && params.endDate) {
+            periodo =
+              params.startDate === params.endDate
+                ? formatBr(params.startDate)
+                : `${formatBr(params.startDate)} a ${formatBr(params.endDate)}`;
+          } else if (params.startDate) {
+            periodo = `A partir de ${formatBr(params.startDate)}`;
+          } else if (params.endDate) {
+            periodo = `Até ${formatBr(params.endDate)}`;
+          }
+          const extraParts = [
+            params.type === 'INCOME'
+              ? 'Entradas'
+              : params.type === 'EXPENSE'
+                ? 'Saídas'
+                : null,
+            params.status ? String(params.status) : null,
+            params.description ? `Busca: ${params.description}` : null,
+          ].filter(Boolean);
+          detalhes = {
+            titulo: 'Extrato Financeiro',
+            subtitulo: [periodo, ...extraParts].join(' • '),
+            periodo,
+            modulo: 'financeiro',
+          };
+        }
       }
 
       return {
@@ -535,6 +662,100 @@ export class DocumentJobsService {
       limit,
       offset,
     };
+  }
+
+  async persistReportExport(params: {
+    storageService: SupabaseStorageService;
+    tenantId: string;
+    userId: string;
+    modulo: 'grupos' | 'financeiro';
+    parametros: Record<string, unknown>;
+    document: RenderedDocument;
+  }) {
+    const tenantModel = this.prisma.tenant ?? this.prisma.client?.tenant;
+    if (typeof tenantModel?.findUnique === 'function') {
+      const tenant = await tenantModel.findUnique({
+        where: { id: params.tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (
+        tenant &&
+        !getPlanCapabilities(tenant.plano ?? Plano.GRATUITO, tenant.limiteMembros)
+          .documentCenter
+      ) {
+        return;
+      }
+    }
+
+    const cleanEtag = (params.document.etag || '').replace(/"/g, '');
+    const tipoDocumento = TipoDocumento.RELATORIO;
+    const formato = FormatoDocumento.PDF;
+    const targetLogicalKey = this.getDocumentLogicalKey({
+      id: 'pending',
+      tenantId: params.tenantId,
+      tipoDocumento,
+      formato,
+      parametros: params.parametros,
+    });
+
+    try {
+      const previousJobs = await this.prisma.client.documentJob.findMany({
+        where: {
+          tenantId: params.tenantId,
+          tipoDocumento,
+          formato,
+          storageKey: { not: null },
+        },
+        select: {
+          id: true,
+          tenantId: true,
+          tipoDocumento: true,
+          formato: true,
+          storageKey: true,
+          parametros: true,
+        },
+      });
+
+      const obsoleteIds: string[] = [];
+      for (const prev of previousJobs) {
+        if (this.getDocumentLogicalKey(prev) === targetLogicalKey) {
+          obsoleteIds.push(prev.id);
+          if (prev.storageKey) {
+            await params.storageService
+              .deleteObject('tenant-documents', prev.storageKey)
+              .catch(() => undefined);
+          }
+        }
+      }
+
+      if (obsoleteIds.length > 0) {
+        await this.prisma.client.documentJob.deleteMany({
+          where: { id: { in: obsoleteIds } },
+        });
+      }
+    } catch {
+      // Ignora erro de limpeza para não travar exportação
+    }
+
+    const storagePath = `tenants/${params.tenantId}/documents/reports/${params.modulo}-${cleanEtag || Date.now()}.pdf`;
+    await params.storageService.uploadPublicObject(
+      'tenant-documents',
+      storagePath,
+      params.document.buffer,
+      params.document.mimeType,
+    );
+
+    return this.recordCompletedExport({
+      tenantId: params.tenantId,
+      requestedByUserId: params.userId,
+      tipoDocumento,
+      formato,
+      versionHash: cleanEtag || undefined,
+      parametros: params.parametros,
+      storageKey: storagePath,
+      fileName: params.document.fileName,
+      fileSize: params.document.buffer.byteLength,
+    });
   }
 
   async recordCompletedExport(params: {
@@ -629,8 +850,8 @@ export class DocumentJobsService {
     });
   }
 
-  async retryJob(tenantId: string, jobId: string) {
-    const job = await this.getJobById(tenantId, jobId);
+  async retryJob(tenantId: string, jobId: string, user?: JwtPayload) {
+    const job = await this.getJobById(tenantId, jobId, user);
 
     return this.prisma.client.documentJob.update({
       where: { id: job.id },

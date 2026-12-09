@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  Logger,
+  Optional,
   Param,
   Patch,
   Post,
@@ -17,7 +19,9 @@ import { performance } from 'node:perf_hooks';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { DocumentJobsService } from '../documents/document-jobs.service';
 import { CreateGrupoDto } from './dto/create-grupo.dto';
 import { ExportGruposDto } from './dto/export-grupos.dto';
 import { FilterGruposDto } from './dto/filter-grupos.dto';
@@ -34,10 +38,16 @@ import { GruposService } from './grupos.service';
 @ApiBearerAuth()
 @Controller('grupos')
 export class GruposController {
+  private readonly logger = new Logger(GruposController.name);
+
   constructor(
     private readonly gruposService: GruposService,
     private readonly planEnforcement: PlanEnforcementService,
     private readonly documentRenderer: GruposDocumentRendererService,
+    @Optional()
+    private readonly documentJobsService?: DocumentJobsService,
+    @Optional()
+    private readonly storageService?: SupabaseStorageService,
   ) {}
 
   private async ensurePlanAccess(user: JwtPayload) {
@@ -115,6 +125,35 @@ export class GruposController {
 
       if (document.notModified) {
         return res.status(304).end();
+      }
+
+      if (
+        document.kind === 'single' &&
+        input.isAdminOrStaff &&
+        this.documentJobsService &&
+        this.storageService
+      ) {
+        this.documentJobsService
+          .persistReportExport({
+            storageService: this.storageService,
+            tenantId: user.tenantId!,
+            userId: user.sub,
+            modulo: 'grupos',
+            parametros: {
+              modulo: 'grupos',
+              search: query.search ?? null,
+              perfil: query.perfil ?? null,
+              onlyMyGroups: Boolean(query.onlyMyGroups),
+              groupTerminology: input.groupTerminology,
+              totalGroups: input.groups.length,
+            },
+            document,
+          })
+          .catch((err) =>
+            this.logger.warn(
+              `Falha ao registrar relatório de grupos na Central de Documentos: ${err?.message}`,
+            ),
+          );
       }
 
       res.setHeader('Content-Type', document.mimeType);

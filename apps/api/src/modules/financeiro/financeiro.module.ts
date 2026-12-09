@@ -3,6 +3,7 @@ import { ExportModule } from '../../common/export';
 import { UserThrottlerGuard } from '../../common/guards/user-throttler.guard';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { StorageModule } from '../../common/storage/storage.module';
+import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { ContribuicoesController } from './contribuicoes.controller';
 import { ContribuicoesService } from './contribuicoes.service';
@@ -16,7 +17,13 @@ import { FinanceiroService } from './financeiro.service';
 import { TenantPixConfigService } from './tenant-pix-config.service';
 
 @Module({
-  imports: [PrismaModule, StorageModule, ExportModule, NotificationsModule],
+  imports: [
+    PrismaModule,
+    StorageModule,
+    ExportModule,
+    DocumentsModule,
+    NotificationsModule,
+  ],
   controllers: [FinanceiroController, ContribuicoesController],
   providers: [
     FinanceiroService,
