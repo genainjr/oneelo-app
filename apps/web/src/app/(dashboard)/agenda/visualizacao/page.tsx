@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   CalendarDays,
@@ -111,16 +111,23 @@ export default function AgendaVisualizacaoPage() {
   const [registrationFeedback, setRegistrationFeedback] = useState<string | null>(null);
   const [renderNowTs] = useState(() => Date.now());
   const [highlightedEventoId, setHighlightedEventoId] = useState<string | null>(null);
+  const handledEventoIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     const targetId = params.get('eventoId');
-    if (targetId) {
-      setHighlightedEventoId(targetId);
-      applyFilter({});
-    }
-  }, [applyFilter]);
+    if (!targetId || handledEventoIdRef.current === targetId) return;
+
+    handledEventoIdRef.current = targetId;
+    params.delete('eventoId');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`;
+    window.history.replaceState({}, '', nextUrl);
+
+    setHighlightedEventoId(targetId);
+    applyFilter(emptyFilter);
+  }, [applyFilter, emptyFilter]);
 
   useEffect(() => {
     if (!highlightedEventoId || loading) return;

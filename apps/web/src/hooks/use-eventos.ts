@@ -174,16 +174,21 @@ export function useEventos(initialFilter: FilterEventos = {}, options: UseEvento
     );
   }
 
-  function applyFilter(newFilter: FilterEventos) {
-    const merged = { ...filter, ...newFilter };
-    const periodChanged =
-      (merged.dataInicio ?? '') !== (fetchedPeriodRef.current.dataInicio ?? '') ||
-      (merged.dataFim ?? '') !== (fetchedPeriodRef.current.dataFim ?? '');
-    setFilter(merged);
-    if (periodChanged) {
-      void fetchEventos(merged);
-    }
-  }
+  const applyFilter = useCallback(
+    (newFilter: FilterEventos) => {
+      setFilter((prev) => {
+        const merged = { ...prev, ...newFilter };
+        const periodChanged =
+          (merged.dataInicio ?? '') !== (fetchedPeriodRef.current.dataInicio ?? '') ||
+          (merged.dataFim ?? '') !== (fetchedPeriodRef.current.dataFim ?? '');
+        if (periodChanged) {
+          void fetchEventos(merged);
+        }
+        return merged;
+      });
+    },
+    [fetchEventos],
+  );
 
   return {
     eventos,
