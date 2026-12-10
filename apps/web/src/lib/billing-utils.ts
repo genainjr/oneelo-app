@@ -71,9 +71,13 @@ export function formatCurrencyBrl(value: number): string {
 
 export function formatBillingDate(iso?: string | null): string {
   if (!iso) return '—';
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (dateOnly) {
+    return `${dateOnly[3]}/${dateOnly[2]}/${dateOnly[1]}`;
+  }
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return '—';
-  return parsed.toLocaleDateString('pt-BR');
+  return parsed.toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 }
 
 export function getCyclePriceFromCatalog(plano: Plano, ciclo: BillingCycle): number {

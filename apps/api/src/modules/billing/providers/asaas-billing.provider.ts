@@ -122,18 +122,26 @@ export class AsaasBillingProvider implements BillingProvider {
     return raw ? raw.slice(0, 180) : 'erro inesperado';
   }
 
+  private parseAsaasDate(raw?: string): Date | undefined {
+    if (!raw) return undefined;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return new Date(`${raw}T12:00:00.000Z`);
+    }
+    return new Date(raw);
+  }
+
   private mapPayment(p: AsaasPaymentPayload): ProviderPayment {
     const paidStr = p.paymentDate || p.confirmedDate || p.clientPaymentDate;
     return {
       providerPaymentId: p.id,
       providerSubscriptionId: p.subscription || undefined,
       value: Number(p.value),
-      dueDate: new Date(p.dueDate),
+      dueDate: this.parseAsaasDate(p.dueDate) ?? new Date(),
       status: p.status,
       billingType: p.billingType || undefined,
       invoiceUrl: p.invoiceUrl || undefined,
       bankSlipUrl: p.bankSlipUrl || undefined,
-      paidAt: paidStr ? new Date(paidStr) : undefined,
+      paidAt: this.parseAsaasDate(paidStr),
       externalReference: p.externalReference || undefined,
     };
   }
