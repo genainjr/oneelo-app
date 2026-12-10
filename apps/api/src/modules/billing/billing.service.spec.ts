@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,6 +24,7 @@ describe('BillingService', () => {
     },
     tenantBillingProfile: {
       findUnique: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
       upsert: jest.fn(),
       update: jest.fn(),
     },
@@ -252,5 +254,19 @@ describe('BillingService', () => {
     const res = await service.cancelSubscription('t1', 'u1', '1.2.3.4');
     expect(providerMock.cancelSubscription).toHaveBeenCalledWith('sub_1');
     expect(res.cancelAtPeriodEnd).toBe(true);
+  });
+
+  it('rejeita CPF/CNPJ já cadastrado em outro tenant com ConflictException', async () => {
+    prismaMock.tenantBillingProfile.findFirst.mockResolvedValue({
+      id: 'bp_outro',
+    });
+
+    await expect(
+      service.upsertBillingProfile('t1', 'u1', {
+        document: '11.222.333/0001-81',
+        legalName: 'Outra Igreja',
+        billingEmail: 'fin@outra.org',
+      }),
+    ).rejects.toThrow(ConflictException);
   });
 });

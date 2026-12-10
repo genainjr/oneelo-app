@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -241,6 +242,21 @@ export class BillingService {
     const legalName = dto.legalName.trim();
     const billingEmail = dto.billingEmail.trim().toLowerCase();
     const phone = dto.phone?.trim() || null;
+
+    if (typeof this.prisma.tenantBillingProfile.findFirst === 'function') {
+      const duplicate = await this.prisma.tenantBillingProfile.findFirst({
+        where: {
+          document: digits,
+          tenantId: { not: tenantId },
+        },
+        select: { id: true },
+      });
+      if (duplicate) {
+        throw new ConflictException(
+          'Este CPF ou CNPJ já está vinculado a outra igreja cadastrada.',
+        );
+      }
+    }
 
     const existing = await this.prisma.tenantBillingProfile.findUnique({
       where: { tenantId },

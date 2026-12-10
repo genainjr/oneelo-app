@@ -57,6 +57,7 @@ export default function AssinaturaConfiguracaoPage() {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
   const prevEffectivePlanoRef = useRef<Plano | null>(null);
+  const hadPendingPaymentRef = useRef<boolean>(false);
 
   const tenantSlug = user?.tenant?.slug;
 
@@ -68,6 +69,23 @@ export default function AssinaturaConfiguracaoPage() {
         getBillingProfile(),
         listBillingInvoices(1, 15),
       ]);
+
+      const isNowPending =
+        subData.subscription?.status === 'PENDING_PAYMENT' ||
+        Boolean(subData.pendingInvoice);
+
+      if (
+        hadPendingPaymentRef.current &&
+        !isNowPending &&
+        subData.subscription?.status === 'ACTIVE'
+      ) {
+        setFeedback({
+          type: 'success',
+          text: 'Pagamento confirmado! Seu plano foi ativado com sucesso.',
+        });
+        refreshSession().catch(() => undefined);
+      }
+      hadPendingPaymentRef.current = isNowPending;
 
       if (
         prevEffectivePlanoRef.current &&
@@ -109,6 +127,36 @@ export default function AssinaturaConfiguracaoPage() {
     }
     Promise.resolve().then(() => loadData());
   }, [authLoading, user, router, loadData]);
+
+  // Atualiza automaticamente ao retornar da aba do Asaas e faz polling curto enquanto houver cobrança pendente
+  const hasPendingCharge =
+    summary?.subscription?.status === 'PENDING_PAYMENT' ||
+    Boolean(summary?.pendingInvoice);
+
+  useEffect(() => {
+    if (authLoading || user?.role !== 'ADMIN') return;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void loadData(false);
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    const intervalId = hasPendingCharge
+      ? setInterval(() => {
+          void loadData(false);
+        }, 4000)
+      : null;
+
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      if (intervalId) clearInterval(intervalId);
+    };
+  }, [authLoading, user?.role, hasPendingCharge, loadData]);
 
   const handleSelectPlan = async (plano: Plano, cycle: BillingCycle) => {
     setFeedback(null);
