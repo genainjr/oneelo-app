@@ -2,7 +2,7 @@
 
 import { Check, Loader2, Sparkles } from 'lucide-react';
 import { PLAN_CATALOG, getPlanLabel } from '@/lib/plans-catalog';
-import { formatCurrencyBrl } from '@/lib/billing';
+import { formatCurrencyBrl, getCyclePriceFromCatalog } from '@/lib/billing';
 import type { BillingCycle, Plano, SubscriptionSummary } from '@/types';
 
 interface PlanSelectorProps {
@@ -77,9 +77,17 @@ export function PlanSelector({
             hasActivePaidSub &&
             currentSub?.plano === plan.id &&
             currentSub?.billingCycle === selectedCycle;
-          const isUpgrade =
+          const currentPrice = hasActivePaidSub
+            ? getCyclePriceFromCatalog(
+                currentSub!.plano,
+                currentSub!.billingCycle,
+              )
+            : 0;
+          const targetPrice = getCyclePriceFromCatalog(plan.id, selectedCycle);
+          const isUpgradeOrHigher =
             hasActivePaidSub &&
-            PLAN_ORDER[plan.id] > PLAN_ORDER[currentSub!.plano];
+            (PLAN_ORDER[plan.id] > PLAN_ORDER[currentSub!.plano] ||
+              targetPrice > currentPrice);
           const monthlyEq =
             selectedCycle === 'ANUAL'
               ? plan.annualMonthlyPrice
@@ -93,9 +101,11 @@ export function PlanSelector({
           let actionLabel = `Contratar ${getPlanLabel(plan.id)}`;
           if (isCurrent) {
             actionLabel = 'Plano e ciclo atuais';
+          } else if (currentSub?.status === 'PENDING_PAYMENT') {
+            actionLabel = `Trocar para ${getPlanLabel(plan.id)}`;
           } else if (hasActivePaidSub) {
-            actionLabel = isUpgrade
-              ? 'Fazer upgrade (pró-rata)'
+            actionLabel = isUpgradeOrHigher
+              ? `Fazer upgrade (cobrar diferença)`
               : `Agendar troca para ${getPlanLabel(plan.id)}`;
           }
 

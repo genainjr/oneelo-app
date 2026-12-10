@@ -55,7 +55,7 @@ export async function changeBillingPlan(input: {
   acceptContract?: boolean;
   contractVersion?: string;
 }): Promise<{
-  mode: 'PRORATION_CHARGE' | 'IMMEDIATE' | 'SCHEDULED';
+  mode: 'PRORATION_CHARGE' | 'PENDING_UPDATED' | 'IMMEDIATE' | 'SCHEDULED';
   chargeAmount?: number;
   invoiceUrl?: string | null;
   effectiveAt?: string | null;

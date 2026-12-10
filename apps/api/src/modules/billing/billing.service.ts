@@ -575,16 +575,71 @@ export class BillingService {
       });
     }
 
-    const isUpgrade = PLAN_RANK[dto.plano] > PLAN_RANK[sub.plano];
+    const currentPrice = getBillingPrice(sub.plano, sub.billingCycle);
     const newPrice = getBillingPrice(dto.plano, dto.ciclo);
+    const isUpgradeOrHigher =
+      PLAN_RANK[dto.plano] > PLAN_RANK[sub.plano] || newPrice > currentPrice;
+
+    if (sub.status === SubscriptionStatus.PENDING_PAYMENT) {
+      await this.provider.updateSubscription(sub.providerSubscriptionId, {
+        value: newPrice,
+        cycle: toProviderCycle(dto.ciclo),
+        updatePendingPayments: true,
+        description: `One Elo - Plano ${dto.plano} (${dto.ciclo})`,
+      });
+
+      await this.prisma.tenantSubscription.update({
+        where: { id: sub.id },
+        data: {
+          plano: dto.plano,
+          billingCycle: dto.ciclo,
+          scheduledPlano: null,
+          scheduledCycle: null,
+        },
+      });
+
+      const payments = await this.provider.listSubscriptionPayments(
+        sub.providerSubscriptionId,
+      );
+      const pending =
+        payments.find((p) => p.status === 'PENDING') ?? payments[0];
+
+      if (pending) {
+        await this.prisma.billingInvoice.upsert({
+          where: { providerPaymentId: pending.providerPaymentId },
+          create: {
+            tenantId,
+            subscriptionId: sub.id,
+            provider: BillingProviderType.ASAAS,
+            providerPaymentId: pending.providerPaymentId,
+            kind: BillingInvoiceKind.SUBSCRIPTION,
+            value: pending.value,
+            dueDate: pending.dueDate,
+            status: BillingInvoiceStatus.PENDING,
+            billingType: pending.billingType ?? null,
+            invoiceUrl: pending.invoiceUrl ?? null,
+            bankSlipUrl: pending.bankSlipUrl ?? null,
+          },
+          update: {
+            value: pending.value,
+            invoiceUrl: pending.invoiceUrl ?? undefined,
+            bankSlipUrl: pending.bankSlipUrl ?? undefined,
+          },
+        });
+      }
+
+      return {
+        mode: 'PENDING_UPDATED' as const,
+        invoiceUrl: pending?.invoiceUrl ?? null,
+      };
+    }
 
     if (
-      isUpgrade &&
+      isUpgradeOrHigher &&
       sub.status === SubscriptionStatus.ACTIVE &&
       sub.currentPeriodEnd &&
       sub.currentPeriodEnd.getTime() > Date.now()
     ) {
-      const currentPrice = getBillingPrice(sub.plano, sub.billingCycle);
       const proration = calculateUpgradeProration({
         currentPlanValue: currentPrice,
         newPlanValue: newPrice,

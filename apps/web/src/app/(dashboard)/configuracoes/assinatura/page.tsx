@@ -158,10 +158,16 @@ export default function AssinaturaConfiguracaoPage() {
         contractVersion: summary?.contractVersion,
       });
 
-      if (res.mode === 'PRORATION_CHARGE' && res.invoiceUrl) {
+      if (
+        (res.mode === 'PRORATION_CHARGE' || res.mode === 'PENDING_UPDATED') &&
+        res.invoiceUrl
+      ) {
         setFeedback({
           type: 'success',
-          text: 'Cobrança pró-rata gerada! Conclua o pagamento na fatura aberta para liberar o upgrade.',
+          text:
+            res.mode === 'PENDING_UPDATED'
+              ? 'Cobrança atualizada! Conclua o pagamento na fatura aberta para ativar o plano.'
+              : 'Cobrança da diferença gerada! Conclua o pagamento na fatura aberta para liberar o upgrade.',
         });
         window.open(res.invoiceUrl, '_blank', 'noopener,noreferrer');
       } else if (res.mode === 'SCHEDULED') {
@@ -270,7 +276,7 @@ export default function AssinaturaConfiguracaoPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 pb-24">
       <PageHeader
         title="Plano & Assinatura"
         description="Gerencie seu plano, dados de cobrança, faturas e contrato do One Elo."
