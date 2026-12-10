@@ -578,7 +578,10 @@ export class BillingService {
     const currentPrice = getBillingPrice(sub.plano, sub.billingCycle);
     const newPrice = getBillingPrice(dto.plano, dto.ciclo);
     const isUpgradeOrHigher =
-      PLAN_RANK[dto.plano] > PLAN_RANK[sub.plano] || newPrice > currentPrice;
+      PLAN_RANK[dto.plano] > PLAN_RANK[sub.plano] ||
+      (dto.plano === sub.plano &&
+        sub.billingCycle === BillingCycle.MENSAL &&
+        dto.ciclo === BillingCycle.ANUAL);
 
     if (sub.status === SubscriptionStatus.PENDING_PAYMENT) {
       await this.provider.updateSubscription(sub.providerSubscriptionId, {

@@ -2,7 +2,7 @@
 
 import { Check, Loader2, Sparkles } from 'lucide-react';
 import { PLAN_CATALOG, getPlanLabel } from '@/lib/plans-catalog';
-import { formatCurrencyBrl, getCyclePriceFromCatalog } from '@/lib/billing';
+import { formatCurrencyBrl } from '@/lib/billing';
 import type { BillingCycle, Plano, SubscriptionSummary } from '@/types';
 
 interface PlanSelectorProps {
@@ -77,17 +77,17 @@ export function PlanSelector({
             hasActivePaidSub &&
             currentSub?.plano === plan.id &&
             currentSub?.billingCycle === selectedCycle;
-          const currentPrice = hasActivePaidSub
-            ? getCyclePriceFromCatalog(
-                currentSub!.plano,
-                currentSub!.billingCycle,
-              )
-            : 0;
-          const targetPrice = getCyclePriceFromCatalog(plan.id, selectedCycle);
-          const isUpgradeOrHigher =
+          const isPlanUpgrade =
             hasActivePaidSub &&
-            (PLAN_ORDER[plan.id] > PLAN_ORDER[currentSub!.plano] ||
-              targetPrice > currentPrice);
+            PLAN_ORDER[plan.id] > PLAN_ORDER[currentSub!.plano];
+          const isPlanDowngrade =
+            hasActivePaidSub &&
+            PLAN_ORDER[plan.id] < PLAN_ORDER[currentSub!.plano];
+          const isAnnualSwitchSamePlan =
+            hasActivePaidSub &&
+            plan.id === currentSub!.plano &&
+            currentSub!.billingCycle === 'MENSAL' &&
+            selectedCycle === 'ANUAL';
           const monthlyEq =
             selectedCycle === 'ANUAL'
               ? plan.annualMonthlyPrice
@@ -104,9 +104,15 @@ export function PlanSelector({
           } else if (currentSub?.status === 'PENDING_PAYMENT') {
             actionLabel = `Trocar para ${getPlanLabel(plan.id)}`;
           } else if (hasActivePaidSub) {
-            actionLabel = isUpgradeOrHigher
-              ? `Fazer upgrade (cobrar diferença)`
-              : `Agendar troca para ${getPlanLabel(plan.id)}`;
+            if (isPlanUpgrade) {
+              actionLabel = 'Fazer upgrade (cobrar diferença)';
+            } else if (isAnnualSwitchSamePlan) {
+              actionLabel = 'Mudar para ciclo anual (cobrar diferença)';
+            } else if (isPlanDowngrade) {
+              actionLabel = `Fazer downgrade para ${getPlanLabel(plan.id)}`;
+            } else {
+              actionLabel = 'Mudar para ciclo mensal (próxima renovação)';
+            }
           }
 
           return (
