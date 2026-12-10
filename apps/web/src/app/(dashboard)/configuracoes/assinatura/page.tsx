@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AlertCircle, CheckCircle2, CreditCard } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuthUser } from '@/contexts/auth-user-context';
+import { PageHeader } from '@/components/app/page-header';
 import {
   cancelBillingSubscription,
   changeBillingPlan,
@@ -269,20 +270,11 @@ export default function AssinaturaConfiguracaoPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <CreditCard className="h-5 w-5" />
-        </span>
-        <div>
-          <h1 className="text-xl font-bold text-foreground sm:text-2xl">
-            Plano & Assinatura
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Gerencie seu plano, dados de cobrança, faturas e contrato do One Elo.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <PageHeader
+        title="Plano & Assinatura"
+        description="Gerencie seu plano, dados de cobrança, faturas e contrato do One Elo."
+      />
 
       {feedback && (
         <div
@@ -302,7 +294,7 @@ export default function AssinaturaConfiguracaoPage() {
       )}
 
       {loading || !summary ? (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
+        <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-xs text-gray-500 shadow-sm">
           Carregando informações da assinatura...
         </div>
       ) : (

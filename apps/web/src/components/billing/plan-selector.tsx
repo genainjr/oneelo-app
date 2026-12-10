@@ -34,25 +34,25 @@ export function PlanSelector({
     currentSub.status !== 'CANCELED';
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-foreground">
+          <h3 className="text-base font-semibold text-gray-900">
             Planos disponíveis
           </h3>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-gray-500">
             PIX, Boleto Bancário ou Cartão de Crédito. Sem fidelidade obrigatória no plano mensal.
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-border bg-muted/50 p-1">
+        <div className="inline-flex rounded-xl border border-gray-200 bg-gray-100 p-1">
           <button
             type="button"
             onClick={() => onCycleChange('MENSAL')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               selectedCycle === 'MENSAL'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
             }`}
           >
             Mensal
@@ -60,13 +60,13 @@ export function PlanSelector({
           <button
             type="button"
             onClick={() => onCycleChange('ANUAL')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
               selectedCycle === 'ANUAL'
-                ? 'bg-background text-foreground shadow-sm'
-                : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
             }`}
           >
-            Anual <span className="ml-1 text-emerald-600">-17%</span>
+            Anual <span className="ml-1 font-bold text-emerald-600">-17%</span>
           </button>
         </div>
       </div>
@@ -95,26 +95,26 @@ export function PlanSelector({
             actionLabel = 'Plano e ciclo atuais';
           } else if (hasActivePaidSub) {
             actionLabel = isUpgrade
-              ? `Fazer upgrade (pró-rata)`
+              ? 'Fazer upgrade (pró-rata)'
               : `Agendar troca para ${getPlanLabel(plan.id)}`;
           }
 
           return (
             <div
               key={plan.id}
-              className={`flex flex-col justify-between rounded-xl border p-4 ${
+              className={`flex flex-col justify-between rounded-xl border p-5 transition ${
                 plan.highlighted
-                  ? 'border-primary/50 bg-primary/[0.02]'
-                  : 'border-border'
+                  ? 'border-blue-300 bg-blue-50/40 ring-1 ring-blue-200'
+                  : 'border-gray-200 bg-white'
               }`}
             >
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <h4 className="text-base font-bold text-foreground">
+                  <h4 className="text-base font-bold text-gray-900">
                     {plan.name}
                   </h4>
                   {plan.highlighted && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                       <Sparkles className="h-3 w-3" />
                       Mais escolhido
                     </span>
@@ -123,23 +123,21 @@ export function PlanSelector({
 
                 <div className="mb-3">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-bold text-foreground">
+                    <span className="text-2xl font-extrabold tabular-nums text-gray-900">
                       {formatCurrencyBrl(monthlyEq)}
                     </span>
-                    <span className="text-xs text-muted-foreground">/mês</span>
+                    <span className="text-xs text-gray-500">/mês</span>
                   </div>
                   {selectedCycle === 'ANUAL' && (
-                    <p className="text-[11px] text-emerald-700">
+                    <p className="mt-0.5 text-[11px] font-medium text-emerald-700">
                       Cobrança anual de {formatCurrencyBrl(totalCycle)} ({plan.annualDiscountLabel})
                     </p>
                   )}
                 </div>
 
-                <p className="mb-3 text-xs text-muted-foreground">
-                  {plan.tagline}
-                </p>
+                <p className="mb-3 text-xs text-gray-600">{plan.tagline}</p>
 
-                <ul className="mb-4 space-y-1.5 text-xs text-foreground">
+                <ul className="mb-5 space-y-2 text-xs text-gray-700">
                   {plan.highlights.slice(0, 5).map((h) => (
                     <li key={h.text} className="flex items-start gap-2">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
@@ -155,10 +153,10 @@ export function PlanSelector({
                 onClick={() => onSelectPlan(plan.id, selectedCycle)}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
                   isCurrent
-                    ? 'cursor-default border border-border bg-muted text-muted-foreground'
+                    ? 'cursor-default border border-gray-200 bg-gray-100 text-gray-500'
                     : plan.highlighted
-                      ? 'bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50'
-                      : 'border border-primary/40 bg-primary/10 text-primary hover:bg-primary/15 disabled:opacity-50'
+                      ? 'bg-brand text-brand-foreground shadow-sm hover:opacity-90 disabled:opacity-50'
+                      : 'border border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:opacity-50'
                 }`}
               >
                 {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
