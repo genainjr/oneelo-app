@@ -16,7 +16,7 @@ export default function ContratoAssinaturaPage() {
                 Contrato de Licenciamento de Uso SaaS — One Elo
               </h1>
               <p className="text-xs text-slate-500">
-                Versão {SUBSCRIPTION_CONTRACT_VERSION} • Minuta padrão pendente de revisão jurídica formal
+                Versão {SUBSCRIPTION_CONTRACT_VERSION} • Vigente a partir de Dezembro de 2026
               </p>
             </div>
           </div>
@@ -32,7 +32,7 @@ export default function ContratoAssinaturaPage() {
         <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p>
-            Este documento consolida as condições comerciais, operacionais e de privacidade (LGPD) aplicáveis à contratação dos planos pagos do <strong>One Elo</strong> (Lookup Labs).
+            Este documento consolida as condições comerciais, operacionais e de privacidade (LGPD) aplicáveis à contratação dos planos pagos do <strong>One Elo</strong>, firmado com <strong>Messias do Nascimento Júnior</strong>, inscrito no CPF sob o nº 031.938.503-57, residente em Fortaleza/CE, desenvolvedor e detentor dos direitos do software One Elo.
           </p>
         </div>
 
@@ -40,7 +40,7 @@ export default function ContratoAssinaturaPage() {
           <section>
             <h2 className="mb-1.5 text-base font-semibold text-slate-900">1. Objeto e Licenciamento</h2>
             <p>
-              A contratada concede à igreja/instituição contratante licença de uso não exclusiva, intransferível e revogável do software One Elo em nuvem (SaaS), conforme os recursos e limites do plano selecionado (Essencial ou Profissional).
+              <strong>Messias do Nascimento Júnior</strong>, inscrito no CPF sob o nº 031.938.503-57, residente em Fortaleza/CE, desenvolvedor e detentor dos direitos do software One Elo (doravante denominada Contratada), concede à igreja/instituição contratante licença de uso não exclusiva, intransferível e revogável do software One Elo em nuvem (SaaS), conforme os recursos e limites do plano selecionado (Essencial ou Profissional).
             </p>
           </section>
 
@@ -75,7 +75,21 @@ export default function ContratoAssinaturaPage() {
           <section>
             <h2 className="mb-1.5 text-base font-semibold text-slate-900">6. Cancelamento</h2>
             <p>
-              O cancelamento pode ser solicitado a qualquer momento diretamente no painel administrativo, mantendo o acesso ao plano contratado até o término do ciclo já pago, sem multas rescisórias no ciclo mensal. Ao fim do período pago, a conta retorna automaticamente ao plano Gratuito com preservação dos dados.
+              O cancelamento pode ser solicitado a qualquer momento diretamente no painel administrativo, mantendo o acesso ao plano contratado até o término do ciclo já pago, sem multas rescisórias no ciclo mensal. No ciclo anual (com desconto promocional), o cancelamento interrompe a renovação automática para o período seguinte, mantendo o acesso ativo até o encerramento dos 12 meses contratados, sem reembolso proporcional após o prazo legal de 7 (sete) dias de arrependimento. Ao fim do período pago, a conta retorna automaticamente ao plano Gratuito com preservação dos dados.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">7. Suporte e Disponibilidade</h2>
+            <p>
+              O suporte técnico é prestado em dias úteis, em horário comercial (08h às 18h, horário de Brasília), pelos canais oficiais da plataforma.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">8. Foro</h2>
+            <p>
+              Fica eleito o foro da Comarca de Fortaleza/CE para dirimir quaisquer dúvidas oriundas deste contrato.
             </p>
           </section>
         </div>
