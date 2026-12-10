@@ -253,6 +253,15 @@ Todas as rotas de escrita devem usar DTOs validados pelo `ValidationPipe`.
   - Somente `ADMIN` e `STAFF` configuram os segmentos do culto e a matriz de compatibilidade institucional em `/configuracoes`.
   - A vinculação de segmentos e local de atuação de cada função ministerial é realizada em `/ministerios`.
 
+### Assinatura Online, Contrato e Inadimplência (`FT-031`)
+
+- **Sem trial automático:** toda igreja inicia no plano `GRATUITO` e realiza upgrade direto quando desejar.
+- **Aceite eletrônico obrigatório:** antes da primeira assinatura paga ou troca de ciclo mensal para anual, o `ADMIN` deve aceitar a versão vigente do contrato (`SUBSCRIPTION_CONTRACT_VERSION`), gravando `contractAcceptedAt`, `contractVersion`, `contractAcceptedByUserId`, `contractAcceptedIp` e `billingCycle`.
+- **Preços autoritativos:** valores cobrados são calculados exclusivamente no servidor (`BILLING_PRICES` em `tenant-plan.ts`): `BASICO` (R$ 89/mês ou R$ 888/ano) e `PROFISSIONAL` (R$ 149/mês ou R$ 1.488/ano).
+- **Upgrade vs. Downgrade/Ciclo:** upgrade entre planos pagos gera cobrança pró-rata proporcional aos dias restantes (se `>= R$ 5,00`); downgrade e troca de ciclo valem na próxima renovação.
+- **Carência e suspensão:** `PAYMENT_OVERDUE` inicia carência de **7 dias corridos** com banner de aviso para o `ADMIN`. Expirados os 7 dias sem pagamento, a assinatura passa para `SUSPENSA` com soft-lock para capacidades do `GRATUITO`, preservando 100% dos dados e mantendo `/configuracoes/assinatura` acessível para regularização e reativação instantânea via webhook.
+- **Cancelamento:** mantém acesso pago até `currentPeriodEnd`; ao encerrar o período, retorna ao `GRATUITO` com `statusAssinatura: ATIVA`.
+
 ---
 
 ## 5. Navegacao por Perfil

@@ -1,0 +1,200 @@
+'use client';
+
+import { Check, Loader2, Sparkles } from 'lucide-react';
+import { PLAN_CATALOG, getPlanLabel } from '@/lib/plans-catalog';
+import { formatBillingDate, formatCurrencyBrl } from '@/lib/billing';
+import type { BillingCycle, Plano, SubscriptionSummary } from '@/types';
+
+interface PlanSelectorProps {
+  summary: SubscriptionSummary;
+  selectedCycle: BillingCycle;
+  onCycleChange: (cycle: BillingCycle) => void;
+  onSelectPlan: (plano: Plano, cycle: BillingCycle) => void;
+  loadingPlan?: Plano | null;
+}
+
+const PLAN_ORDER: Record<Plano, number> = {
+  GRATUITO: 0,
+  BASICO: 1,
+  PROFISSIONAL: 2,
+};
+
+export function PlanSelector({
+  summary,
+  selectedCycle,
+  onCycleChange,
+  onSelectPlan,
+  loadingPlan = null,
+}: PlanSelectorProps) {
+  const paidPlans = PLAN_CATALOG.filter((p) => p.id !== 'GRATUITO');
+  const currentSub = summary.subscription;
+  const hasActivePaidSub =
+    currentSub &&
+    currentSub.status !== 'ENDED' &&
+    currentSub.status !== 'CANCELED';
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-base font-semibold text-gray-900">
+            Planos disponíveis
+          </h3>
+          <p className="text-xs text-gray-500">
+            PIX, Boleto Bancário ou Cartão de Crédito. Sem fidelidade obrigatória no plano mensal.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl border border-gray-200 bg-gray-100 p-1">
+          <button
+            type="button"
+            onClick={() => onCycleChange('MENSAL')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              selectedCycle === 'MENSAL'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Mensal
+          </button>
+          <button
+            type="button"
+            onClick={() => onCycleChange('ANUAL')}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              selectedCycle === 'ANUAL'
+                ? 'bg-white text-gray-900 shadow-sm'
+                : 'text-gray-600 hover:text-gray-900'
+            }`}
+          >
+            Anual <span className="ml-1 font-bold text-emerald-600">-17%</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {paidPlans.map((plan) => {
+          const isCurrent =
+            hasActivePaidSub &&
+            currentSub?.plano === plan.id &&
+            currentSub?.billingCycle === selectedCycle;
+          const isAlreadyScheduled =
+            hasActivePaidSub &&
+            currentSub?.scheduledPlano === plan.id &&
+            currentSub?.scheduledCycle === selectedCycle;
+          const isPlanUpgrade =
+            hasActivePaidSub &&
+            PLAN_ORDER[plan.id] > PLAN_ORDER[currentSub!.plano];
+          const isPlanDowngrade =
+            hasActivePaidSub &&
+            PLAN_ORDER[plan.id] < PLAN_ORDER[currentSub!.plano];
+          const isAnnualSwitchSamePlan =
+            hasActivePaidSub &&
+            plan.id === currentSub!.plano &&
+            currentSub!.billingCycle === 'MENSAL' &&
+            selectedCycle === 'ANUAL';
+          const monthlyEq =
+            selectedCycle === 'ANUAL'
+              ? plan.annualMonthlyPrice
+              : plan.monthlyPrice;
+          const totalCycle =
+            selectedCycle === 'ANUAL'
+              ? plan.annualTotalPrice
+              : plan.monthlyPrice;
+          const isLoading = loadingPlan === plan.id;
+
+          let actionLabel = `Contratar ${getPlanLabel(plan.id)}`;
+          if (isCurrent) {
+            actionLabel = 'Plano e ciclo atuais';
+          } else if (isAlreadyScheduled) {
+            actionLabel = `Agendado para ${formatBillingDate(currentSub?.currentPeriodEnd)}`;
+          } else if (currentSub?.status === 'PENDING_PAYMENT') {
+            actionLabel = `Trocar para ${getPlanLabel(plan.id)}`;
+          } else if (hasActivePaidSub) {
+            if (isPlanUpgrade) {
+              actionLabel = 'Fazer upgrade (cobrar diferença)';
+            } else if (isAnnualSwitchSamePlan) {
+              actionLabel = 'Mudar para ciclo anual (cobrar diferença)';
+            } else if (isPlanDowngrade) {
+              actionLabel = `Fazer downgrade para ${getPlanLabel(plan.id)}`;
+            } else {
+              actionLabel = 'Mudar para ciclo mensal (próxima renovação)';
+            }
+          }
+
+          return (
+            <div
+              key={plan.id}
+              className={`flex flex-col justify-between rounded-xl border p-5 transition ${
+                plan.highlighted
+                  ? 'border-blue-300 bg-blue-50/40 ring-1 ring-blue-200'
+                  : 'border-gray-200 bg-white'
+              }`}
+            >
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h4 className="text-base font-bold text-gray-900">
+                    {plan.name}
+                  </h4>
+                  {plan.highlighted && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-600 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                      <Sparkles className="h-3 w-3" />
+                      Mais escolhido
+                    </span>
+                  )}
+                </div>
+
+                <div className="mb-3">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-2xl font-extrabold tabular-nums text-gray-900">
+                      {formatCurrencyBrl(monthlyEq)}
+                    </span>
+                    <span className="text-xs text-gray-500">/mês</span>
+                  </div>
+                  {selectedCycle === 'ANUAL' && (
+                    <p className="mt-0.5 text-[11px] font-medium text-emerald-700">
+                      Cobrança anual de {formatCurrencyBrl(totalCycle)} ({plan.annualDiscountLabel})
+                    </p>
+                  )}
+                </div>
+
+                <p className="mb-3 text-xs text-gray-600">{plan.tagline}</p>
+
+                <ul className="mb-5 space-y-2 text-xs text-gray-700">
+                  {plan.highlights.slice(0, 5).map((h) => (
+                    <li key={h.text} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span>{h.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <button
+                type="button"
+                disabled={
+                  isCurrent ||
+                  isAlreadyScheduled ||
+                  isLoading ||
+                  !summary.onlineEnabled
+                }
+                onClick={() => onSelectPlan(plan.id, selectedCycle)}
+                className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
+                  isCurrent || isAlreadyScheduled
+                    ? 'cursor-default border border-gray-200 bg-gray-100 text-gray-500'
+                    : plan.highlighted
+                      ? 'bg-brand text-brand-foreground shadow-sm hover:opacity-90 disabled:opacity-50'
+                      : 'border border-gray-300 bg-white text-gray-900 hover:bg-gray-50 disabled:opacity-50'
+                }`}
+              >
+                {isLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {summary.onlineEnabled
+                  ? actionLabel
+                  : 'Contratação online desabilitada'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

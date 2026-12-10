@@ -118,7 +118,7 @@ describe('sidebar-navigation — ADMIN, STAFF e SUPER_ADMIN', () => {
     const adminGroup = findGroup(groups, 'admin')!;
     assert.deepEqual(
       adminGroup.items.map((i) => i.href),
-      ['/configuracoes/notificacoes', '/configuracoes/site', '/configuracoes'],
+      ['/configuracoes/notificacoes', '/configuracoes/site', '/configuracoes/assinatura', '/configuracoes'],
     );
 
     const personal = findGroup(groups, 'personal')!;
@@ -504,6 +504,8 @@ describe('sidebar-navigation — isNavHrefActive e isNavSectionActive', () => {
   it('respeita EXACT_ROOTS sem falsos positivos por prefixo em /configuracoes e /financeiro', () => {
     assert.equal(isNavHrefActive('/configuracoes', '/configuracoes'), true);
     assert.equal(isNavHrefActive('/configuracoes/site', '/configuracoes'), false);
+    assert.equal(isNavHrefActive('/configuracoes/assinatura', '/configuracoes'), false);
+    assert.equal(isNavHrefActive('/configuracoes/assinatura', '/configuracoes/assinatura'), true);
     assert.equal(isNavHrefActive('/configuracoes/notificacoes', '/configuracoes'), false);
     assert.equal(isNavHrefActive('/configuracoes/site', '/configuracoes/site'), true);
 

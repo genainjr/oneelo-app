@@ -154,6 +154,7 @@ export interface Tenant {
   pwaUpdatedAt?: string | null;
   themePalette?: string | null;
   primaryColor?: string | null;
+  billingManaged?: boolean;
   createdAt: string;
   _count?: { users: number };
 }
@@ -186,6 +187,7 @@ export interface AuthUser {
     nome: string;
     slug: string;
     plano: Plano;
+    statusAssinatura?: string;
     limiteMembros: number;
     logoUrl?: string | null;
     logoKey?: string | null;
@@ -198,6 +200,13 @@ export interface AuthUser {
     pixEnabled?: boolean;
     groupTerminology?: GroupTerminology;
     planCapabilities?: PlanCapabilities;
+    billing?: {
+      status?: SubscriptionLifecycleStatus | null;
+      graceEndsAt?: string | null;
+      overdue?: boolean;
+      suspended?: boolean;
+      onlineEnabled: boolean;
+    };
   };
   membro?: {
     id: string;
@@ -1043,4 +1052,92 @@ export interface GrupoResumoSaude {
   relatoriosPendentes: number;
   membrosSemGrupo: number;
   alertasAusencia: GrupoAlertaAusencia[];
+}
+
+// ─── Billing & Assinatura Online (FT-031) ──────────────────────────────────────
+
+export type BillingDocumentType = 'CPF' | 'CNPJ';
+
+export type SubscriptionLifecycleStatus =
+  | 'PENDING_PAYMENT'
+  | 'ACTIVE'
+  | 'OVERDUE'
+  | 'SUSPENDED'
+  | 'CANCELED'
+  | 'ENDED';
+
+export type BillingInvoiceKind = 'SUBSCRIPTION' | 'UPGRADE_PRORATION';
+
+export type BillingInvoiceStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'RECEIVED'
+  | 'OVERDUE'
+  | 'REFUNDED'
+  | 'CANCELED';
+
+export interface BillingProfile {
+  id: string;
+  tenantId: string;
+  documentType: BillingDocumentType;
+  document: string;
+  legalName: string;
+  billingEmail: string;
+  phone?: string | null;
+  providerCustomerId?: string | null;
+  updatedAt: string;
+}
+
+export interface BillingInvoice {
+  id: string;
+  kind: BillingInvoiceKind;
+  targetPlano?: Plano | null;
+  targetCycle?: BillingCycle | null;
+  value: number;
+  dueDate: string;
+  status: BillingInvoiceStatus;
+  billingType?: string | null;
+  invoiceUrl?: string | null;
+  bankSlipUrl?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
+export interface SubscriptionUsageSnapshot {
+  activeMembers: number;
+  maxActiveMembers: number | null;
+  adminStaffUsers: number;
+  maxAdminStaffUsers: number | null;
+  activeMinistries: number;
+  maxActiveMinistries: number | null;
+}
+
+export interface SubscriptionSummary {
+  onlineEnabled: boolean;
+  effectivePlano: Plano;
+  statusAssinatura: string;
+  contractVersion: string;
+  hasBillingProfile: boolean;
+  usage: SubscriptionUsageSnapshot;
+  subscription: {
+    id: string;
+    plano: Plano;
+    billingCycle: BillingCycle;
+    status: SubscriptionLifecycleStatus;
+    currentPeriodEnd?: string | null;
+    nextDueDate?: string | null;
+    overdueSince?: string | null;
+    graceEndsAt?: string | null;
+    cancelAtPeriodEnd: boolean;
+    canceledAt?: string | null;
+    scheduledPlano?: Plano | null;
+    scheduledCycle?: BillingCycle | null;
+  } | null;
+  pendingInvoice?: BillingInvoice | null;
+}
+
+export interface BillingContractStatus {
+  contractVersion: string;
+  accepted: boolean;
+  acceptedAt?: string | null;
 }

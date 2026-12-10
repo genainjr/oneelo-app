@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Plano } from '@prisma/client';
+import { BillingCycle, Plano } from '@prisma/client';
 
 export const PLAN_LABELS: Record<Plano, string> = {
   GRATUITO: 'Gratuito',
@@ -26,6 +26,16 @@ export const LIMITES_MINISTERIOS_POR_PLANO: Record<Plano, number | null> = {
 };
 
 export const DEFAULT_UNLIMITED_STORED_LIMIT = 999999;
+
+export const BILLING_PRICES: Record<Plano, Record<BillingCycle, number>> = {
+  GRATUITO: { MENSAL: 0, ANUAL: 0 },
+  BASICO: { MENSAL: 89, ANUAL: 888 },
+  PROFISSIONAL: { MENSAL: 149, ANUAL: 1488 },
+};
+
+export function getBillingPrice(plano: Plano, ciclo: BillingCycle): number {
+  return BILLING_PRICES[plano]?.[ciclo] ?? 0;
+}
 
 export type PlanFeatureKey =
   | 'customLogo'

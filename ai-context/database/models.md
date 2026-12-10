@@ -394,6 +394,15 @@ Defines pairwise compatibility between two positions in the same tenant.
 - Unique per tenant and pair: `[tenantId, positionAId, positionBId]`.
 - Rule: Absence of a rule for overlapping segments defaults strictly to blocking.
 
+### 22. Billing & Assinaturas Online (`FT-031`)
+
+- **`TenantBillingProfile` (`tb_tenant_billing_profile`)**: 1:1 com `Tenant`; armazena `documentType` (`CPF|CNPJ`), `document` (somente dígitos), `legalName`, `billingEmail`, `phone` e `providerCustomerId` no gateway.
+- **`TenantSubscription` (`tb_tenant_subscription`)**: 1:1 com `Tenant`; guarda o **plano contratado** (`plano`), `billingCycle` (`MENSAL|ANUAL`), `status` (`PENDING_PAYMENT|ACTIVE|OVERDUE|SUSPENDED|CANCELED|ENDED`), `currentPeriodEnd`, `nextDueDate`, `overdueSince`, `graceEndsAt`, `cancelAtPeriodEnd`, `scheduledPlano` e `scheduledCycle`.
+- **`BillingInvoice` (`tb_billing_invoice`)**: cobranças sincronizadas (`providerPaymentId` unique), `kind` (`SUBSCRIPTION|UPGRADE_PRORATION`), `targetPlano`/`targetCycle`, `value`, `dueDate`, `status`, `invoiceUrl`, `bankSlipUrl`, `paidAt`.
+- **`BillingWebhookEvent` (`tb_billing_webhook_event`)**: log persist-then-process de webhooks com `@@unique([provider, eventId])` para idempotência e retry automático.
+- **`SubscriptionContractAcceptance` (`tb_subscription_contract_acceptance`)**: registro append-only de aceite eletrônico (`contractVersion`, `contractAcceptedAt`, `contractAcceptedByUserId`, `contractAcceptedIp`, `plano`, `billingCycle`).
+- **Semântica:** `TenantSubscription.plano` é o plano contratado; `Tenant.plano` é o **plano efetivo materializado** (passa a `GRATUITO` com `statusAssinatura: SUSPENSA` ao expirar os 7 dias de carência, preservando 100% dos dados).
+
 ---
 
 ## References

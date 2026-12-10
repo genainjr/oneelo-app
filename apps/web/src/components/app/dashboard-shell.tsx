@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/app/sidebar';
 import { Header } from '@/components/app/header';
 import { ChatbotButton } from '@/components/app/chatbot-button';
 import { InstallAppPrompt } from '@/components/app/install-app-prompt';
+import { BillingStatusBanner } from '@/components/billing/billing-status-banner';
 import { api } from '@/lib/api';
 import type { AuthUser } from '@/types';
 import { AuthUserProvider } from '@/contexts/auth-user-context';
@@ -180,6 +181,7 @@ export function DashboardShell({
             data-dashboard-scroll-container
             className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6"
           >
+            <BillingStatusBanner />
             <InstallAppPrompt />
             {children}
           </main>

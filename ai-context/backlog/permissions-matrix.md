@@ -159,6 +159,12 @@ assertCanManageMinistry(user, ministerioId): Promise<void>
 - **`BASIC` Lider / Co-lider de ministerio vinculado ao evento (inclusive `GERAL`, ex.: Recepcao)**: acessa lista de inscritos e realiza check-in (QR Code ou codigo `EVT-XXXX`) com contatos mascarados por LGPD (`whatsapp` e `email`), sem exposicao de `observacao`/`desejaContatoPastoral` e sem conversao para visitante/exportacao.
 - **`BASIC` comum**: acessa apenas sua propria confirmacao, comprovante QR e contador agregado de vagas restantes.
 
+### Assinatura Online e Webhooks de Cobrança (`FT-031`)
+
+- **`/api/billing/*` e `/configuracoes/assinatura`**: exclusivos de `Role.ADMIN` do próprio tenant (derivado do JWT; `tenantId` no body é rejeitado). `STAFF` e `BASIC` recebem `403` na API e não veem item na sidebar, banner de inadimplência nem CTA comercial no `<PlanUpgradeGate />`.
+- **`POST /api/webhooks/billing/asaas`**: rota `@Public()` + `@SkipThrottle()` autenticada estritamente pelo header `asaas-access-token` (`timingSafeEqual` contra `ASAAS_WEBHOOK_TOKEN`).
+- **`/contrato-assinatura`**: página pública informativa do contrato vigente.
+
 ---
 
 ## Referencias
