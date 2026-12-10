@@ -35,7 +35,9 @@ import {
   Plano,
   Prisma,
   Role,
+  StatusAssinatura,
   StatusMembro,
+  SubscriptionStatus,
   UserStatus,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
@@ -186,6 +188,7 @@ export class AuthService {
         nome: string;
         slug?: string | null;
         plano?: Plano | null;
+        statusAssinatura?: StatusAssinatura | null;
         limiteMembros?: number | null;
         logoUrl?: string | null;
         logoKey?: string | null;
@@ -197,6 +200,10 @@ export class AuthService {
         primaryColor?: string | null;
         groupTerminology?: string | null;
         pixConfig?: { enabled: boolean } | null;
+        subscription?: {
+          status: SubscriptionStatus;
+          graceEndsAt?: Date | string | null;
+        } | null;
       } | null;
     },
     ip?: string,
@@ -253,6 +260,26 @@ export class AuthService {
       pixEnabled = false;
     }
 
+    const onlineBillingEnabled =
+      String(this.configService.get<string>('BILLING_ONLINE_ENABLED')).toLowerCase() ===
+      'true';
+    const sessionBilling =
+      user.role === Role.ADMIN
+        ? {
+            status: user.tenant?.subscription?.status ?? null,
+            graceEndsAt:
+              user.tenant?.subscription?.graceEndsAt instanceof Date
+                ? user.tenant.subscription.graceEndsAt.toISOString()
+                : (user.tenant?.subscription?.graceEndsAt ?? null),
+            overdue:
+              user.tenant?.subscription?.status === SubscriptionStatus.OVERDUE,
+            suspended:
+              user.tenant?.statusAssinatura === StatusAssinatura.SUSPENSA ||
+              user.tenant?.subscription?.status === SubscriptionStatus.SUSPENDED,
+            onlineEnabled: onlineBillingEnabled,
+          }
+        : undefined;
+
     return {
       accessToken,
       expiresIn,
@@ -271,6 +298,8 @@ export class AuthService {
               nome: user.tenant.nome,
               slug: user.tenant.slug,
               plano: resolvedPlano,
+              statusAssinatura:
+                user.tenant.statusAssinatura ?? StatusAssinatura.ATIVA,
               limiteMembros: user.tenant.limiteMembros ?? undefined,
               planCapabilities,
               logoUrl: user.tenant.logoUrl ?? null,
@@ -286,6 +315,7 @@ export class AuthService {
               primaryColor: user.tenant.primaryColor ?? null,
               groupTerminology: user.tenant.groupTerminology ?? 'GRUPOS_CRESCIMENTO',
               pixEnabled,
+              ...(sessionBilling ? { billing: sessionBilling } : {}),
             }
           : undefined,
       },
@@ -537,6 +567,7 @@ export class AuthService {
               nome: true,
               slug: true,
               plano: true,
+              statusAssinatura: true,
               limiteMembros: true,
               logoUrl: true,
               logoKey: true,
@@ -550,6 +581,12 @@ export class AuthService {
               pixConfig: {
                 select: {
                   enabled: true,
+                },
+              },
+              subscription: {
+                select: {
+                  status: true,
+                  graceEndsAt: true,
                 },
               },
             },
@@ -585,15 +622,34 @@ export class AuthService {
           grupos: planCapabilities?.gruposCrescimento ? (membro.grupos ?? []) : [],
         }
       : membro;
+    const onlineBillingEnabled =
+      String(this.configService.get<string>('BILLING_ONLINE_ENABLED')).toLowerCase() ===
+      'true';
     const safeTenant = tenant
       ? (() => {
-          const { pixConfig, ...tenantFields } = tenant;
+          const { pixConfig, subscription, ...tenantFields } = tenant;
+          const billing =
+            user.role === Role.ADMIN
+              ? {
+                  status: subscription?.status ?? null,
+                  graceEndsAt:
+                    subscription?.graceEndsAt instanceof Date
+                      ? subscription.graceEndsAt.toISOString()
+                      : (subscription?.graceEndsAt ?? null),
+                  overdue: subscription?.status === SubscriptionStatus.OVERDUE,
+                  suspended:
+                    tenant.statusAssinatura === StatusAssinatura.SUSPENSA ||
+                    subscription?.status === SubscriptionStatus.SUSPENDED,
+                  onlineEnabled: onlineBillingEnabled,
+                }
+              : undefined;
           return {
             ...tenantFields,
             planCapabilities,
             pixEnabled:
               Boolean(pixConfig?.enabled) &&
               Boolean(planCapabilities?.contribuicoesPix),
+            ...(billing ? { billing } : {}),
           };
         })()
       : tenant;

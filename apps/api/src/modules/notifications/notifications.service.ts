@@ -24,6 +24,7 @@ import {
   NotificationAutomationRulesService,
   renderTemplate,
 } from './services/notification-automation-rules.service';
+import { BillingLifecycleService } from '../billing/billing-lifecycle.service';
 import {
   DeletePushSubscriptionDto,
   SendTestNotificationDto,
@@ -51,6 +52,8 @@ export class NotificationsService {
     private readonly automationRulesService?: NotificationAutomationRulesService,
     @Optional()
     private readonly queueProcessor?: NotificationQueueProcessorService,
+    @Optional()
+    private readonly billingLifecycle?: BillingLifecycleService,
   ) {
     this.configureWebPush();
   }
@@ -1045,6 +1048,12 @@ export class NotificationsService {
     }
     if (normalizedJob === 'all' || normalizedJob === 'schedule-day') {
       results.scheduleDay = await this.runScheduleDayReminderJob();
+    }
+    if (
+      (normalizedJob === 'all' || normalizedJob === 'billing') &&
+      this.billingLifecycle
+    ) {
+      results.billing = await this.billingLifecycle.runDailyLifecycle();
     }
     if (normalizedJob === 'all' || normalizedJob === 'queue') {
       this.queueProcessor?.triggerImmediateProcessing();

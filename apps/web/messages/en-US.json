@@ -106,7 +106,8 @@
     "groupPersonal": "My Space",
     "contributions": "Giving",
     "profile": "My Profile",
-    "website": "Community Website"
+    "website": "Community Website",
+    "subscription": "Plan & Billing"
   },
   "dashboard": {
     "greeting": "Hello{name}!",

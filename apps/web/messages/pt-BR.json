@@ -106,7 +106,8 @@
     "groupPersonal": "Meu espaço",
     "contributions": "Contribuições",
     "profile": "Meu Perfil",
-    "website": "Site da Comunidade"
+    "website": "Site da Comunidade",
+    "subscription": "Plano & Assinatura"
   },
   "dashboard": {
     "greeting": "Olá{name}!",

@@ -12,6 +12,7 @@ export type NavIconKey =
   | 'finance'
   | 'notifications'
   | 'website'
+  | 'subscription'
   | 'settings'
   | 'contributions'
   | 'manage'
@@ -33,6 +34,7 @@ export type NavLabelKey =
   | 'finance'
   | 'notifications'
   | 'website'
+  | 'subscription'
   | 'settings'
   | 'contributions'
   | 'manage'
@@ -106,6 +108,7 @@ export const SIDEBAR_EXACT_ROOTS: ReadonlySet<string> = new Set([
   '/minhas-contribuicoes',
   '/meu-perfil',
   '/configuracoes',
+  '/configuracoes/assinatura',
   '/configuracoes/notificacoes',
   '/configuracoes/site',
 ]);
@@ -611,6 +614,11 @@ export function buildSidebarGroups({
     ),
   );
   if (user.role === 'ADMIN') {
+    adminItems.push({
+      href: '/configuracoes/assinatura',
+      labelKey: 'subscription',
+      iconKey: 'subscription',
+    });
     adminItems.push({
       href: '/configuracoes',
       labelKey: 'settings',

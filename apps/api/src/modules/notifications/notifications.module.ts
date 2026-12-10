@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BillingModule } from '../billing/billing.module';
 import { NotificationsController } from './notifications.controller';
 import { InternalCronsController } from './internal-crons.controller';
 import { NotificationsService } from './notifications.service';
@@ -7,6 +8,7 @@ import { NotificationQueueProcessorService } from './services/notification-queue
 import { NotificationAutomationRulesService } from './services/notification-automation-rules.service';
 
 @Module({
+  imports: [BillingModule],
   controllers: [NotificationsController, InternalCronsController],
   providers: [
     NotificationsService,
