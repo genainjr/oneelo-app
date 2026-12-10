@@ -2,7 +2,7 @@
 
 import { Check, Loader2, Sparkles } from 'lucide-react';
 import { PLAN_CATALOG, getPlanLabel } from '@/lib/plans-catalog';
-import { formatCurrencyBrl } from '@/lib/billing';
+import { formatBillingDate, formatCurrencyBrl } from '@/lib/billing';
 import type { BillingCycle, Plano, SubscriptionSummary } from '@/types';
 
 interface PlanSelectorProps {
@@ -77,6 +77,10 @@ export function PlanSelector({
             hasActivePaidSub &&
             currentSub?.plano === plan.id &&
             currentSub?.billingCycle === selectedCycle;
+          const isAlreadyScheduled =
+            hasActivePaidSub &&
+            currentSub?.scheduledPlano === plan.id &&
+            currentSub?.scheduledCycle === selectedCycle;
           const isPlanUpgrade =
             hasActivePaidSub &&
             PLAN_ORDER[plan.id] > PLAN_ORDER[currentSub!.plano];
@@ -101,6 +105,8 @@ export function PlanSelector({
           let actionLabel = `Contratar ${getPlanLabel(plan.id)}`;
           if (isCurrent) {
             actionLabel = 'Plano e ciclo atuais';
+          } else if (isAlreadyScheduled) {
+            actionLabel = `Agendado para ${formatBillingDate(currentSub?.currentPeriodEnd)}`;
           } else if (currentSub?.status === 'PENDING_PAYMENT') {
             actionLabel = `Trocar para ${getPlanLabel(plan.id)}`;
           } else if (hasActivePaidSub) {
@@ -165,10 +171,15 @@ export function PlanSelector({
 
               <button
                 type="button"
-                disabled={isCurrent || isLoading || !summary.onlineEnabled}
+                disabled={
+                  isCurrent ||
+                  isAlreadyScheduled ||
+                  isLoading ||
+                  !summary.onlineEnabled
+                }
                 onClick={() => onSelectPlan(plan.id, selectedCycle)}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
-                  isCurrent
+                  isCurrent || isAlreadyScheduled
                     ? 'cursor-default border border-gray-200 bg-gray-100 text-gray-500'
                     : plan.highlighted
                       ? 'bg-brand text-brand-foreground shadow-sm hover:opacity-90 disabled:opacity-50'

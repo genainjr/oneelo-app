@@ -175,11 +175,17 @@ export default function AssinaturaConfiguracaoPage() {
           type: 'success',
           text: 'Alteração agendada para a próxima renovação.',
         });
+        document
+          .querySelector('[data-dashboard-scroll-container]')
+          ?.scrollTo({ top: 0, behavior: 'smooth' });
       } else {
         setFeedback({
           type: 'success',
           text: 'Plano atualizado com sucesso!',
         });
+        document
+          .querySelector('[data-dashboard-scroll-container]')
+          ?.scrollTo({ top: 0, behavior: 'smooth' });
       }
       await loadData();
     } catch (err) {
