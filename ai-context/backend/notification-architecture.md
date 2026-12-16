@@ -122,3 +122,19 @@ Para garantir que 100% dos usuários recebam notificações — independentement
 No endpoint `GET /notifications/:id` e no Modal de Detalhes da Central de Notificações:
 - A liderança tem acesso à métrica de leitura agregada (`stats.read` e `stats.readPercentage`).
 - Na auditoria individual de destinatários, cada membro exibe o carimbo de data e hora em que a mensagem foi lida (`lidoEm`), permitindo saber com precisão quem tomou ciência do comunicado.
+
+---
+
+## 9. Estratégia Multicanal e Provedores (E-mail e WhatsApp Futuros)
+
+Ao expandir a Central de Notificações além de **In-App + Web Push** para incluir **E-mail** e **WhatsApp (`FT-001`)**, adotar a separação abaixo entre **abstração técnica no backend** e **simplicidade na UX do tenant**:
+
+### 9.1. Abstração de Canal no Backend (`NotificationChannelProvider`)
+- Desacoplar o orquestrador da fila (`NotificationQueueProcessorService`) do transporte de entrega por meio de uma interface única de canal (`IN_APP`, `WEB_PUSH`, `EMAIL`, `WHATSAPP`), permitindo trocar ou evoluir provedores internos (ex.: Resend ↔ Amazon SES; Meta Cloud API ↔ Evolution/Z-API) sem alterar regras de domínio de Escalas, Agenda ou Grupos.
+- Manter rastreabilidade de entrega e retentativas por destinatário e canal.
+
+### 9.2. Governança de Configuração por Canal (UX Tenant vs. Plataforma)
+- **In-App + Web Push (Nativo One Elo):** 100% gerenciado pela plataforma; o `ADMIN` do tenant configura apenas regras de automação (quais eventos disparam aviso), sem credenciais técnicas.
+- **E-mail (Provedor Centralizado da Plataforma):** gerenciado globalmente pelo One Elo / Super Admin (ex.: Resend, Postmark ou SES). Na UI da igreja (`/configuracoes/notificacoes`), o `ADMIN` vê apenas o toggle **ativar/desativar avisos por e-mail** (conforme plano) — nunca exigir configuração de SMTP/SPF/DKIM como fluxo padrão.
+- **WhatsApp (`FT-001` — Canal Conectável):** por envolver custo variável por mensagem na Meta ou instância dedicada, faz sentido suportar **1–2 conectores homologados** (ex.: conta Meta Cloud API da própria igreja ou pacote gerenciado) configuráveis pelo `ADMIN` em `/integracoes` / `/configuracoes/notificacoes` com toggle de ativação e ação **"Testar envio"** (credenciais armazenadas criptografadas no backend, nunca retornadas em claro após salvas).
+- **Preferências do Membro (`UserNotificationPreference`):** o usuário final nunca escolhe provedores técnicos; ele gerencia apenas em quais canais ativos da igreja deseja receber cada categoria de aviso.

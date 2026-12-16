@@ -78,10 +78,12 @@ export function CreateMembroUserModal({
       title="Criar Usuário para Membro"
       icon={<UserPlus className="w-5 h-5" />}
     >
-      <p className="text-sm text-gray-500 mb-4">
-        Gerar acesso ao portal para <strong className="text-gray-700">{membro.nome}</strong>
-      </p>
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <p className="text-sm text-gray-500">
+          Gerar acesso ao portal para{' '}
+          <strong className="text-gray-700">{membro.nome}</strong>
+        </p>
+
         {error && (
           <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
             {error}
@@ -89,7 +91,7 @@ export function CreateMembroUserModal({
         )}
 
         <InputField
-          label="E-mail de acesso *"
+          label="E-mail de acesso"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
