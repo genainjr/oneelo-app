@@ -21,6 +21,7 @@ import { memoryStorage } from 'multer';
 import type { Multer } from 'multer';
 import type { Response, Request } from 'express';
 import { MembrosService } from './membros.service';
+import { CreateMembroUserDto } from './dto/create-membro-user.dto';
 import { MemberImportService } from './import/member-import.service';
 import { buildMemberImportTemplateBuffer } from './import/member-template.builder';
 import { CreateMembroDto } from './dto/create-membro.dto';
@@ -248,6 +249,25 @@ export class MembrosController {
       tenantId,
       id,
       user.sub,
+      ip,
+    );
+  }
+
+  @Post(':id/criar-usuario')
+  @Roles(Role.ADMIN, Role.STAFF)
+  createUser(
+    @Param('id') id: string,
+    @Body() dto: CreateMembroUserDto,
+    @Req() req: Request,
+    @Ip() ip?: string,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.membrosService.createUserForMember(
+      tenantId,
+      id,
+      dto,
+      user?.sub,
       ip,
     );
   }
