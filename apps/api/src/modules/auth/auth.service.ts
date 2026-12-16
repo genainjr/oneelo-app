@@ -30,7 +30,10 @@ import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { AdminPasswordRecoveryDto } from './dto/admin-password-recovery.dto';
-import { buildPasswordResetLink } from './password-reset-link';
+import {
+  buildPasswordResetLink,
+  type PasswordResetLinkTenant,
+} from './password-reset-link';
 import { resolveNormalizedTenantTheme } from './tenant-theme.constants';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
@@ -2330,11 +2333,15 @@ export class AuthService {
     };
   }
 
-  private buildPasswordResetLink(token: string) {
+  private buildPasswordResetLink(
+    token: string,
+    tenant?: PasswordResetLinkTenant | null,
+  ) {
     return buildPasswordResetLink(
       token,
       this.configService.get<string>('CORS_ORIGIN'),
       this.configService.get<string>('NODE_ENV'),
+      tenant,
     );
   }
 
@@ -2436,6 +2443,13 @@ export class AuthService {
         tenant: {
           select: {
             nome: true,
+            slug: true,
+            websiteConfig: {
+              select: {
+                customDomain: true,
+                customDomainVerifiedAt: true,
+              },
+            },
           },
         },
       },
@@ -2456,7 +2470,11 @@ export class AuthService {
       },
     });
 
-    const resetLink = this.buildPasswordResetLink(resetToken.token);
+    const resetLink = this.buildPasswordResetLink(resetToken.token, {
+      slug: user.tenant?.slug,
+      customDomain: user.tenant?.websiteConfig?.customDomain,
+      customDomainVerifiedAt: user.tenant?.websiteConfig?.customDomainVerifiedAt,
+    });
     await this.sendPasswordResetEmail({
       to: user.email,
       nome: user.nome,
@@ -2583,6 +2601,13 @@ export class AuthService {
         tenant: {
           select: {
             nome: true,
+            slug: true,
+            websiteConfig: {
+              select: {
+                customDomain: true,
+                customDomainVerifiedAt: true,
+              },
+            },
           },
         },
       },
@@ -2612,7 +2637,11 @@ export class AuthService {
       },
     });
 
-    const resetLink = this.buildPasswordResetLink(resetToken.token);
+    const resetLink = this.buildPasswordResetLink(resetToken.token, {
+      slug: user.tenant?.slug,
+      customDomain: user.tenant?.websiteConfig?.customDomain,
+      customDomainVerifiedAt: user.tenant?.websiteConfig?.customDomainVerifiedAt,
+    });
     const hasEmail = Boolean(user.email?.trim());
     let emailSent = false;
 

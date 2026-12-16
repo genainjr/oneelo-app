@@ -72,6 +72,10 @@ export default function ResetPasswordPage() {
     };
   }, [token]);
 
+  const loginHref = details?.tenant?.slug
+    ? `/login?igreja=${encodeURIComponent(details.tenant.slug)}`
+    : '/login';
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitError('');
@@ -95,7 +99,7 @@ export default function ResetPasswordPage() {
       );
       setSuccess(true);
       setTimeout(() => {
-        router.push('/login');
+        router.push(loginHref);
       }, 2000);
     } catch (err) {
       if (err instanceof HttpError) {
@@ -177,7 +181,7 @@ export default function ResetPasswordPage() {
             </div>
 
             <Link
-              href="/login"
+              href={loginHref}
               className="flex w-full items-center justify-center rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800"
             >
               Ir para o login agora
