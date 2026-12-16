@@ -2350,12 +2350,18 @@ export class AuthService {
     nome: string;
     resetLink: string;
     tenantNome?: string | null;
+    logoUrl?: string | null;
   }): Promise<boolean> {
     const resendApiKey = this.configService.get<string>('RESEND_API_KEY')?.trim();
     const fromEmail =
       this.configService.get<string>('EMAIL_FROM')?.trim() ||
       'One Elo <noreply@oneelo.com.br>';
     const churchLabel = params.tenantNome?.trim() || 'One Elo';
+    const rawLogo = params.logoUrl?.trim();
+    const headerLogoUrl =
+      rawLogo && /^https?:\/\//i.test(rawLogo)
+        ? rawLogo
+        : 'https://oneelo.com.br/logo.jpg';
 
     if (!resendApiKey) {
       this.passwordResetLogger.log(
@@ -2377,6 +2383,9 @@ export class AuthService {
           subject: `Redefinição de senha · ${churchLabel}`,
           html: `
             <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #0f172a;">
+              <div style="padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; text-align: center;">
+                <img src="${headerLogoUrl}" alt="${churchLabel}" style="max-height: 56px; max-width: 180px; border-radius: 10px; object-fit: contain;" />
+              </div>
               <h2>Olá, ${params.nome}!</h2>
               <p>Recebemos uma solicitação para redefinir sua senha de acesso em <strong>${churchLabel}</strong>.</p>
               <p>Clique no botão abaixo para criar uma nova senha. Este link expira em <strong>30 minutos</strong>.</p>
@@ -2386,6 +2395,10 @@ export class AuthService {
                 </a>
               </p>
               <p style="font-size: 13px; color: #64748b;">Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.</p>
+              <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0 12px;" />
+              <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">
+                Enviado por One Elo • Sistema de Gestão para Igrejas
+              </p>
             </div>
           `,
         }),
@@ -2444,6 +2457,7 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            logoUrl: true,
             websiteConfig: {
               select: {
                 customDomain: true,
@@ -2480,6 +2494,7 @@ export class AuthService {
       nome: user.nome,
       resetLink,
       tenantNome: user.tenant?.nome,
+      logoUrl: user.tenant?.logoUrl,
     });
 
     return neutralResponse;
@@ -2602,6 +2617,7 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            logoUrl: true,
             websiteConfig: {
               select: {
                 customDomain: true,
