@@ -2417,11 +2417,11 @@ export class AuthService {
     if (isEmail) {
       where = { email: { equals: identifier, mode: 'insensitive' } };
     } else {
-      const candidates = buildLoginPhoneCandidates(identifier);
-      if (candidates.length === 0) {
+      const normalizedPhone = normalizeLoginPhone(identifier);
+      if (!normalizedPhone) {
         return neutralResponse;
       }
-      where = { telefoneLogin: { in: candidates } };
+      where = { telefoneLogin: normalizedPhone };
     }
 
     const user = await this.prisma.user.findFirst({
