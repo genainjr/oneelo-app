@@ -9,13 +9,16 @@ import {
   MapPin,
   Pencil,
   Plus,
+  Settings,
   Trash2,
   Users,
+  Users2,
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
 import { PageHeader } from '@/components/app/page-header';
 import { EmptyState } from '@/components/app/empty-state';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
+import { TenantGroupTerminologySettings } from '@/components/settings/tenant-group-terminology-settings';
 import { PlanRestrictedNotice } from '@/components/app/plan-upgrade-gate';
 import { FilterActions, FilterShell } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
@@ -139,7 +142,9 @@ export default function GruposPage() {
   const t = useTranslations('groups');
 
   const isPlanEnabled = user?.tenant?.planCapabilities?.gruposCrescimento !== false;
+  const isAdmin = user?.role === 'ADMIN';
   const isAdminOrStaff = user?.role === 'ADMIN' || user?.role === 'STAFF';
+  const [activeTab, setActiveTab] = useState<'grupos' | 'configuracoes'>('grupos');
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     locale,
@@ -217,7 +222,7 @@ export default function GruposPage() {
         title={groupLabels.plural}
         description={t('manageSubtitle')}
         action={
-          isAdminOrStaff ? (
+          isAdminOrStaff && activeTab === 'grupos' ? (
             <button
               type="button"
               onClick={() => {
@@ -233,7 +238,43 @@ export default function GruposPage() {
         }
       />
 
-      {/* Alertas de Cuidado Pastoral (3+ faltas seguidas) */}
+      {isAdmin && (
+        <div className="border-b border-gray-200">
+          <div className="grid grid-cols-2 gap-2 pb-2 sm:flex sm:gap-6 sm:pb-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('grupos')}
+              className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                activeTab === 'grupos'
+                  ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                  : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+              }`}
+            >
+              <Users2 className="h-4 w-4 shrink-0" />
+              <span>{groupLabels.shortPlural}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('configuracoes')}
+              className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                activeTab === 'configuracoes'
+                  ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                  : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+              }`}
+            >
+              <Settings className="h-4 w-4 shrink-0" />
+              <span>Configurações</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'configuracoes' && isAdmin ? (
+        <TenantGroupTerminologySettings />
+      ) : (
+        <>
+          {/* Alertas de Cuidado Pastoral (3+ faltas seguidas) */}
       {(metrics?.alertasAusencia.length ?? 0) > 0 && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
           <div className="flex items-center gap-2 text-sm font-semibold text-amber-900">
@@ -545,6 +586,8 @@ export default function GruposPage() {
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       {isAdminOrStaff && (
