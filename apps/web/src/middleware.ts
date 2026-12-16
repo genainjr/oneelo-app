@@ -75,6 +75,8 @@ const PUBLIC_PATHS = [
   '/privacidade',
   '/login',
   '/activate',
+  '/forgot-password',
+  '/reset-password',
   '/locale',
   '/admin/login',
   '/validar-carteirinha',
