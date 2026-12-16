@@ -230,7 +230,7 @@ export class MembrosService {
       tenantId,
       entidade: 'membro',
       entidadeId: created.id,
-      acao: AcaoAuditoria.CREATE,
+      acao: AcaoAuditoria.CRIAR,
       category: 'MEMBERS',
       description: `Membro criado: ${created.nome}`,
       metadata: {

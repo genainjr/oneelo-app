@@ -109,7 +109,7 @@ export class MinisteriosService {
       tenantId,
       entidade: 'ministerio',
       entidadeId: ministerio.id,
-      acao: AcaoAuditoria.CREATE,
+      acao: AcaoAuditoria.CRIAR,
       category: 'MINISTRIES',
       description: `Ministério criado: ${ministerio.nome}`,
       metadata: {
@@ -281,19 +281,6 @@ export class MinisteriosService {
         throw new ForbiddenException('Acesso negado a este ministério.');
       }
     }
-
-    void this.auditLog?.record({
-      tenantId,
-      entidade: 'ministerio',
-      entidadeId: ministerio.id,
-      acao: AcaoAuditoria.CREATE,
-      category: 'MINISTRIES',
-      description: `Ministério criado: ${ministerio.nome}`,
-      metadata: {
-        ministerioId: ministerio.id,
-        funcoesCount: funcoes?.length ?? 0,
-      },
-    });
 
     return ministerio;
   }
