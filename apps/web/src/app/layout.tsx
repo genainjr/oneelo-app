@@ -4,7 +4,9 @@ import './globals.css';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getLocale } from 'next-intl/server';
 import { LegacyDomainMigrationBanner } from '@/components/app/legacy-domain-migration-banner';
+import { buildTenantBrandThemeStyle } from '@/lib/brand-theme';
 import { resolveRequestOrigin } from '@/lib/request-origin';
+import { resolveServerTenantBrand } from '@/lib/server-tenant-brand';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -13,9 +15,14 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: 'swap',
 });
 
-export const viewport: Viewport = {
-  themeColor: '#0f2f73',
-};
+export async function generateViewport(): Promise<Viewport> {
+  const tenantBrand = await resolveServerTenantBrand();
+  return {
+    themeColor: tenantBrand ? '#09090b' : '#0f2f73',
+  };
+}
+
+const TENANT_PREPAINT_THEME_SCRIPT = `(function(){try{var d=document.documentElement;if(d.style.getPropertyValue('--site-accent'))return;var raw=localStorage.getItem('oneelo:tenant-pwa-meta');if(!raw)return;var t=JSON.parse(raw);if(!t||!t.slug)return;var m=document.head.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#09090b');if(t.primaryColor&&/^#[0-9a-fA-F]{6}$/.test(t.primaryColor)){d.style.setProperty('--site-accent',t.primaryColor);d.style.setProperty('--primary',t.primaryColor);}}catch(e){}})();`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const origin = await resolveRequestOrigin();
@@ -84,11 +91,26 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getLocale();
-  const messages = await getMessages();
+  const [locale, messages, tenantBrand] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    resolveServerTenantBrand(),
+  ]);
+  const tenantThemeStyle = tenantBrand
+    ? buildTenantBrandThemeStyle(tenantBrand)
+    : undefined;
 
   return (
-    <html lang={locale} className={`${plusJakartaSans.variable} h-full`}>
+    <html
+      lang={locale}
+      className={`${plusJakartaSans.variable} h-full`}
+      style={tenantThemeStyle}
+    >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: TENANT_PREPAINT_THEME_SCRIPT }}
+        />
+      </head>
       <body className="min-h-full bg-gray-50 font-sans antialiased">
         <NextIntlClientProvider messages={messages}>
           <LegacyDomainMigrationBanner />
