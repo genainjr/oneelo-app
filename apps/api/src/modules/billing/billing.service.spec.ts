@@ -269,4 +269,48 @@ describe('BillingService', () => {
       }),
     ).rejects.toThrow(ConflictException);
   });
+
+  it('monta preview dinâmico do contrato com dados da contratante e campos faltantes', async () => {
+    prismaMock.tenant.findUnique.mockResolvedValue({
+      id: 't1',
+      nome: 'Igreja Esperança',
+      slug: 'esperanca',
+      plano: Plano.BASICO,
+      limiteMembros: 200,
+      email: 'contato@esperanca.org',
+    });
+    prismaMock.tenantBillingProfile.findUnique.mockResolvedValue({
+      id: 'bp_1',
+      tenantId: 't1',
+      documentType: BillingDocumentType.CNPJ,
+      document: '11222333000181',
+      legalName: 'Igreja Batista Esperança',
+      billingEmail: 'fin@esperanca.org',
+      address: null,
+      legalRepresentativeName: null,
+      legalRepresentativeCpf: null,
+    });
+    prismaMock.tenantSubscription.findUnique.mockResolvedValue({
+      id: 'sub_1',
+      plano: Plano.BASICO,
+      billingCycle: BillingCycle.ANUAL,
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+      currentPeriodEnd: new Date('2027-12-01T12:00:00Z'),
+    });
+    prismaMock.subscriptionContractAcceptance.findFirst.mockResolvedValue({
+      contractVersion: SUBSCRIPTION_CONTRACT_VERSION,
+      contractAcceptedAt: new Date('2026-12-01T12:05:00Z'),
+      contractAcceptedIp: '187.10.20.30',
+      acceptedByUser: { nome: 'Pr. João', email: 'joao@esperanca.org' },
+    });
+
+    const preview = await service.getContractDocumentPreview('t1', 'u1');
+    expect(preview.contractor.legalName).toBe('Igreja Batista Esperança');
+    expect(preview.contractor.cnpj).toBe('11.222.333/0001-81');
+    expect(preview.contractor.hasCnpj).toBe(true);
+    expect(preview.contractor.representativeName).toBe('Pr. João');
+    expect(preview.plan.billingCycleLabel).toContain('parcelado em até 12x');
+    expect(preview.acceptance.accepted).toBe(true);
+    expect(preview.missingFields).toEqual(['address', 'representativeCpf']);
+  });
 });

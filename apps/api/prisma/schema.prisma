@@ -1468,17 +1468,20 @@ enum BillingWebhookEventStatus {
 }
 
 model TenantBillingProfile {
-  id                 String              @id @default(uuid())
-  tenantId           String              @unique @map("tenant_id")
-  documentType       BillingDocumentType @map("document_type")
-  document           String
-  legalName          String              @map("legal_name")
-  billingEmail       String              @map("billing_email")
-  phone              String?
-  providerCustomerId String?             @map("provider_customer_id")
-  updatedByUserId    String?             @map("updated_by_user_id")
-  createdAt          DateTime            @default(now()) @map("created_at")
-  updatedAt          DateTime            @updatedAt @map("updated_at")
+  id                      String              @id @default(uuid())
+  tenantId                String              @unique @map("tenant_id")
+  documentType            BillingDocumentType @map("document_type")
+  document                String
+  legalName               String              @map("legal_name")
+  billingEmail            String              @map("billing_email")
+  phone                   String?
+  address                 String?
+  legalRepresentativeName String?             @map("legal_representative_name")
+  legalRepresentativeCpf  String?             @map("legal_representative_cpf")
+  providerCustomerId      String?             @map("provider_customer_id")
+  updatedByUserId         String?             @map("updated_by_user_id")
+  createdAt               DateTime            @default(now()) @map("created_at")
+  updatedAt               DateTime            @updatedAt @map("updated_at")
 
   tenant        Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   updatedByUser User?  @relation("TenantBillingProfileUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)

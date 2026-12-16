@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, FileText, ShieldCheck } from 'lucide-react';
-import { SUBSCRIPTION_CONTRACT_VERSION } from '@/lib/billing';
+import { SUBSCRIPTION_CONTRACT_VERSION } from '@/lib/billing-utils';
+import { ContractDynamicHeader } from '@/components/billing/contract-dynamic-header';
 
 export default function ContratoAssinaturaPage() {
   return (
@@ -32,62 +33,86 @@ export default function ContratoAssinaturaPage() {
         <div className="mb-6 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <p>
-            Este documento consolida as condições comerciais, operacionais e de privacidade (LGPD) aplicáveis à contratação dos planos pagos do <strong>One Elo</strong>, firmado com <strong>Messias do Nascimento Júnior</strong>, inscrito no CPF sob o nº 031.938.503-57, residente em Fortaleza/CE, desenvolvedor e detentor dos direitos do software One Elo.
+            Este documento consolida as condições comerciais, operacionais e de privacidade (LGPD) aplicáveis à contratação dos planos pagos do <strong>One Elo</strong> (<em>by Lookup Labs</em>), firmado com <strong>Messias do Nascimento Júnior</strong>, inscrito no CPF sob o nº 031.938.503-57, residente em Fortaleza/CE, desenvolvedor e detentor dos direitos do software One Elo.
           </p>
         </div>
 
+        <ContractDynamicHeader />
+
         <div className="space-y-5 text-sm leading-relaxed text-slate-700">
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">1. Objeto e Licenciamento</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              1. Objeto, Licenciamento e Faixas de Membros
+            </h2>
             <p>
-              <strong>Messias do Nascimento Júnior</strong>, inscrito no CPF sob o nº 031.938.503-57, residente em Fortaleza/CE, desenvolvedor e detentor dos direitos do software One Elo (doravante denominada Contratada), concede à igreja/instituição contratante licença de uso não exclusiva, intransferível e revogável do software One Elo em nuvem (SaaS), conforme os recursos e limites do plano selecionado (Essencial ou Profissional).
+              <strong>Messias do Nascimento Júnior</strong>, inscrito no CPF sob o nº 031.938.503-57, residente em Fortaleza/CE, desenvolvedor e detentor dos direitos do software One Elo (doravante denominada CONTRATADA), concede à CONTRATANTE licença de uso não exclusiva, intransferível e revogável do software One Elo em nuvem (SaaS), conforme os recursos e limites do plano selecionado.
+            </p>
+            <p className="mt-2">
+              Os planos obedecem às faixas vigentes: Gratuito (até 50 membros ativos), Essencial (até 200 membros ativos) e Profissional (membros ilimitados), ou outra faixa contratada expressamente. Ao atingir o limite de membros ativos, apenas novos cadastros acima da cota ficam bloqueados até o upgrade, sem qualquer perda dos dados existentes.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">2. Planos, Ciclos e Pagamento</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              2. Planos, Modalidade Anual Parcelada e Pagamento
+            </h2>
             <p>
-              As assinaturas podem ser contratadas em ciclo mensal (sem fidelidade obrigatória) ou anual (com desconto promocional vigente). Os pagamentos são processados via gateway parceiro (Asaas) por PIX, Boleto Bancário ou Cartão de Crédito. A liberação dos recursos pagos ocorre após confirmação da compensação bancária.
+              As assinaturas podem ser contratadas em ciclo mensal (sem fidelidade obrigatória) ou em Plano Anual. O <strong>Plano Anual</strong> possui vigência de 12 (doze) meses, podendo ser pago à vista (via PIX, Boleto ou Cartão de Crédito) ou <strong>parcelado em até 12 parcelas mensais via cartão de crédito</strong>, mantendo a natureza de contratação anual.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">3. Ausência de Intermediação sobre Dízimos e Ofertas</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              3. Escopo de Implantação, Suporte Técnico e Consultoria Externa
+            </h2>
             <p>
-              O One Elo fornece exclusivamente ferramentas administrativas e de exibição de chave PIX própria da igreja. A plataforma <strong>não intermedeia, custodia, recebe ou retém</strong> valores de dízimos, ofertas ou doações destinados à contratante.
+              Estão inclusos na assinatura: suporte técnico remoto em dias úteis (08h às 18h, horário de Brasília) pelos canais oficiais, <strong>importação inicial única</strong> da base de membros via planilha padronizada fornecida pela igreja (prazo de até 10 dias úteis após envio válido) e <strong>1 (uma) sessão remota inicial de orientação de até 30 minutos</strong>.
+            </p>
+            <p className="mt-2">
+              Fica explícito que <strong>consultoria administrativa, desenho de processos internos, gestão operacional contínua de escalas/cadastros ou treinamentos presenciais não fazem parte da assinatura do One Elo</strong>, podendo ser contratados à parte diretamente com consultores parceiros independentes.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">4. Proteção de Dados e LGPD (Lei nº 13.709/2018)</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              4. Ausência de Intermediação sobre Dízimos e Ofertas
+            </h2>
             <p>
-              A contratante atua como Controladora dos dados de seus membros, líderes e lançamentos financeiros, cabendo à plataforma o papel de Operadora, adotando isolamento lógico multi-tenant, controles de acesso (RBAC) e trilha de auditoria.
+              O One Elo fornece exclusivamente ferramentas administrativas e de exibição de chave PIX própria da igreja. A plataforma <strong>não intermedeia, custodia, recebe ou retém</strong> valores de dízimos, ofertas ou doações destinados à CONTRATANTE.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">5. Inadimplência, Carência e Preservação de Dados</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              5. Proteção de Dados (LGPD) e Propriedade da Base
+            </h2>
+            <p>
+              Nos termos da Lei nº 13.709/2018 (LGPD), a CONTRATANTE atua como <strong>Controladora</strong> dos dados de seus membros, líderes e lançamentos financeiros, cabendo à Lookup Labs / One Elo o papel de <strong>Operadora</strong>, com isolamento lógico multi-tenant, controle de acesso (RBAC) e trilha de auditoria. A base de dados pertence integralmente à igreja, com garantia de exportação.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              6. Inadimplência, Carência e Preservação de Dados
+            </h2>
             <p>
               Em caso de atraso na renovação, é concedido prazo de carência de <strong>7 (sete) dias corridos</strong> com aviso no painel administrativo. Persistindo a pendência após a carência, a assinatura é suspensa para os limites do plano Gratuito, <strong>preservando integralmente</strong> todos os dados cadastrados até a regularização da fatura pendente.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">6. Cancelamento</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              7. Cancelamento, Arrependimento e Retenção de Dados
+            </h2>
             <p>
-              O cancelamento pode ser solicitado a qualquer momento diretamente no painel administrativo, mantendo o acesso ao plano contratado até o término do ciclo já pago, sem multas rescisórias no ciclo mensal. No ciclo anual (com desconto promocional), o cancelamento interrompe a renovação automática para o período seguinte, mantendo o acesso ativo até o encerramento dos 12 meses contratados, sem reembolso proporcional após o prazo legal de 7 (sete) dias de arrependimento. Ao fim do período pago, a conta retorna automaticamente ao plano Gratuito com preservação dos dados.
+              Fica garantido o direito de arrependimento de 7 (sete) dias corridos na primeira contratação. O cancelamento no ciclo mensal pode ser solicitado a qualquer momento sem fidelidade, mantendo o acesso até o término do ciclo já pago. No Plano Anual, o cancelamento interrompe a renovação automática para o período seguinte, mantendo o acesso ativo até o encerramento dos 12 meses contratados, sem reembolso proporcional após os 7 dias legais. Após eventual encerramento, os dados ficam disponíveis para exportação por <strong>30 (trinta) dias corridos</strong>.
             </p>
           </section>
 
           <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">7. Suporte e Disponibilidade</h2>
-            <p>
-              O suporte técnico é prestado em dias úteis, em horário comercial (08h às 18h, horário de Brasília), pelos canais oficiais da plataforma.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-1.5 text-base font-semibold text-slate-900">8. Foro</h2>
+            <h2 className="mb-1.5 text-base font-semibold text-slate-900">
+              8. Foro
+            </h2>
             <p>
               Fica eleito o foro da Comarca de Fortaleza/CE para dirimir quaisquer dúvidas oriundas deste contrato.
             </p>

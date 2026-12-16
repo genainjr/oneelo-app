@@ -23,10 +23,16 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import {
   getBillingPrice,
   getPlanCapabilities,
+  getPlanLabel,
 } from '../../common/utils/tenant-plan';
 import { SUBSCRIPTION_CONTRACT_VERSION } from './billing.constants';
+import { CONTRACT_PROVIDER_INFO } from './billing-contract.constants';
 import {
+  formatCnpj,
+  formatCpf,
+  isValidCpf,
   maskDocument,
+  normalizeDocument,
   validateAndDetectDocument,
 } from './billing-document.util';
 import { calculateUpgradeProration } from './billing-proration.util';
@@ -49,6 +55,71 @@ function toProviderCycle(cycle: BillingCycle): ProviderCycle {
 
 function formatDateIsoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
+}
+
+function formatCurrencyBrlServer(value: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value);
+}
+
+function formatWebsiteAddress(wc?: {
+  endereco?: string | null;
+  numero?: string | null;
+  bairro?: string | null;
+  cidade?: string | null;
+  estado?: string | null;
+  cep?: string | null;
+} | null): string | null {
+  if (!wc) return null;
+  const parts: string[] = [];
+  if (wc.endereco) {
+    parts.push(wc.numero ? `${wc.endereco}, ${wc.numero}` : wc.endereco);
+  }
+  if (wc.bairro) parts.push(wc.bairro);
+  if (wc.cidade || wc.estado) {
+    parts.push([wc.cidade, wc.estado].filter(Boolean).join('/'));
+  }
+  if (wc.cep) parts.push(`CEP ${wc.cep}`);
+  return parts.length > 0 ? parts.join(' — ') : null;
+}
+
+export interface ContractDocumentPreview {
+  contractVersion: string;
+  tenantSlug: string;
+  provider: typeof CONTRACT_PROVIDER_INFO;
+  contractor: {
+    legalName: string;
+    cnpj: string;
+    hasCnpj: boolean;
+    address: string;
+    hasAddress: boolean;
+    representativeName: string;
+    representativeCpf: string;
+    hasRepresentativeCpf: boolean;
+    email: string;
+  };
+  plan: {
+    plano: Plano;
+    planName: string;
+    memberLimitLabel: string;
+    billingCycle: BillingCycle | null;
+    billingCycleLabel: string;
+    priceLabel: string;
+    startDate: string | null;
+    renewalDate: string | null;
+  };
+  acceptance: {
+    subscriptionId: string | null;
+    contractVersion: string;
+    accepted: boolean;
+    acceptedAt: string | null;
+    acceptedByName: string | null;
+    acceptedByEmail: string | null;
+    acceptedIp: string | null;
+  };
+  missingFields: Array<'cnpj' | 'address' | 'representativeCpf'>;
 }
 
 @Injectable()
@@ -235,6 +306,9 @@ export class BillingService {
       legalName: string;
       billingEmail: string;
       phone?: string;
+      address?: string;
+      legalRepresentativeName?: string;
+      legalRepresentativeCpf?: string;
     },
     ip?: string,
   ) {
@@ -242,6 +316,19 @@ export class BillingService {
     const legalName = dto.legalName.trim();
     const billingEmail = dto.billingEmail.trim().toLowerCase();
     const phone = dto.phone?.trim() || null;
+    const address = dto.address?.trim() || null;
+    const legalRepresentativeName =
+      dto.legalRepresentativeName?.trim() || null;
+    let legalRepresentativeCpf: string | null = null;
+    if (dto.legalRepresentativeCpf?.trim()) {
+      const cpfDigits = normalizeDocument(dto.legalRepresentativeCpf);
+      if (!isValidCpf(cpfDigits)) {
+        throw new BadRequestException(
+          'CPF do representante legal inválido.',
+        );
+      }
+      legalRepresentativeCpf = cpfDigits;
+    }
 
     if (typeof this.prisma.tenantBillingProfile.findFirst === 'function') {
       const duplicate = await this.prisma.tenantBillingProfile.findFirst({
@@ -284,6 +371,9 @@ export class BillingService {
         legalName,
         billingEmail,
         phone,
+        address,
+        legalRepresentativeName,
+        legalRepresentativeCpf,
         providerCustomerId,
         updatedByUserId: userId,
       },
@@ -293,6 +383,13 @@ export class BillingService {
         legalName,
         billingEmail,
         phone,
+        ...(dto.address !== undefined ? { address } : {}),
+        ...(dto.legalRepresentativeName !== undefined
+          ? { legalRepresentativeName }
+          : {}),
+        ...(dto.legalRepresentativeCpf !== undefined
+          ? { legalRepresentativeCpf }
+          : {}),
         providerCustomerId,
         updatedByUserId: userId,
       },
@@ -336,6 +433,160 @@ export class BillingService {
       contractVersion: SUBSCRIPTION_CONTRACT_VERSION,
       accepted: Boolean(acceptance),
       acceptedAt: acceptance?.contractAcceptedAt?.toISOString() ?? null,
+    };
+  }
+
+  async getContractDocumentPreview(
+    tenantId: string,
+    userId: string,
+  ): Promise<ContractDocumentPreview> {
+    const [tenant, profile, subscription, acceptance, websiteConfig, currentUser] =
+      await Promise.all([
+        this.prisma.tenant.findUnique({
+          where: { id: tenantId },
+          select: {
+            id: true,
+            nome: true,
+            slug: true,
+            plano: true,
+            limiteMembros: true,
+            email: true,
+          },
+        }),
+        this.prisma.tenantBillingProfile.findUnique({
+          where: { tenantId },
+        }),
+        this.prisma.tenantSubscription.findUnique({
+          where: { tenantId },
+        }),
+        this.prisma.subscriptionContractAcceptance.findFirst({
+          where: { tenantId },
+          orderBy: { contractAcceptedAt: 'desc' },
+          include: {
+            acceptedByUser: { select: { nome: true, email: true } },
+          },
+        }),
+        typeof this.prisma.tenantWebsiteConfig?.findUnique === 'function'
+          ? this.prisma.tenantWebsiteConfig.findUnique({
+              where: { tenantId },
+              select: {
+                endereco: true,
+                numero: true,
+                bairro: true,
+                cidade: true,
+                estado: true,
+                cep: true,
+              },
+            })
+          : Promise.resolve(null),
+        typeof this.prisma.user?.findUnique === 'function'
+          ? this.prisma.user.findUnique({
+              where: { id: userId },
+              select: {
+                nome: true,
+                email: true,
+                membro: { select: { cpf: true } },
+              },
+            })
+          : Promise.resolve(null),
+      ]);
+
+    if (!tenant) {
+      throw new NotFoundException('Tenant não encontrado.');
+    }
+
+    const effectivePlano = subscription?.plano ?? tenant.plano;
+    const caps = getPlanCapabilities(effectivePlano, tenant.limiteMembros);
+    const hasCnpj = profile?.documentType === 'CNPJ';
+    const cnpj = hasCnpj
+      ? formatCnpj(profile?.document)
+      : 'A informar no cadastro institucional';
+
+    const resolvedAddress =
+      profile?.address?.trim() || formatWebsiteAddress(websiteConfig);
+    const hasAddress = Boolean(resolvedAddress);
+
+    const rawRepCpf =
+      profile?.legalRepresentativeCpf ||
+      (profile?.documentType === 'CPF' ? profile.document : null) ||
+      currentUser?.membro?.cpf ||
+      null;
+    const hasRepresentativeCpf = Boolean(
+      rawRepCpf && isValidCpf(normalizeDocument(rawRepCpf)),
+    );
+
+    const missingFields: Array<'cnpj' | 'address' | 'representativeCpf'> = [];
+    if (!hasCnpj) missingFields.push('cnpj');
+    if (!hasAddress) missingFields.push('address');
+    if (!hasRepresentativeCpf) missingFields.push('representativeCpf');
+
+    const cycle = subscription?.billingCycle ?? null;
+    const price = cycle ? getBillingPrice(effectivePlano, cycle) : 0;
+    const billingCycleLabel =
+      cycle === BillingCycle.ANUAL
+        ? 'Anual (à vista ou parcelado em até 12x no cartão)'
+        : cycle === BillingCycle.MENSAL
+          ? 'Mensal (sem fidelidade)'
+          : 'Gratuito';
+    const priceLabel =
+      cycle === BillingCycle.ANUAL
+        ? `${formatCurrencyBrlServer(price)}/ano`
+        : cycle === BillingCycle.MENSAL
+          ? `${formatCurrencyBrlServer(price)}/mês`
+          : 'R$ 0,00';
+
+    return {
+      contractVersion: SUBSCRIPTION_CONTRACT_VERSION,
+      tenantSlug: tenant.slug,
+      provider: CONTRACT_PROVIDER_INFO,
+      contractor: {
+        legalName: profile?.legalName || tenant.nome,
+        cnpj,
+        hasCnpj,
+        address: resolvedAddress || 'A informar no cadastro institucional',
+        hasAddress,
+        representativeName:
+          profile?.legalRepresentativeName ||
+          acceptance?.acceptedByUser?.nome ||
+          currentUser?.nome ||
+          'Administrador da Igreja',
+        representativeCpf: hasRepresentativeCpf
+          ? formatCpf(rawRepCpf)
+          : 'Não informado',
+        hasRepresentativeCpf,
+        email:
+          profile?.billingEmail ||
+          tenant.email ||
+          currentUser?.email ||
+          'Não informado',
+      },
+      plan: {
+        plano: effectivePlano,
+        planName: getPlanLabel(effectivePlano),
+        memberLimitLabel:
+          caps.maxActiveMembers === null
+            ? 'Membros ilimitados'
+            : `Até ${caps.maxActiveMembers} membros ativos`,
+        billingCycle: cycle,
+        billingCycleLabel,
+        priceLabel,
+        startDate: subscription?.createdAt?.toISOString() ?? null,
+        renewalDate:
+          (
+            subscription?.currentPeriodEnd ?? subscription?.nextDueDate
+          )?.toISOString() ?? null,
+      },
+      acceptance: {
+        subscriptionId: subscription?.id ?? null,
+        contractVersion:
+          acceptance?.contractVersion ?? SUBSCRIPTION_CONTRACT_VERSION,
+        accepted: Boolean(acceptance),
+        acceptedAt: acceptance?.contractAcceptedAt?.toISOString() ?? null,
+        acceptedByName: acceptance?.acceptedByUser?.nome ?? null,
+        acceptedByEmail: acceptance?.acceptedByUser?.email ?? null,
+        acceptedIp: acceptance?.contractAcceptedIp ?? null,
+      },
+      missingFields,
     };
   }
 

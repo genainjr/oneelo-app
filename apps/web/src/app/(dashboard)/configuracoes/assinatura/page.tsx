@@ -8,6 +8,8 @@ import { PageHeader } from '@/components/app/page-header';
 import {
   cancelBillingSubscription,
   changeBillingPlan,
+  downloadBillingContractPdf,
+  getBillingContractPreview,
   getBillingContractStatus,
   getBillingProfile,
   getSubscriptionSummary,
@@ -25,6 +27,7 @@ import type {
   BillingCycle,
   BillingInvoice,
   BillingProfile,
+  ContractDocumentPreview,
   Plano,
   SubscriptionSummary,
 } from '@/types';
@@ -40,9 +43,12 @@ export default function AssinaturaConfiguracaoPage() {
   );
   const [summary, setSummary] = useState<SubscriptionSummary | null>(null);
   const [profile, setProfile] = useState<BillingProfile | null>(null);
+  const [contractPreview, setContractPreview] =
+    useState<ContractDocumentPreview | null>(null);
   const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [loadingPlan, setLoadingPlan] = useState<Plano | null>(null);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
@@ -64,10 +70,11 @@ export default function AssinaturaConfiguracaoPage() {
   const loadData = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
     try {
-      const [subData, profData, invData] = await Promise.all([
+      const [subData, profData, invData, previewData] = await Promise.all([
         getSubscriptionSummary(),
         getBillingProfile(),
         listBillingInvoices(1, 15),
+        getBillingContractPreview().catch(() => null),
       ]);
 
       const isNowPending =
@@ -105,6 +112,7 @@ export default function AssinaturaConfiguracaoPage() {
 
       setSummary(subData);
       setProfile(profData);
+      setContractPreview(previewData);
       setInvoices(invData.items);
     } catch (err) {
       setFeedback({
@@ -319,6 +327,23 @@ export default function AssinaturaConfiguracaoPage() {
     }
   };
 
+  const handleDownloadContractPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      await downloadBillingContractPdf();
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Erro ao baixar o contrato em PDF.',
+      });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   if (authLoading || (!user && loading)) {
     return (
       <div className="p-6 text-sm text-muted-foreground">Carregando...</div>
@@ -338,18 +363,30 @@ export default function AssinaturaConfiguracaoPage() {
 
       {feedback && (
         <div
-          className={`flex items-start gap-2.5 rounded-xl border p-3.5 text-xs ${
+          className={`flex flex-wrap items-center justify-between gap-2.5 rounded-xl border p-3.5 text-xs ${
             feedback.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-red-200 bg-red-50 text-red-800'
           }`}
         >
-          {feedback.type === 'success' ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          ) : (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div className="flex items-start gap-2.5">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+          {feedback.type === 'success' && (
+            <button
+              type="button"
+              disabled={downloadingPdf}
+              onClick={handleDownloadContractPdf}
+              className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/60 disabled:opacity-50"
+            >
+              {downloadingPdf ? 'Gerando PDF...' : 'Baixar Contrato (PDF)'}
+            </button>
           )}
-          <span>{feedback.text}</span>
         </div>
       )}
 
@@ -361,6 +398,9 @@ export default function AssinaturaConfiguracaoPage() {
         <>
           <SubscriptionOverviewCard
             summary={summary}
+            missingContractFields={contractPreview?.missingFields ?? []}
+            downloadingPdf={downloadingPdf}
+            onDownloadContractPdf={handleDownloadContractPdf}
             onCancelClick={() => setCancelModalOpen(true)}
             onUndoCancelClick={handleUndoCancel}
             actionLoading={actionLoading}

@@ -5,7 +5,9 @@ import {
   CalendarClock,
   CheckCircle2,
   Crown,
+  Download,
   ExternalLink,
+  Loader2,
   RefreshCw,
   ShieldAlert,
   Users,
@@ -18,6 +20,9 @@ import type { SubscriptionSummary } from '@/types';
 
 interface SubscriptionOverviewCardProps {
   summary: SubscriptionSummary;
+  missingContractFields?: Array<'cnpj' | 'address' | 'representativeCpf'>;
+  downloadingPdf?: boolean;
+  onDownloadContractPdf: () => void;
   onCancelClick: () => void;
   onUndoCancelClick: () => void;
   actionLoading?: boolean;
@@ -96,6 +101,9 @@ function UsageBar({
 
 export function SubscriptionOverviewCard({
   summary,
+  missingContractFields = [],
+  downloadingPdf = false,
+  onDownloadContractPdf,
   onCancelClick,
   onUndoCancelClick,
   actionLoading = false,
@@ -133,6 +141,20 @@ export function SubscriptionOverviewCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={downloadingPdf}
+            onClick={onDownloadContractPdf}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-50"
+          >
+            {downloadingPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Baixar Contrato (PDF)
+          </button>
+
           {summary.pendingInvoice?.invoiceUrl && (
             <a
               href={summary.pendingInvoice.invoiceUrl}
@@ -236,6 +258,29 @@ export function SubscriptionOverviewCard({
           icon={Layers}
         />
       </div>
+
+      {missingContractFields.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-900">
+          <span>
+            Para emitir o contrato em PDF completo, informe os dados pendentes da igreja (
+            {[
+              missingContractFields.includes('cnpj') && 'CNPJ',
+              missingContractFields.includes('address') && 'endereço',
+              missingContractFields.includes('representativeCpf') &&
+                'CPF do representante legal',
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            ).
+          </span>
+          <a
+            href="#dados-cobranca"
+            className="font-semibold text-amber-950 underline hover:opacity-80"
+          >
+            Completar dados abaixo
+          </a>
+        </div>
+      )}
     </div>
   );
 }

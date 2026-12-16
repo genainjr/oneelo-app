@@ -80,3 +80,15 @@ export function maskDocument(digits: string): string {
   }
   return '***';
 }
+
+export function formatCpf(raw?: string | null): string {
+  const clean = normalizeDocument(raw ?? '');
+  if (clean.length !== 11) return raw?.trim() || 'Não informado';
+  return `${clean.slice(0, 3)}.${clean.slice(3, 6)}.${clean.slice(6, 9)}-${clean.slice(9)}`;
+}
+
+export function formatCnpj(raw?: string | null): string {
+  const clean = normalizeDocument(raw ?? '');
+  if (clean.length !== 14) return raw?.trim() || 'A informar no cadastro institucional';
+  return `${clean.slice(0, 2)}.${clean.slice(2, 5)}.${clean.slice(5, 8)}/${clean.slice(8, 12)}-${clean.slice(12)}`;
+}
