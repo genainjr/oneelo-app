@@ -160,7 +160,7 @@ export default function ResetPasswordPage() {
             <div
               className={
                 isChurchBranded
-                  ? 'flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--site-accent-border)] bg-[var(--site-accent-soft)] text-[var(--site-accent-text)]'
+                  ? 'flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--site-accent-border)] bg-[var(--site-accent-tint)] text-[var(--site-accent-text)]'
                   : 'flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-700'
               }
             >
@@ -231,7 +231,7 @@ export default function ResetPasswordPage() {
               href={forgotHref}
               className={
                 isChurchBranded
-                  ? 'flex w-full items-center justify-center rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90'
+                  ? 'flex w-full items-center justify-center rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-accent-foreground)] transition hover:bg-[var(--site-accent-hover)]'
                   : 'flex w-full items-center justify-center rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800'
               }
             >
@@ -265,7 +265,7 @@ export default function ResetPasswordPage() {
               href={loginHref}
               className={
                 isChurchBranded
-                  ? 'flex w-full items-center justify-center rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90'
+                  ? 'flex w-full items-center justify-center rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-accent-foreground)] transition hover:bg-[var(--site-accent-hover)]'
                   : 'flex w-full items-center justify-center rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800'
               }
             >
@@ -365,7 +365,7 @@ export default function ResetPasswordPage() {
               disabled={submitting}
               className={
                 isChurchBranded
-                  ? 'flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60'
+                  ? 'flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--site-accent)] px-4 py-2.5 text-sm font-semibold text-[var(--site-accent-foreground)] transition hover:bg-[var(--site-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60'
                   : 'flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60'
               }
             >
