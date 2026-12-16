@@ -31,6 +31,9 @@ import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
 import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { AdminPasswordRecoveryDto } from './dto/admin-password-recovery.dto';
 import type { Response, Request } from 'express';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -662,5 +665,48 @@ export class AuthController {
     @Req() req: Request,
   ) {
     return this.authService.deleteUser(id, actor.tenantId!, actor.sub, getClientIp(req));
+  }
+
+  @Public()
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Solicita recuperação de senha por e-mail ou telefone' })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @Public()
+  @Get('reset-password/:token')
+  @ApiOperation({ summary: 'Valida token de redefinição de senha' })
+  async validatePasswordResetToken(@Param('token') token: string) {
+    return this.authService.validatePasswordResetToken(token);
+  }
+
+  @Public()
+  @Post('reset-password/:token')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Redefine a senha usando token temporário' })
+  async resetPassword(
+    @Param('token') token: string,
+    @Body() dto: ResetPasswordDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.resetPassword(token, dto, getClientIp(req));
+  }
+
+  @Post('users/:id/password-recovery')
+  @UseGuards(JwtAuthGuard)
+  @Roles(Role.ADMIN, Role.STAFF, Role.SUPER_ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Dispara recuperação de senha / gera link temporário (Admin/Staff)' })
+  async triggerAdminPasswordRecovery(
+    @Param('id') id: string,
+    @Body() dto: AdminPasswordRecoveryDto,
+    @CurrentUser() actor: JwtPayload,
+    @Req() req: Request,
+  ) {
+    return this.authService.triggerAdminPasswordRecovery(id, actor, dto, getClientIp(req));
   }
 }

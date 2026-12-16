@@ -346,16 +346,28 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
 
           {/* Senha */}
           <div>
-            <label
-              htmlFor="senha"
-              className={
-                isChurchBranded
-                  ? 'mb-1.5 block text-sm font-medium text-zinc-300'
-                  : 'mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-700'
-              }
-            >
-              {t('password')}
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="senha"
+                className={
+                  isChurchBranded
+                    ? 'block text-sm font-medium text-zinc-300'
+                    : 'block text-xs font-semibold uppercase tracking-wider text-slate-700'
+                }
+              >
+                {t('password')}
+              </label>
+              <Link
+                href="/forgot-password"
+                className={
+                  isChurchBranded
+                    ? 'text-xs font-medium text-[var(--site-accent-text)] hover:underline'
+                    : 'text-xs font-semibold text-blue-700 hover:text-blue-800 hover:underline'
+                }
+              >
+                Esqueci minha senha
+              </Link>
+            </div>
             <div className="relative">
               <input
                 id="senha"

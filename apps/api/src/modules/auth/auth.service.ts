@@ -6,6 +6,7 @@ import {
   ConflictException,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -26,6 +27,10 @@ import { UpdateLoginPhoneDto } from './dto/update-login-phone.dto';
 import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto';
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
 import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { AdminPasswordRecoveryDto } from './dto/admin-password-recovery.dto';
+import { buildPasswordResetLink } from './password-reset-link';
 import { resolveNormalizedTenantTheme } from './tenant-theme.constants';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
@@ -2304,5 +2309,346 @@ export class AuthService {
     });
 
     return updated;
+  }
+
+  private readonly passwordResetLogger = new Logger('PasswordReset');
+  private readonly passwordResetTokenTtlMs = 30 * 60 * 1000;
+
+  private hashPasswordResetToken(token: string) {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private createPasswordResetToken() {
+    const token = randomBytes(32).toString('hex');
+    const now = new Date();
+
+    return {
+      token,
+      tokenHash: this.hashPasswordResetToken(token),
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + this.passwordResetTokenTtlMs),
+    };
+  }
+
+  private buildPasswordResetLink(token: string) {
+    return buildPasswordResetLink(
+      token,
+      this.configService.get<string>('CORS_ORIGIN'),
+      this.configService.get<string>('NODE_ENV'),
+    );
+  }
+
+  private async sendPasswordResetEmail(params: {
+    to: string;
+    nome: string;
+    resetLink: string;
+    tenantNome?: string | null;
+  }): Promise<boolean> {
+    const resendApiKey = this.configService.get<string>('RESEND_API_KEY')?.trim();
+    const fromEmail =
+      this.configService.get<string>('EMAIL_FROM')?.trim() ||
+      'One Elo <noreply@oneelo.com.br>';
+    const churchLabel = params.tenantNome?.trim() || 'One Elo';
+
+    if (!resendApiKey) {
+      this.passwordResetLogger.log(
+        `[DEV/NO-PROVIDER] Link de redefinição para ${params.to} (${churchLabel}): ${params.resetLink}`,
+      );
+      return false;
+    }
+
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [params.to],
+          subject: `Redefinição de senha · ${churchLabel}`,
+          html: `
+            <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #0f172a;">
+              <h2>Olá, ${params.nome}!</h2>
+              <p>Recebemos uma solicitação para redefinir sua senha de acesso em <strong>${churchLabel}</strong>.</p>
+              <p>Clique no botão abaixo para criar uma nova senha. Este link expira em <strong>30 minutos</strong>.</p>
+              <p style="margin: 24px 0;">
+                <a href="${params.resetLink}" style="background-color: #1d4ed8; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">
+                  Redefinir minha senha
+                </a>
+              </p>
+              <p style="font-size: 13px; color: #64748b;">Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.</p>
+            </div>
+          `,
+        }),
+      });
+
+      if (!response.ok) {
+        this.passwordResetLogger.warn(
+          `Falha ao enviar e-mail de redefinição para ${params.to}: HTTP ${response.status}`,
+        );
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      this.passwordResetLogger.warn(
+        `Erro ao enviar e-mail de redefinição para ${params.to}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const identifier = dto.identifier.trim();
+    const neutralResponse = {
+      message:
+        'Se existir uma conta correspondente, enviaremos as instruções de recuperação. Caso sua conta não tenha e-mail cadastrado, solicite o link de redefinição à administração da igreja.',
+    };
+
+    if (!identifier) {
+      return neutralResponse;
+    }
+
+    const isEmail = identifier.includes('@');
+    let where: Prisma.UserWhereInput;
+
+    if (isEmail) {
+      where = { email: { equals: identifier, mode: 'insensitive' } };
+    } else {
+      const candidates = buildLoginPhoneCandidates(identifier);
+      if (candidates.length === 0) {
+        return neutralResponse;
+      }
+      where = { telefoneLogin: { in: candidates } };
+    }
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        ...where,
+        ativo: true,
+      },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        tenant: {
+          select: {
+            nome: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.email?.trim()) {
+      return neutralResponse;
+    }
+
+    const resetToken = this.createPasswordResetToken();
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: resetToken.tokenHash,
+        passwordResetCreatedAt: resetToken.createdAt,
+        passwordResetExpiresAt: resetToken.expiresAt,
+      },
+    });
+
+    const resetLink = this.buildPasswordResetLink(resetToken.token);
+    await this.sendPasswordResetEmail({
+      to: user.email,
+      nome: user.nome,
+      resetLink,
+      tenantNome: user.tenant?.nome,
+    });
+
+    return neutralResponse;
+  }
+
+  async validatePasswordResetToken(token: string) {
+    const tokenHash = this.hashPasswordResetToken(token);
+    const now = new Date();
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { gt: now },
+        ativo: true,
+      },
+      select: {
+        id: true,
+        passwordResetExpiresAt: true,
+        tenant: {
+          select: {
+            nome: true,
+            slug: true,
+            logoUrl: true,
+            themePalette: true,
+            primaryColor: true,
+          },
+        },
+      },
+    });
+
+    if (!user) {
+      throw new BadRequestException(
+        'Este link de redefinição expirou ou é inválido.',
+      );
+    }
+
+    return {
+      valid: true,
+      expiresAt: user.passwordResetExpiresAt,
+      tenant: user.tenant,
+    };
+  }
+
+  async resetPassword(token: string, dto: ResetPasswordDto, ip?: string) {
+    if (dto.novaSenha !== dto.confirmarSenha) {
+      throw new BadRequestException(
+        'A confirmação não confere com a nova senha.',
+      );
+    }
+
+    const tokenHash = this.hashPasswordResetToken(token);
+    const now = new Date();
+
+    const user = await this.prisma.user.findFirst({
+      where: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { gt: now },
+        ativo: true,
+      },
+      select: {
+        id: true,
+        tenantId: true,
+      },
+    });
+
+    if (!user) {
+      throw new BadRequestException(
+        'Este link de redefinição expirou ou é inválido.',
+      );
+    }
+
+    const senhaHash = await bcrypt.hash(dto.novaSenha, 10);
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        senhaHash,
+        passwordResetTokenHash: null,
+        passwordResetCreatedAt: null,
+        passwordResetExpiresAt: null,
+      },
+    });
+
+    if (user.tenantId) {
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId: user.tenantId,
+          userId: user.id,
+          entidade: 'User',
+          entidadeId: user.id,
+          acao: AcaoAuditoria.ATUALIZAR,
+          ipAddress: ip ?? null,
+          payloadAfter: {
+            evento: 'PASSWORD_RESET_COMPLETED',
+          },
+        },
+      });
+    }
+
+    return {
+      message: 'Senha redefinida com sucesso.',
+    };
+  }
+
+  async triggerAdminPasswordRecovery(
+    targetUserId: string,
+    actor: JwtPayload,
+    dto: AdminPasswordRecoveryDto,
+    ip?: string,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: {
+        id: true,
+        nome: true,
+        email: true,
+        tenantId: true,
+        ativo: true,
+        tenant: {
+          select: {
+            nome: true,
+          },
+        },
+      },
+    });
+
+    if (!user || !user.ativo) {
+      throw new NotFoundException('Usuário não encontrado ou inativo.');
+    }
+
+    if (
+      actor.role !== Role.SUPER_ADMIN &&
+      (!actor.tenantId || user.tenantId !== actor.tenantId)
+    ) {
+      throw new ForbiddenException(
+        'Você não tem permissão para recuperar a senha deste usuário.',
+      );
+    }
+
+    const resetToken = this.createPasswordResetToken();
+
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordResetTokenHash: resetToken.tokenHash,
+        passwordResetCreatedAt: resetToken.createdAt,
+        passwordResetExpiresAt: resetToken.expiresAt,
+      },
+    });
+
+    const resetLink = this.buildPasswordResetLink(resetToken.token);
+    const hasEmail = Boolean(user.email?.trim());
+    let emailSent = false;
+
+    if (dto.sendEmail !== false && hasEmail) {
+      emailSent = await this.sendPasswordResetEmail({
+        to: user.email,
+        nome: user.nome,
+        resetLink,
+        tenantNome: user.tenant?.nome,
+      });
+    }
+
+    if (user.tenantId) {
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId: user.tenantId,
+          userId: actor.sub,
+          entidade: 'User',
+          entidadeId: user.id,
+          acao: AcaoAuditoria.ATUALIZAR,
+          ipAddress: ip ?? null,
+          payloadAfter: {
+            evento: 'ADMIN_PASSWORD_RECOVERY_TRIGGERED',
+            targetUserId: user.id,
+            emailSent,
+            hasEmail,
+          },
+        },
+      });
+    }
+
+    return {
+      resetLink,
+      expiresAt: resetToken.expiresAt,
+      emailSent,
+      hasEmail,
+    };
   }
 }

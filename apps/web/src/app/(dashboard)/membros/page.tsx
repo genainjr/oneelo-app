@@ -14,7 +14,8 @@ import { SolicitacoesTriagemTab } from '@/components/app/solicitacoes-triagem-ta
 import { PromoteVisitanteModal } from '@/components/app/promote-visitante-modal';
 import { CreateMembroUserModal } from '@/components/app/create-membro-user-modal';
 import { WelcomeActivationModal } from '@/components/app/welcome-activation-modal';
-import { Users, Inbox, UserCheck, UserPlus, Link2, Loader2, Lock } from 'lucide-react';
+import { PasswordRecoveryModal } from '@/components/app/password-recovery-modal';
+import { Users, Inbox, UserCheck, UserPlus, Link2, Loader2, Lock, KeyRound } from 'lucide-react';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { FilterShell, FilterActions } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
@@ -137,6 +138,7 @@ export default function MembrosPage() {
   const isAdmin = user?.role === 'ADMIN';
   const canCreateUser = user?.role === 'ADMIN' || user?.role === 'STAFF';
   const [creatingUserMembro, setCreatingUserMembro] = useState<Membro | null>(null);
+  const [recoveryMembro, setRecoveryMembro] = useState<Membro | null>(null);
   const canImportSpreadsheet = planCaps?.memberImportSpreadsheet ?? true;
   const canMemberCardIndividual = planCaps?.memberCardIndividual ?? true;
   const canMemberCardBatchA4 = planCaps?.memberCardBatchA4 ?? true;
@@ -549,6 +551,16 @@ export default function MembrosPage() {
               title="Criar Usuário"
             >
               <UserPlus className="w-4 h-4" />
+            </button>
+          )}
+          {m.user && canCreateUser && (
+            <button
+              type="button"
+              onClick={() => setRecoveryMembro(m)}
+              className="p-2 border border-blue-200 hover:border-blue-300 rounded-xl text-blue-700 bg-blue-50 transition-all hover:bg-blue-100 flex items-center justify-center"
+              title="Recuperação de Acesso / Redefinir Senha"
+            >
+              <KeyRound className="w-4 h-4" />
             </button>
           )}
           {m.user?.status === 'PENDING' && m.user?.role === 'BASIC' && (
@@ -1299,6 +1311,17 @@ export default function MembrosPage() {
         />
       )}
 
+      {recoveryMembro?.user && (
+        <PasswordRecoveryModal
+          isOpen={Boolean(recoveryMembro)}
+          onClose={() => setRecoveryMembro(null)}
+          userId={recoveryMembro.user.id}
+          nome={recoveryMembro.nome}
+          email={recoveryMembro.user.email}
+          whatsapp={recoveryMembro.whatsapp}
+        />
+      )}
+
       <ConfirmDialog
         isOpen={!!pendingDeleteMembro}
         title={t('deleteTooltip')}
@@ -1350,6 +1373,17 @@ export default function MembrosPage() {
         onConfirm={confirmDeleteMembro}
         onCancel={() => setPendingDeleteMembro(null)}
       />
+
+      {recoveryMembro?.user && (
+        <PasswordRecoveryModal
+          isOpen={Boolean(recoveryMembro)}
+          onClose={() => setRecoveryMembro(null)}
+          userId={recoveryMembro.user.id}
+          nome={recoveryMembro.nome}
+          email={recoveryMembro.user.email}
+          whatsapp={recoveryMembro.whatsapp}
+        />
+      )}
 
       <ConfirmDialog
         isOpen={isBulkDeleteConfirmOpen}
