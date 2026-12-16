@@ -13,13 +13,13 @@ import { FilterActions, FilterShell } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
 import { useFilterState } from '@/hooks/use-filter-state';
 import { includesNormalizedText } from '@/lib/utils';
-import { MembroSearchCombobox, MembroOption } from '@/components/app/membro-search-combobox';
+import { getMembroPrintName } from '@/components/app/membro-search-combobox';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { ModalShell, ModalError, ModalFooter } from '@/components/app/modal-shell';
 import { TabsShell, TabPanel } from '@/components/app/tabs-shell';
 import { InputField, TextareaField, CheckboxField } from '@/components/app/form-field';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
-import { Pencil, Trash2, MapPin, Users, ListChecks } from 'lucide-react';
+import { Pencil, Trash2, MapPin, Users, ListChecks, Search, UserPlus, X } from 'lucide-react';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { api } from '@/lib/api';
 import { isPlanRestrictionError } from '@/lib/plans-catalog';
@@ -125,10 +125,11 @@ export default function MinisteriosPage() {
   const [savingFuncoesMembro, setSavingFuncoesMembro] = useState<string | null>(null);
 
   const [allMembros, setAllMembros] = useState<Membro[]>([]);
-  const [selectedMembroToAdd, setSelectedMembroToAdd] = useState('');
+  const [selectedMembroIds, setSelectedMembroIds] = useState<string[]>([]);
   const [membroSearchToAdd, setMembroSearchToAdd] = useState('');
   const [selectedRoleToAdd, setSelectedRoleToAdd] = useState<MinistryRole>('MEMBER');
   const [podeSerEscaladoToAdd, setPodeSerEscaladoToAdd] = useState(true);
+  const [submittingMembros, setSubmittingMembros] = useState(false);
 
   const [funcoesConfig, setFuncoesConfig] = useState<MinisterioFuncaoConfig[]>([]);
   const [churchSegments, setChurchSegments] = useState<SegmentoCulto[]>([]);
@@ -384,34 +385,40 @@ export default function MinisteriosPage() {
   }
 
   async function handleAddMembro() {
-    if (!selectedMembroToAdd || !selectedMinisterio) return;
-    const addedMembroId = selectedMembroToAdd;
+    if (selectedMembroIds.length === 0 || !selectedMinisterio) return;
+    const addedIds = [...selectedMembroIds];
+    setSubmittingMembros(true);
     setFeedback(null);
     try {
       const roleToAdd = canManage || selectedRoleToAdd !== 'LEADER'
         ? selectedRoleToAdd
         : 'MEMBER';
 
-      await addMembro(
-        selectedMinisterio.id,
-        addedMembroId,
-        roleToAdd,
-        detailedInfo?.usaEscalas ? podeSerEscaladoToAdd : true,
-        { refetch: false },
-      );
-      setSelectedMembroToAdd('');
+      for (const membroId of addedIds) {
+        await addMembro(
+          selectedMinisterio.id,
+          membroId,
+          roleToAdd,
+          detailedInfo?.usaEscalas ? podeSerEscaladoToAdd : true,
+          { refetch: false },
+        );
+      }
+      setSelectedMembroIds([]);
       setMembroSearchToAdd('');
       setSelectedRoleToAdd('MEMBER');
       setPodeSerEscaladoToAdd(true);
       await refreshMinisterioDetails(selectedMinisterio.id);
       if (!canManage) {
-        setAllMembros((prev) => prev.filter((m) => m.id !== addedMembroId));
+        const addedSet = new Set(addedIds);
+        setAllMembros((prev) => prev.filter((m) => !addedSet.has(m.id)));
       }
-      if (addedMembroId === currentUser?.membro?.id) {
+      if (currentUser?.membro?.id && addedIds.includes(currentUser.membro.id)) {
         void refreshUser();
       }
     } catch (err: unknown) {
       setFeedback({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setSubmittingMembros(false);
     }
   }
 
@@ -507,11 +514,43 @@ export default function MinisteriosPage() {
     });
   }
 
-  const membersOptions = allMembros.filter(
-    (m) => !detailedInfo?.membros?.some((dm) => dm.membroId === m.id)
-  );
-  const selectedMemberOptionToAdd =
-    (membersOptions.find((m) => m.id === selectedMembroToAdd) as MembroOption | undefined) ?? null;
+  const availableMembers = allMembros
+    .filter((m) => !detailedInfo?.membros?.some((dm) => dm.membroId === m.id))
+    .sort((a, b) =>
+      getMembroPrintName(a).localeCompare(getMembroPrintName(b), 'pt-BR', {
+        sensitivity: 'base',
+      }),
+    );
+  const filteredAvailableMembers = membroSearchToAdd.trim()
+    ? availableMembers.filter((m) =>
+        includesNormalizedText(getMembroPrintName(m), membroSearchToAdd),
+      )
+    : availableMembers;
+  const selectedIdSet = new Set(selectedMembroIds);
+
+  function toggleMembroSelection(id: string) {
+    setSelectedMembroIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }
+
+  function selectAllFiltered() {
+    const filteredIds = filteredAvailableMembers.map((m) => m.id);
+    setSelectedMembroIds((prev) => Array.from(new Set([...prev, ...filteredIds])));
+  }
+
+  const MINISTRY_ROLE_ORDER: Record<MinistryRole, number> = {
+    LEADER: 0,
+    ASSISTANT_LEADER: 1,
+    MEMBER: 2,
+  };
+  const sortedMinisterioMembers = [...(detailedInfo?.membros ?? [])].sort((a, b) => {
+    const roleDiff = (MINISTRY_ROLE_ORDER[a.role] ?? 9) - (MINISTRY_ROLE_ORDER[b.role] ?? 9);
+    if (roleDiff !== 0) return roleDiff;
+    return (a.membro?.nome ?? '').localeCompare(b.membro?.nome ?? '', 'pt-BR', {
+      sensitivity: 'base',
+    });
+  });
 
   return (
     <div className="p-6 space-y-6">
@@ -836,86 +875,173 @@ export default function MinisteriosPage() {
 
             {/* ─── Tab Membros ─── */}
             <TabPanel id="membros" activeId={modalTab}>
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {canManageSelectedMinisterio && (
-                  <div className="rounded-2xl border border-gray-150 bg-gray-50 p-4">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <MembroSearchCombobox
-                          label={t('members.add')}
-                          placeholder="Buscar membro pelo nome..."
-                          loading={loadingDetails}
-                          options={membersOptions}
-                          selected={selectedMemberOptionToAdd}
-                          search={membroSearchToAdd}
-                          emptyMessage="Nenhum membro disponivel encontrado."
-                          selectedPrefix="Selecionado"
-                          onSearchChange={(value) => { setMembroSearchToAdd(value); setSelectedMembroToAdd(''); }}
-                          onSelect={(membro) => { setSelectedMembroToAdd(membro.id); setMembroSearchToAdd(membro.nome); }}
-                          onClear={() => { setSelectedMembroToAdd(''); setMembroSearchToAdd(''); }}
-                        />
+                  <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50/70 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-gray-700">
+                        {t('members.add')}
+                      </p>
+                      <div className="flex items-center gap-2 text-xs">
+                        {selectedMembroIds.length > 0 && (
+                          <span className="rounded-full bg-brand/10 px-2.5 py-0.5 font-semibold text-brand">
+                            {selectedMembroIds.length}{' '}
+                            {selectedMembroIds.length === 1 ? 'selecionado' : 'selecionados'}
+                          </span>
+                        )}
+                        {filteredAvailableMembers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={selectAllFiltered}
+                            className="font-medium text-brand hover:underline"
+                          >
+                            Selecionar visíveis
+                          </button>
+                        )}
+                        {selectedMembroIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMembroIds([])}
+                            className="font-medium text-gray-500 hover:text-gray-700 hover:underline"
+                          >
+                            Limpar
+                          </button>
+                        )}
                       </div>
-                      <div className="w-full space-y-1 lg:w-44 lg:flex-none">
-                        <label htmlFor="add-role" className="text-xs font-bold text-gray-500 uppercase">{t('members.role')}</label>
-                        <select
-                          id="add-role"
-                          value={selectedRoleToAdd}
-                          onChange={(e) => setSelectedRoleToAdd(e.target.value as MinistryRole)}
-                          className="w-full px-3 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-accent-ring"
+                    </div>
+
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={membroSearchToAdd}
+                        onChange={(e) => setMembroSearchToAdd(e.target.value)}
+                        placeholder={loadingDetails ? 'Carregando membros...' : 'Buscar membro pelo nome...'}
+                        disabled={loadingDetails}
+                        className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:bg-gray-100"
+                      />
+                      {membroSearchToAdd && (
+                        <button
+                          type="button"
+                          onClick={() => setMembroSearchToAdd('')}
+                          aria-label="Limpar busca"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600"
                         >
-                          <option value="MEMBER">{t('members.roles.MEMBER')}</option>
-                          <option value="ASSISTANT_LEADER">{t('members.roles.ASSISTANT_LEADER')}</option>
-                          {canManage && <option value="LEADER">{t('members.roles.LEADER')}</option>}
-                        </select>
-                      </div>
-                      {detailedInfo?.usaEscalas && (
-                        <label className="flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600">
-                          <input type="checkbox" checked={podeSerEscaladoToAdd} onChange={(event) => setPodeSerEscaladoToAdd(event.target.checked)} className="h-4 w-4 rounded border-gray-300 accent-accent-ring text-accent-ink focus:ring-accent-ring" />
-                          {t('scheduleEligibility.memberShortLabel')}
-                        </label>
+                          <X className="h-3.5 w-3.5" />
+                        </button>
                       )}
+                    </div>
+
+                    <div className="max-h-44 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white">
+                      {loadingDetails ? (
+                        <div className="p-3">
+                          <SkeletonList count={3} className="h-8 rounded-lg" gap="space-y-1.5" />
+                        </div>
+                      ) : filteredAvailableMembers.length === 0 ? (
+                        <p className="px-3 py-4 text-center text-xs text-gray-500">
+                          Nenhum membro disponível encontrado.
+                        </p>
+                      ) : (
+                        filteredAvailableMembers.map((m) => {
+                          const checked = selectedIdSet.has(m.id);
+                          return (
+                            <label
+                              key={m.id}
+                              className={`flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm transition-colors hover:bg-gray-50 ${
+                                checked ? 'bg-brand/5' : ''
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleMembroSelection(m.id)}
+                                className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
+                              />
+                              <span className="truncate font-medium text-gray-800">
+                                {getMembroPrintName(m)}
+                              </span>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <div className="w-40 space-y-1">
+                          <label htmlFor="add-role" className="block text-[11px] font-semibold uppercase tracking-wider text-gray-600">
+                            {t('members.role')}
+                          </label>
+                          <select
+                            id="add-role"
+                            value={selectedRoleToAdd}
+                            onChange={(e) => setSelectedRoleToAdd(e.target.value as MinistryRole)}
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm focus:border-brand focus:outline-none"
+                          >
+                            <option value="MEMBER">{t('members.roles.MEMBER')}</option>
+                            <option value="ASSISTANT_LEADER">{t('members.roles.ASSISTANT_LEADER')}</option>
+                            {canManage && <option value="LEADER">{t('members.roles.LEADER')}</option>}
+                          </select>
+                        </div>
+
+                        {detailedInfo?.usaEscalas && (
+                          <label className="mt-4 inline-flex items-center gap-2 text-xs text-gray-600">
+                            <input
+                              type="checkbox"
+                              checked={podeSerEscaladoToAdd}
+                              onChange={(event) => setPodeSerEscaladoToAdd(event.target.checked)}
+                              className="rounded border-gray-300 text-brand focus:ring-brand"
+                            />
+                            {t('scheduleEligibility.memberShortLabel')}
+                          </label>
+                        )}
+                      </div>
+
                       <button
                         type="button"
-                        onClick={handleAddMembro}
-                        disabled={!selectedMembroToAdd}
-                        className="w-full px-4 py-2 bg-brand hover:bg-brand-hover disabled:opacity-50 text-brand-foreground font-semibold rounded-xl text-sm lg:w-auto lg:flex-none"
+                        onClick={() => void handleAddMembro()}
+                        disabled={selectedMembroIds.length === 0 || submittingMembros}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:opacity-95 disabled:opacity-50"
                       >
-                        {t('functions.add')}
+                        <UserPlus className="h-4 w-4" />
+                        {selectedMembroIds.length > 0
+                          ? `${t('functions.add')} (${selectedMembroIds.length})`
+                          : t('functions.add')}
                       </button>
                     </div>
                   </div>
                 )}
+
                 {loadingDetails ? (
                   <SkeletonList count={3} className="h-12 rounded-xl" gap="space-y-2" />
-                ) : !detailedInfo?.membros?.length ? (
-                  <p className="text-sm text-gray-400 text-center py-6">{t('members.noMembers')}</p>
+                ) : sortedMinisterioMembers.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-gray-500">{t('members.noMembers')}</p>
                 ) : (
-                  <div className="border border-gray-100 rounded-2xl divide-y divide-gray-100 overflow-hidden">
-                    {(detailedInfo.membros ?? []).map((item) => {
+                  <div className="max-h-[45vh] divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200">
+                    {sortedMinisterioMembers.map((item) => {
                       const isExpanded = expandedMembro === item.membroId;
-                      const ministerioFuncoes = detailedInfo.funcoes ?? [];
+                      const ministerioFuncoes = detailedInfo?.funcoes ?? [];
                       const selectedFuncoes = funcoesPorMembro[item.membroId] ?? [];
                       const canChangeMemberRole =
                         canManage ||
                         (canManageSelectedMinisterio && item.role !== 'LEADER' && item.membroId !== currentUser?.memberId);
                       return (
                         <div key={item.membroId} className="divide-y divide-gray-50">
-                          <div className="flex items-center justify-between px-4 py-3 hover:bg-gray-50/50">
-                            <div className="flex items-center gap-3">
-                              <div className="flex items-center justify-center w-7 h-7 rounded-full border border-accent-soft-border bg-accent-soft text-accent-ink font-bold text-xs uppercase">
-                                {item.membro?.nome?.substring(0, 2) ?? '??'}
-                              </div>
-                              <div>
-                                <p className="text-sm font-semibold text-gray-800">{item.membro?.nome}</p>
-                                <p className="text-xs text-gray-400">{t(`members.roles.${item.role}` as Parameters<typeof t>[0]) ?? item.role}</p>
-                              </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-gray-900">
+                                {item.membro?.nome}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {t(`members.roles.${item.role}` as Parameters<typeof t>[0]) ?? item.role}
+                              </p>
                             </div>
                             <div className="flex items-center gap-2">
                               {canChangeMemberRole && (
                                 <select
                                   value={item.role}
                                   onChange={(e) => handleChangeRole(item.membroId, e.target.value as MinistryRole)}
-                                  className="px-2 py-1 bg-white border border-gray-200 rounded-lg text-xs focus:outline-none focus:border-accent-ring"
+                                  className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-xs focus:border-brand focus:outline-none"
                                 >
                                   <option value="MEMBER">{t('members.roles.MEMBER')}</option>
                                   <option value="ASSISTANT_LEADER">{t('members.roles.ASSISTANT_LEADER')}</option>
@@ -924,8 +1050,9 @@ export default function MinisteriosPage() {
                               )}
                               {detailedInfo?.usaEscalas && (
                                 <button
+                                  type="button"
                                   onClick={() => setExpandedMembro(isExpanded ? null : item.membroId)}
-                                  className={`p-1 rounded-lg transition-colors ${isExpanded ? 'bg-accent-soft text-accent-ink' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'}`}
+                                  className={`rounded-lg p-1.5 transition-colors ${isExpanded ? 'bg-accent-soft text-accent-ink' : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'}`}
                                   title={t('members.availableFunctions')}
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -935,13 +1062,12 @@ export default function MinisteriosPage() {
                                 </button>
                               )}
                               <button
+                                type="button"
                                 onClick={() => handleRemoveMembro(item.membroId)}
-                                className="p-1 rounded-lg text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+                                className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
                                 title="Remover"
                               >
-                                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
+                                <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
                           </div>
