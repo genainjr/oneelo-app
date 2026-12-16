@@ -358,7 +358,11 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
                 {t('password')}
               </label>
               <Link
-                href="/forgot-password"
+                href={
+                  resolvedSlug
+                    ? `/forgot-password?igreja=${encodeURIComponent(resolvedSlug)}`
+                    : '/forgot-password'
+                }
                 className={
                   isChurchBranded
                     ? 'text-xs font-medium text-[var(--site-accent-text)] hover:underline'
