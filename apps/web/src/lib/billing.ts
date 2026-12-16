@@ -4,6 +4,7 @@ import type {
   BillingCycle,
   BillingInvoice,
   BillingProfile,
+  ContractDocumentPreview,
   Plano,
   SubscriptionSummary,
 } from '@/types';
@@ -30,6 +31,9 @@ export async function upsertBillingProfile(input: {
   legalName: string;
   billingEmail: string;
   phone?: string;
+  address?: string;
+  legalRepresentativeName?: string;
+  legalRepresentativeCpf?: string;
 }): Promise<BillingProfile> {
   return api.put<BillingProfile>('/api/billing/profile', input);
 }
@@ -38,6 +42,35 @@ export async function getBillingContractStatus(
   cycle: BillingCycle,
 ): Promise<BillingContractStatus> {
   return api.get<BillingContractStatus>(`/api/billing/contract?cycle=${cycle}`);
+}
+
+export async function getBillingContractPreview(): Promise<ContractDocumentPreview> {
+  return api.get<ContractDocumentPreview>('/api/billing/contract/preview');
+}
+
+export async function downloadBillingContractPdf(): Promise<void> {
+  const response = await fetch('/api/billing/contract/pdf', {
+    method: 'GET',
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    throw new Error('Não foi possível gerar o PDF do contrato.');
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const match = /filename="?([^"]+)"?/.exec(disposition);
+  const filename = match?.[1] || 'contrato-one-elo.pdf';
+
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function startBillingCheckout(input: {

@@ -1,10 +1,16 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Check, Lock, Users2 } from 'lucide-react';
+import { Check, Lock, Sparkles, Users2 } from 'lucide-react';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { updateGroupTerminology } from '@/hooks/use-grupos';
+import {
+  GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH,
+  GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH,
+  getGroupTerminologyLabels,
+  sanitizeCustomGroupTerminology,
+} from '@/lib/group-terminology';
 import { isPlanRestrictionError } from '@/lib/plans-catalog';
 import type { GroupTerminology } from '@/types';
 
@@ -28,6 +34,11 @@ const TERMINOLOGY_OPTIONS: Array<{
     title: 'Células',
     description: 'Adapta todo o módulo para a nomenclatura de Células.',
   },
+  {
+    value: 'PERSONALIZADO',
+    title: 'Personalizado',
+    description: 'Defina o termo oficial da sua igreja (ex.: GCeM, Tribo, Rede).',
+  },
 ];
 
 export function TenantGroupTerminologySettings() {
@@ -35,26 +46,34 @@ export function TenantGroupTerminologySettings() {
   const isEnabledByPlan = user?.tenant?.planCapabilities?.gruposCrescimento !== false;
   const currentTerminology: GroupTerminology =
     user?.tenant?.groupTerminology ?? 'GRUPOS_CRESCIMENTO';
+  const currentCustom = user?.tenant?.groupTerminologyCustom ?? '';
 
   const [optimisticSelected, setOptimisticSelected] =
     useState<GroupTerminology | null>(null);
+  const [customDraft, setCustomDraft] = useState<string | null>(null);
   const selected = optimisticSelected ?? currentTerminology;
+  const customInput = customDraft ?? currentCustom;
+
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
 
-  async function handleSave(nextValue: GroupTerminology) {
-    if (!isEnabledByPlan || saving || nextValue === currentTerminology) return;
-    setOptimisticSelected(nextValue);
+  async function persistTerminology(
+    nextValue: GroupTerminology,
+    nextCustom?: string | null,
+  ) {
     setSaving(true);
     setFeedback(null);
 
     try {
-      await updateGroupTerminology(nextValue);
+      await updateGroupTerminology(nextValue, nextCustom);
       await refreshUser();
       setOptimisticSelected(null);
+      if (nextValue !== 'PERSONALIZADO') {
+        setCustomDraft(null);
+      }
       setFeedback({
         type: 'success',
         message: 'Nomenclatura de grupos atualizada com sucesso.',
@@ -73,6 +92,43 @@ export function TenantGroupTerminologySettings() {
       setSaving(false);
     }
   }
+
+  function handleSelectOption(nextValue: GroupTerminology) {
+    if (!isEnabledByPlan || saving) return;
+    setFeedback(null);
+
+    if (nextValue === 'PERSONALIZADO') {
+      setOptimisticSelected('PERSONALIZADO');
+      return;
+    }
+
+    if (nextValue === currentTerminology && !optimisticSelected) return;
+    setOptimisticSelected(nextValue);
+    void persistTerminology(nextValue);
+  }
+
+  function handleSaveCustom(e: FormEvent) {
+    e.preventDefault();
+    if (!isEnabledByPlan || saving) return;
+
+    const sanitized = sanitizeCustomGroupTerminology(customInput);
+    if (!sanitized || sanitized.length < GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH) {
+      setFeedback({
+        type: 'error',
+        message: `Informe um nome personalizado com ${GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH} a ${GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH} caracteres.`,
+      });
+      return;
+    }
+
+    setCustomDraft(sanitized);
+    void persistTerminology('PERSONALIZADO', sanitized);
+  }
+
+  const sanitizedPreview = sanitizeCustomGroupTerminology(customInput);
+  const previewLabels =
+    sanitizedPreview && sanitizedPreview.length >= GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH
+      ? getGroupTerminologyLabels('PERSONALIZADO', 'pt-BR', sanitizedPreview)
+      : null;
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -101,7 +157,7 @@ export function TenantGroupTerminologySettings() {
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4">
         {TERMINOLOGY_OPTIONS.map((option) => {
           const active = selected === option.value;
           return (
@@ -109,7 +165,7 @@ export function TenantGroupTerminologySettings() {
               key={option.value}
               type="button"
               disabled={!isEnabledByPlan || saving}
-              onClick={() => void handleSave(option.value)}
+              onClick={() => handleSelectOption(option.value)}
               className={`flex flex-col items-start rounded-xl border p-4 text-left transition ${
                 active
                   ? 'border-brand bg-brand/5 ring-2 ring-brand/20'
@@ -117,7 +173,10 @@ export function TenantGroupTerminologySettings() {
               } ${!isEnabledByPlan ? 'cursor-not-allowed opacity-60' : ''}`}
             >
               <div className="flex w-full items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-gray-900">
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+                  {option.value === 'PERSONALIZADO' && (
+                    <Sparkles className="h-3.5 w-3.5 text-brand" />
+                  )}
                   {option.title}
                 </span>
                 {active && (
@@ -131,6 +190,53 @@ export function TenantGroupTerminologySettings() {
           );
         })}
       </div>
+
+      {selected === 'PERSONALIZADO' && (
+        <form
+          onSubmit={handleSaveCustom}
+          className="mt-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="custom-group-terminology-input"
+              className="text-xs font-semibold text-gray-700"
+            >
+              Nome personalizado dos grupos
+            </label>
+            <span className="text-[11px] text-gray-400">
+              {customInput.trim().length}/{GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="custom-group-terminology-input"
+              type="text"
+              value={customInput}
+              onChange={(e) => setCustomDraft(e.target.value)}
+              maxLength={GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH}
+              disabled={!isEnabledByPlan || saving}
+              placeholder="Ex.: GCeM ou Grupo de Relacionamento"
+              className="flex-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:opacity-60"
+            />
+            <button
+              type="submit"
+              disabled={!isEnabledByPlan || saving}
+              className="inline-flex items-center justify-center rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60 transition"
+            >
+              {saving ? 'Salvando...' : 'Salvar'}
+            </button>
+          </div>
+
+          {previewLabels && (
+            <p className="text-xs text-gray-500">
+              Prévia: <strong className="text-gray-700">{previewLabels.shortPlural}</strong> ·{' '}
+              <span className="text-gray-600">{previewLabels.createCta}</span> ·{' '}
+              <span className="text-gray-600">{previewLabels.unassignedLabel}</span>
+            </p>
+          )}
+        </form>
+      )}
 
       {feedback && (
         <div

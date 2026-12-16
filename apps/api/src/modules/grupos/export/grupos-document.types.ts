@@ -37,6 +37,7 @@ export interface GruposDocumentAlertItem {
 export interface GruposDocumentInput extends DocumentHeaderInput {
   tenantId: string;
   groupTerminology: GroupTerminology;
+  groupTerminologyCustom?: string | null;
   isAdminOrStaff: boolean;
   filters: {
     search?: string;

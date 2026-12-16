@@ -353,9 +353,17 @@ export async function deleteGrupoEncontro(grupoId: string, encontroId: string) {
   return api.delete(`/api/grupos/${grupoId}/encontros/${encontroId}`);
 }
 
-export async function updateGroupTerminology(groupTerminology: GroupTerminology) {
-  return api.patch<{ groupTerminology: GroupTerminology }>(
-    '/api/auth/tenant/group-terminology',
-    { groupTerminology },
-  );
+export async function updateGroupTerminology(
+  groupTerminology: GroupTerminology,
+  groupTerminologyCustom?: string | null,
+) {
+  return api.patch<{
+    groupTerminology: GroupTerminology;
+    groupTerminologyCustom: string | null;
+  }>('/api/auth/tenant/group-terminology', {
+    groupTerminology,
+    ...(groupTerminology === 'PERSONALIZADO'
+      ? { groupTerminologyCustom: groupTerminologyCustom ?? '' }
+      : {}),
+  });
 }

@@ -32,4 +32,32 @@ describe('group-terminology', () => {
     assert.equal(celEn.shortPlural, 'Cell Groups');
     assert.equal(celEn.createCta, 'New Cell Group');
   });
+
+  it('resolve PERSONALIZADO com termo customizado em pt-BR e en-US e aplica fallback quando vazio/nulo', () => {
+    const customPt = getGroupTerminologyLabels(
+      'PERSONALIZADO',
+      'pt-BR',
+      '  GCeM  ',
+    );
+    assert.equal(customPt.singular, 'GCeM');
+    assert.equal(customPt.plural, 'GCeM');
+    assert.equal(customPt.shortPlural, 'GCeM');
+    assert.equal(customPt.createCta, 'Criar GCeM');
+    assert.equal(customPt.unassignedLabel, 'Sem GCeM');
+    assert.equal(customPt.manageTitle, 'Gerenciamento — GCeM');
+
+    const customEn = getGroupTerminologyLabels(
+      'PERSONALIZADO',
+      'en-US',
+      'Life Group',
+    );
+    assert.equal(customEn.createCta, 'New Life Group');
+    assert.equal(customEn.unassignedLabel, 'No Life Group');
+
+    const fallbackNull = getGroupTerminologyLabels('PERSONALIZADO', 'pt-BR', null);
+    assert.equal(fallbackNull.singular, 'Grupo de Crescimento');
+
+    const fallbackEmpty = getGroupTerminologyLabels('PERSONALIZADO', 'pt-BR', '   ');
+    assert.equal(fallbackEmpty.plural, 'Grupos de Crescimento');
+  });
 });

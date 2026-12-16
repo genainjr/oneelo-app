@@ -145,6 +145,7 @@ export class GruposController {
               perfil: query.perfil ?? null,
               onlyMyGroups: Boolean(query.onlyMyGroups),
               groupTerminology: input.groupTerminology,
+              groupTerminologyCustom: input.groupTerminologyCustom ?? null,
               totalGroups: input.groups.length,
             },
             document,

@@ -1006,6 +1006,7 @@ export class GruposService {
           nome: true,
           logoUrl: true,
           groupTerminology: true,
+          groupTerminologyCustom: true,
         },
       }),
       this.getHealthSummary(tenantId, user),
@@ -1032,6 +1033,7 @@ export class GruposService {
       organizationName: tenant?.nome ?? 'One Elo',
       logoUrl: tenant?.logoUrl ?? null,
       groupTerminology: tenant?.groupTerminology ?? GroupTerminology.GRUPOS_CRESCIMENTO,
+      groupTerminologyCustom: tenant?.groupTerminologyCustom ?? null,
       isAdminOrStaff,
       issuedAt: new Date(),
       filters: {

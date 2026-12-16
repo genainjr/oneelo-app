@@ -45,7 +45,7 @@ Branch sugerida para implementação: feature/nome-da-feature
 
 ## 4. Etapas de Desenvolvimento
 
-> **Regra de Execução:** O desenvolvimento deve avançar estritamente etapa por etapa. Ao concluir uma tarefa ou etapa, atualize imediatamente seu checkbox para `[x]`, apresente o resumo das validações e **aguarde a autorização explícita do usuário antes de iniciar a etapa seguinte**.
+> **Regra de Execução:** O desenvolvimento deve avançar estritamente etapa por etapa. Ao concluir uma etapa, execute seu critério de validação, atualize imediatamente os checkboxes para `[x]` e o `Status` para `concluido`. Com o plano aprovado, o agente avança automaticamente para a etapa seguinte após o critério de validação passar, parando apenas em caso de falha, bloqueio ou mudança de escopo.
 
 ### Etapa 0 - [Preparação / Baseline / Infraestrutura] (Opcional quando aplicável)
 Status: [planejado | em andamento | concluido]

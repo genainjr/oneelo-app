@@ -146,6 +146,18 @@ export function useMembros(initialFilter: FilterMembros = {}) {
     return res;
   }
 
+  async function createUserForMember(
+    id: string,
+    data: { email?: string; whatsapp?: string },
+  ) {
+    const res = await api.post<PromoteVisitanteResponse>(
+      `/api/membros/${id}/criar-usuario`,
+      data,
+    );
+    setRawMembros((prev) => prev.map((m) => (m.id === id ? res.membro : m)));
+    return res;
+  }
+
   function applyFilter(newFilter: FilterMembros) {
     setFilter((prev) => ({ ...prev, ...newFilter }));
   }
@@ -166,5 +178,6 @@ export function useMembros(initialFilter: FilterMembros = {}) {
     bulkDeleteMembros,
     promoteVisitante,
     generateActivationLink,
+    createUserForMember,
   };
 }

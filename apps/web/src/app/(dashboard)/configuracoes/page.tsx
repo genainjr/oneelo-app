@@ -20,7 +20,6 @@ import { JoinLinkCard } from "@/components/app/join-link-card";
 import { saveCachedTenantPwa } from "@/lib/pwa-branding";
 import { formatActivationExpiration, buildActivationWelcomeMessage } from "@/lib/activation-message";
 import { LiturgiaEscalasSettings } from "@/components/app/liturgia-escalas-settings";
-import { TenantGroupTerminologySettings } from "@/components/settings/tenant-group-terminology-settings";
 import { useAuthUser } from "@/contexts/auth-user-context";
 import { api, buildQuery } from "@/lib/api";
 import { getPlanLabel, isPlanRestrictionError } from "@/lib/plans-catalog";
@@ -1223,7 +1222,6 @@ export default function ConfiguracoesPage() {
       {activeTab === "liturgia" ? (
         <div className="space-y-6">
           <LiturgiaEscalasSettings />
-          <TenantGroupTerminologySettings />
         </div>
       ) : activeTab === "usuarios" ? (
         <DataTable

@@ -30,8 +30,14 @@ import { resolveNormalizedTenantTheme } from './tenant-theme.constants';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
 import {
+  GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH,
+  GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH,
+  sanitizeCustomGroupTerminology,
+} from '../../common/utils/group-terminology';
+import {
   AcaoAuditoria,
   FinanceRole,
+  GroupTerminology,
   Plano,
   Prisma,
   Role,
@@ -199,6 +205,7 @@ export class AuthService {
         themePalette?: string | null;
         primaryColor?: string | null;
         groupTerminology?: string | null;
+        groupTerminologyCustom?: string | null;
         pixConfig?: { enabled: boolean } | null;
         subscription?: {
           status: SubscriptionStatus;
@@ -314,6 +321,7 @@ export class AuthService {
               themePalette: user.tenant.themePalette ?? null,
               primaryColor: user.tenant.primaryColor ?? null,
               groupTerminology: user.tenant.groupTerminology ?? 'GRUPOS_CRESCIMENTO',
+              groupTerminologyCustom: user.tenant.groupTerminologyCustom ?? null,
               pixEnabled,
               ...(sessionBilling ? { billing: sessionBilling } : {}),
             }
@@ -578,6 +586,7 @@ export class AuthService {
               themePalette: true,
               primaryColor: true,
               groupTerminology: true,
+              groupTerminologyCustom: true,
               pixConfig: {
                 select: {
                   enabled: true,
@@ -2230,6 +2239,7 @@ export class AuthService {
         plano: true,
         limiteMembros: true,
         groupTerminology: true,
+        groupTerminologyCustom: true,
       },
     });
     if (!previous) {
@@ -2244,16 +2254,33 @@ export class AuthService {
       throwPlanFeatureRestricted('gruposCrescimento');
     }
 
+    let groupTerminologyCustom: string | null = null;
+    if (dto.groupTerminology === GroupTerminology.PERSONALIZADO) {
+      groupTerminologyCustom = sanitizeCustomGroupTerminology(
+        dto.groupTerminologyCustom,
+      );
+      if (
+        !groupTerminologyCustom ||
+        groupTerminologyCustom.length < GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH
+      ) {
+        throw new BadRequestException(
+          `Informe um nome personalizado com ${GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH} a ${GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH} caracteres.`,
+        );
+      }
+    }
+
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
       data: {
         groupTerminology: dto.groupTerminology,
+        groupTerminologyCustom,
       },
       select: {
         id: true,
         nome: true,
         slug: true,
         groupTerminology: true,
+        groupTerminologyCustom: true,
       },
     });
 
@@ -2267,9 +2294,11 @@ export class AuthService {
         ipAddress: ip ?? null,
         payloadBefore: {
           groupTerminology: previous.groupTerminology,
+          groupTerminologyCustom: previous.groupTerminologyCustom ?? null,
         },
         payloadAfter: {
           groupTerminology: updated.groupTerminology,
+          groupTerminologyCustom: updated.groupTerminologyCustom ?? null,
         },
       },
     });

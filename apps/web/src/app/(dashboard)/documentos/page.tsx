@@ -12,6 +12,7 @@ import { useFilterState } from '@/hooks/use-filter-state';
 import { api } from '@/lib/api';
 import { formatDate, includesNormalizedText } from '@/lib/utils';
 import { useAuthUser } from '@/contexts/auth-user-context';
+import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 import { DocumentJob, TipoDocumento, StatusDocumentJob } from '@/types';
 
 interface DocumentFilterState {
@@ -188,6 +189,11 @@ function StatusBadgeItem({ status }: { status: StatusDocumentJob }) {
 export default function CentralDocumentosPage() {
   const router = useRouter();
   const { user, loadingUser } = useAuthUser();
+  const groupLabels = getGroupTerminologyLabels(
+    user?.tenant?.groupTerminology,
+    'pt-BR',
+    user?.tenant?.groupTerminologyCustom,
+  );
   const documentCenterBlocked = Boolean(
     !loadingUser &&
       user?.tenant?.planCapabilities &&
@@ -230,8 +236,14 @@ export default function CentralDocumentosPage() {
           return user?.tenant?.planCapabilities?.gruposCrescimento !== false;
         }
         return true;
-      }),
-    [user?.financePermission, user?.tenant?.planCapabilities?.gruposCrescimento],
+      }).map((tab) =>
+        tab.id === 'GRUPOS' ? { ...tab, label: groupLabels.shortPlural } : tab,
+      ),
+    [
+      user?.financePermission,
+      user?.tenant?.planCapabilities?.gruposCrescimento,
+      groupLabels.shortPlural,
+    ],
   );
 
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);

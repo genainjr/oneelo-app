@@ -66,7 +66,8 @@ export interface PlanCapabilities {
 export type GroupTerminology =
   | 'GRUPOS_CRESCIMENTO'
   | 'PEQUENOS_GRUPOS'
-  | 'CELULAS';
+  | 'CELULAS'
+  | 'PERSONALIZADO';
 
 export type PerfilGrupo =
   | 'MISTO'
@@ -199,6 +200,7 @@ export interface AuthUser {
     primaryColor?: string | null;
     pixEnabled?: boolean;
     groupTerminology?: GroupTerminology;
+    groupTerminologyCustom?: string | null;
     planCapabilities?: PlanCapabilities;
     billing?: {
       status?: SubscriptionLifecycleStatus | null;
@@ -1084,6 +1086,9 @@ export interface BillingProfile {
   legalName: string;
   billingEmail: string;
   phone?: string | null;
+  address?: string | null;
+  legalRepresentativeName?: string | null;
+  legalRepresentativeCpf?: string | null;
   providerCustomerId?: string | null;
   updatedAt: string;
 }
@@ -1140,4 +1145,45 @@ export interface BillingContractStatus {
   contractVersion: string;
   accepted: boolean;
   acceptedAt?: string | null;
+}
+
+export interface ContractDocumentPreview {
+  contractVersion: string;
+  provider: {
+    name: string;
+    cpf: string;
+    location: string;
+    brand: string;
+  };
+  contractor: {
+    legalName: string;
+    cnpj: string;
+    hasCnpj: boolean;
+    address: string;
+    hasAddress: boolean;
+    representativeName: string;
+    representativeCpf: string;
+    hasRepresentativeCpf: boolean;
+    email: string;
+  };
+  plan: {
+    plano: Plano;
+    planName: string;
+    memberLimitLabel: string;
+    billingCycle: BillingCycle | null;
+    billingCycleLabel: string;
+    priceLabel: string;
+    startDate: string | null;
+    renewalDate: string | null;
+  };
+  acceptance: {
+    subscriptionId: string | null;
+    contractVersion: string;
+    accepted: boolean;
+    acceptedAt: string | null;
+    acceptedByName: string | null;
+    acceptedByEmail: string | null;
+    acceptedIp: string | null;
+  };
+  missingFields: Array<'cnpj' | 'address' | 'representativeCpf'>;
 }

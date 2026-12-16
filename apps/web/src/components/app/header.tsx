@@ -63,6 +63,7 @@ export function Header({ onMenuClick, fallbackTenantName = null }: HeaderProps) 
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     'pt-BR',
+    user?.tenant?.groupTerminologyCustom,
   );
   const groupTitle =
     pathname === '/grupos' || pathname === '/grupos/'

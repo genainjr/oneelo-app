@@ -209,6 +209,7 @@ export default function PersonalPanelPage() {
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     'pt-BR',
+    user?.tenant?.groupTerminologyCustom,
   );
 
   useEffect(() => {

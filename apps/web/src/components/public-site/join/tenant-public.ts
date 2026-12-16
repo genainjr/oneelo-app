@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import type { GroupTerminology } from '@/types';
 
 export interface PublicTenantInfo {
   nome: string;
@@ -12,6 +13,8 @@ export interface PublicTenantInfo {
   primaryColor?: string | null;
   customDomain?: string | null;
   hasPublicSite?: boolean;
+  groupTerminology?: GroupTerminology;
+  groupTerminologyCustom?: string | null;
 }
 
 export const getPublicTenantInfoServer = cache(

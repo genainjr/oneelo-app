@@ -1,15 +1,18 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ExportModule } from '../../common/export/export.module';
 import { BILLING_PROVIDER } from './providers/billing-provider.interface';
 import { AsaasBillingProvider } from './providers/asaas-billing.provider';
 import { TenantPlanMaterializerService } from './tenant-plan-materializer.service';
 import { BillingService } from './billing.service';
+import { BillingContractPdfService } from './billing-contract-pdf.service';
 import { BillingWebhookService } from './billing-webhook.service';
 import { BillingLifecycleService } from './billing-lifecycle.service';
 import { BillingController } from './billing.controller';
 import { BillingWebhookController } from './billing-webhook.controller';
 
 @Module({
+  imports: [ExportModule],
   controllers: [BillingController, BillingWebhookController],
   providers: [
     AsaasBillingProvider,
@@ -31,6 +34,7 @@ import { BillingWebhookController } from './billing-webhook.controller';
     },
     TenantPlanMaterializerService,
     BillingService,
+    BillingContractPdfService,
     BillingWebhookService,
     BillingLifecycleService,
   ],

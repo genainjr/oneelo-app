@@ -8,13 +8,15 @@ import {
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { BillingCycle, Role } from '@prisma/client';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { getClientIp } from '../../common/utils/request-ip';
+import { BillingContractPdfService } from './billing-contract-pdf.service';
 import { BillingLifecycleService } from './billing-lifecycle.service';
 import { BillingService } from './billing.service';
 import { ChangePlanDto } from './dto/change-plan.dto';
@@ -28,6 +30,7 @@ export class BillingController {
   constructor(
     private readonly billingService: BillingService,
     private readonly lifecycleService: BillingLifecycleService,
+    private readonly contractPdfService: BillingContractPdfService,
   ) {}
 
   @Get('subscription')
@@ -69,6 +72,34 @@ export class BillingController {
     @Query('cycle') cycle?: BillingCycle,
   ) {
     return this.billingService.getContractStatus(user.tenantId!, cycle);
+  }
+
+  @Get('contract/preview')
+  getContractPreview(@CurrentUser() user: JwtPayload) {
+    return this.billingService.getContractDocumentPreview(
+      user.tenantId!,
+      user.sub,
+    );
+  }
+
+  @Get('contract/pdf')
+  async downloadContractPdf(
+    @CurrentUser() user: JwtPayload,
+    @Res() res: Response,
+  ) {
+    const preview = await this.billingService.getContractDocumentPreview(
+      user.tenantId!,
+      user.sub,
+    );
+    const pdfBuffer = await this.contractPdfService.generateContractPdf(preview);
+    const safeSlug = preview.tenantSlug.replace(/[^a-z0-9-_]/gi, '-');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="contrato-one-elo-${safeSlug}.pdf"`,
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(pdfBuffer);
   }
 
   @Post('checkout')
