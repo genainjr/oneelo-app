@@ -35,9 +35,9 @@ function ForgotPasswordContent() {
     }
 
     api
-      .get<PublicTenant>(`/api/public/site/tenant/${encodeURIComponent(slug)}`)
+      .get<{ tenant: PublicTenant }>(`/api/public/site/${encodeURIComponent(slug)}`)
       .then((data) => {
-        if (active) setChurch(data);
+        if (active) setChurch(data?.tenant ?? null);
       })
       .catch(() => {
         if (active) setChurch(null);
