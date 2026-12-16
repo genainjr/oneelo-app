@@ -4,6 +4,7 @@ import { APP_FILTER, APP_INTERCEPTOR, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { PrismaModule } from './common/prisma/prisma.module';
+import { AuditLogModule } from './common/audit/audit-log.module';
 import { PlanModule } from './common/plan/plan.module';
 import { ExportModule } from './common/export/export.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -39,6 +40,7 @@ import { HealthController } from './health.controller';
     ScheduleModule.forRoot(),
     // Banco de dados global
     PrismaModule,
+    AuditLogModule,
     PlanModule,
     ExportModule,
     // Módulos de funcionalidade — Fase 2

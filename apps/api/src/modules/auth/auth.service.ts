@@ -12,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import { AuditLogService } from '../../common/audit/audit-log.service';
 import {
   getPlanCapabilities,
   throwPlanFeatureRestricted,
@@ -80,6 +81,8 @@ export class AuthService {
     private readonly tenantMediaService: TenantMediaService,
     @Optional()
     private readonly planEnforcement?: PlanEnforcementService,
+    @Optional()
+    private readonly auditLog?: AuditLogService,
   ) {}
 
   private async enforceAdminStaffUserLimit(
@@ -366,19 +369,83 @@ export class AuthService {
     });
 
     if (!user) {
+      void this.auditLog?.record({
+        entidade: 'auth',
+        entidadeId: 'unknown',
+        acao: AcaoAuditoria.LOGIN,
+        category: 'AUTH',
+        description: 'Falha de login (usuário não encontrado)',
+        actorEmail: isEmailLogin ? loginIdentifier : null,
+        ipAddress: ip,
+        metadata: {
+          success: false,
+          reason: 'USER_NOT_FOUND',
+          identifierType: isEmailLogin ? 'email' : 'phone',
+        },
+      });
       throw new UnauthorizedException('Credenciais invalidas.');
     }
 
     this.assertTenantUserCanLogin(user);
 
     if (!user.senhaHash) {
+      void this.auditLog?.record({
+        tenantId: user.tenantId,
+        userId: user.id,
+        entidade: 'auth',
+        entidadeId: user.id,
+        acao: AcaoAuditoria.LOGIN,
+        category: 'AUTH',
+        description: 'Falha de login (conta sem senha definida)',
+        actorName: user.nome,
+        actorEmail: user.email,
+        ipAddress: ip,
+        metadata: {
+          success: false,
+          reason: 'NO_PASSWORD',
+        },
+      });
       throw new UnauthorizedException('Credenciais invalidas.');
     }
 
     const senhaValida = await bcrypt.compare(dto.senha, user.senhaHash);
     if (!senhaValida) {
+      void this.auditLog?.record({
+        tenantId: user.tenantId,
+        userId: user.id,
+        entidade: 'auth',
+        entidadeId: user.id,
+        acao: AcaoAuditoria.LOGIN,
+        category: 'AUTH',
+        description: 'Falha de login (senha incorreta)',
+        actorName: user.nome,
+        actorEmail: user.email,
+        ipAddress: ip,
+        metadata: {
+          success: false,
+          reason: 'INVALID_PASSWORD',
+          identifierType: isEmailLogin ? 'email' : 'phone',
+        },
+      });
       throw new UnauthorizedException('Credenciais invalidas.');
     }
+
+    void this.auditLog?.record({
+      tenantId: user.tenantId,
+      userId: user.id,
+      entidade: 'auth',
+      entidadeId: user.id,
+      acao: AcaoAuditoria.LOGIN,
+      category: 'AUTH',
+      description: 'Login realizado com sucesso',
+      actorName: user.nome,
+      actorEmail: user.email,
+      ipAddress: ip,
+      metadata: {
+        success: true,
+        identifierType: isEmailLogin ? 'email' : 'phone',
+      },
+    });
 
     return this.createSessionForUser(user, ip);
   }

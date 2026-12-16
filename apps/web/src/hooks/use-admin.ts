@@ -50,6 +50,42 @@ export interface UpdatePlatformConfigPayload {
   whatsappGreetingTemplate?: string | null;
 }
 
+export interface AdminAuditLogItem {
+  id: string;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantSlug: string | null;
+  userId: string | null;
+  actorName: string | null;
+  actorEmail: string | null;
+  entidade: string;
+  entidadeId: string;
+  acao: string;
+  category: string;
+  description: string;
+  metadata: Record<string, unknown> | null;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
+export interface AdminAuditLogsResponse {
+  items: AdminAuditLogItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface ListAdminLogsFilters {
+  tenantId?: string;
+  category?: string;
+  startDate?: string;
+  endDate?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
 export function useAdmin() {
   async function listTenants(): Promise<Tenant[]> {
     return api.get('/api/admin/tenants');
@@ -102,6 +138,21 @@ export function useAdmin() {
     return api.patch(`/api/admin/leads/${id}`, { status });
   }
 
+  async function listLogs(
+    filters: ListAdminLogsFilters = {},
+  ): Promise<AdminAuditLogsResponse> {
+    const params = new URLSearchParams();
+    if (filters.tenantId) params.set('tenantId', filters.tenantId);
+    if (filters.category) params.set('category', filters.category);
+    if (filters.startDate) params.set('startDate', filters.startDate);
+    if (filters.endDate) params.set('endDate', filters.endDate);
+    if (filters.search) params.set('search', filters.search);
+    if (filters.page) params.set('page', String(filters.page));
+    if (filters.limit) params.set('limit', String(filters.limit));
+    const qs = params.toString();
+    return api.get(`/api/admin/logs${qs ? `?${qs}` : ''}`);
+  }
+
   return {
     listTenants,
     createTenant,
@@ -113,5 +164,6 @@ export function useAdmin() {
     updatePlatformConfig,
     listLeads,
     updateLeadStatus,
+    listLogs,
   };
 }

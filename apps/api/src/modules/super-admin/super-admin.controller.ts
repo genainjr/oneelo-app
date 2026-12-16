@@ -30,6 +30,7 @@ import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
 import { UpdatePlatformConfigDto } from './dto/update-platform-config.dto';
 import { ListAdminLeadsQueryDto } from '../leads/dto/list-admin-leads-query.dto';
 import { UpdateLeadStatusDto } from '../leads/dto/update-lead-status.dto';
+import { ListAdminLogsQueryDto } from './dto/list-admin-logs-query.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -161,5 +162,10 @@ export class SuperAdminController {
     @Req() req: Request,
   ) {
     return this.leadsService.updateStatusForAdmin(id, dto.status, admin.sub, getClientIp(req));
+  }
+
+  @Get('logs')
+  async listLogs(@Query() query: ListAdminLogsQueryDto) {
+    return this.superAdminService.listAuditLogs(query);
   }
 }

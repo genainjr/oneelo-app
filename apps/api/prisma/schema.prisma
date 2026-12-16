@@ -896,6 +896,11 @@ model AuditLog {
   entidade      String        @map("entity")
   entidadeId    String        @map("entity_id")
   acao          AcaoAuditoria @map("action")
+  category      String?       @map("category")
+  description   String?       @map("description")
+  actorName     String?       @map("actor_name")
+  actorEmail    String?       @map("actor_email")
+  metadata      Json?         @map("metadata")
   payloadBefore Json?         @map("payload_before")
   payloadAfter  Json?         @map("payload_after")
   ipAddress     String?       @map("ip_address")
@@ -906,6 +911,9 @@ model AuditLog {
 
   @@index([tenantId])
   @@index([tenantId, entidade, entidadeId])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([category, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
   @@map("tb_audit_log")
 }
 
