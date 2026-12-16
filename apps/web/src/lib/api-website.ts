@@ -1,4 +1,5 @@
 import { cache } from 'react';
+import type { GroupTerminology } from '@/types';
 import type { PixKeyType } from './pix-brcode';
 import { isReservedSlug, normalizeSlug } from './reserved-slugs';
 
@@ -44,6 +45,8 @@ export interface PublicSiteTenant {
   primaryColor?: string | null;
   email?: string | null;
   telefone?: string | null;
+  groupTerminology?: GroupTerminology;
+  groupTerminologyCustom?: string | null;
 }
 
 export interface PublicSiteConfig {

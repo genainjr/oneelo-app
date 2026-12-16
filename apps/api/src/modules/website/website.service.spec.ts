@@ -171,6 +171,8 @@ describe('WebsiteService', () => {
         primaryColor: '#1d4ed8',
         email: 'contato@igrejaesperanca.org',
         telefone: '11999998888',
+        groupTerminology: 'GRUPOS_CRESCIMENTO',
+        groupTerminologyCustom: null,
       });
       expect(result.config).toEqual(
         expect.objectContaining({

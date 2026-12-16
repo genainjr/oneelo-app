@@ -334,7 +334,8 @@ model Tenant {
   origemCadastro   TenantOrigin     @default(SUPER_ADMIN) @map("signup_origin")
   termsAcceptedAt  DateTime?        @map("terms_accepted_at")
   termsVersion     String?          @map("terms_version")
-  groupTerminology GroupTerminology @default(GRUPOS_CRESCIMENTO) @map("group_terminology")
+  groupTerminology       GroupTerminology @default(GRUPOS_CRESCIMENTO) @map("group_terminology")
+  groupTerminologyCustom String?          @map("group_terminology_custom") @db.VarChar(40)
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
@@ -1272,6 +1273,7 @@ enum GroupTerminology {
   GRUPOS_CRESCIMENTO @map("GROWTH_GROUPS")
   PEQUENOS_GRUPOS    @map("SMALL_GROUPS")
   CELULAS            @map("CELLS")
+  PERSONALIZADO      @map("CUSTOM")
 }
 
 enum PerfilGrupo {

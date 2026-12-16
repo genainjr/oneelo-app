@@ -76,6 +76,8 @@ const PUBLIC_TENANT_SELECT = {
   primaryColor: true,
   email: true,
   telefone: true,
+  groupTerminology: true,
+  groupTerminologyCustom: true,
   ativo: true,
 } as const;
 
@@ -203,6 +205,8 @@ export class WebsiteService {
         primaryColor: tenant.primaryColor ?? null,
         email: tenant.email,
         telefone: tenant.telefone,
+        groupTerminology: tenant.groupTerminology ?? 'GRUPOS_CRESCIMENTO',
+        groupTerminologyCustom: tenant.groupTerminologyCustom ?? null,
       },
       config: config ? this.serializePublicConfig(config) : null,
       schedules,

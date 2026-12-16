@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
   FrequenciaGrupo,
-  GroupTerminology,
   PerfilGrupo,
   StatusGrupo,
 } from '@prisma/client';
@@ -21,41 +20,13 @@ import {
   toMiB,
   type RenderedDocument,
 } from '../../../common/export';
+import { resolveGroupTerminologyLabels } from '../../../common/utils/group-terminology';
 import type { WeeklyReportStatus } from '../dto/filter-grupos.dto';
 import type {
   GruposDocumentInput,
   GruposExportResult,
   GruposRenderOptions,
 } from './grupos-document.types';
-
-const TERMINOLOGY_LABELS: Record<
-  GroupTerminology,
-  {
-    plural: string;
-    activePlural: string;
-    unassignedLabel: string;
-    slug: string;
-  }
-> = {
-  GRUPOS_CRESCIMENTO: {
-    plural: 'Grupos de Crescimento',
-    activePlural: 'Grupos Ativos',
-    unassignedLabel: 'Sem Grupo',
-    slug: 'grupos-crescimento',
-  },
-  PEQUENOS_GRUPOS: {
-    plural: 'Pequenos Grupos',
-    activePlural: 'Pequenos Grupos Ativos',
-    unassignedLabel: 'Sem Grupo',
-    slug: 'pequenos-grupos',
-  },
-  CELULAS: {
-    plural: 'Células',
-    activePlural: 'Células Ativas',
-    unassignedLabel: 'Sem Célula',
-    slug: 'celulas',
-  },
-};
 
 const WEEKDAY_NAMES: Record<number, string> = {
   0: 'Domingo',
@@ -145,8 +116,11 @@ export function renderGruposPdfHtml(
   input: GruposDocumentInput,
   lookupLabsLogoDataUri?: string | null,
 ): string {
-  const labels = TERMINOLOGY_LABELS[input.groupTerminology] ?? TERMINOLOGY_LABELS.GRUPOS_CRESCIMENTO;
-  const title = `Saúde — ${labels.plural}`;
+  const labels = resolveGroupTerminologyLabels(
+    input.groupTerminology,
+    input.groupTerminologyCustom,
+  );
+  const title = labels.reportTitle;
   const subtitle = input.isAdminOrStaff
     ? 'Panorama geral dos grupos, frequência e cuidado pastoral'
     : 'Panorama dos grupos sob sua liderança';
@@ -360,6 +334,7 @@ export class GruposDocumentRendererService {
       organizationName: input.organizationName,
       logoUrl: input.logoUrl ?? null,
       groupTerminology: input.groupTerminology,
+      groupTerminologyCustom: input.groupTerminologyCustom ?? null,
       isAdminOrStaff: input.isAdminOrStaff,
       filters: input.filters,
       summary: input.summary,
@@ -471,9 +446,10 @@ export class GruposDocumentRendererService {
           const pdfPageCount = countPdfPagesFromBuffer(buffer);
           const renderMs = Math.round(performance.now() - renderStart);
           const responseEtag = shouldCacheResult ? etag : undefined;
-          const labels =
-            TERMINOLOGY_LABELS[resolvedInput.groupTerminology] ??
-            TERMINOLOGY_LABELS.GRUPOS_CRESCIMENTO;
+          const labels = resolveGroupTerminologyLabels(
+            resolvedInput.groupTerminology,
+            resolvedInput.groupTerminologyCustom,
+          );
           const dateKey = formatIssuedDateKey(resolvedInput.issuedAt);
           const result: RenderedDocument = {
             kind: 'single',

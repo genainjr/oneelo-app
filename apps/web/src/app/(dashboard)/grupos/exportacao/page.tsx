@@ -49,6 +49,7 @@ export default function GruposExportacaoPage() {
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     locale,
+    user?.tenant?.groupTerminologyCustom,
   );
 
   const { items, loading } = useGrupos({}, isPlanEnabled);

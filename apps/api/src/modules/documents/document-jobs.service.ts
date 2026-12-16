@@ -16,9 +16,9 @@ import {
   throwPlanFeatureRestricted,
   type PlanFeatureKey,
 } from '../../common/utils/tenant-plan';
+import { resolveGroupTerminologyLabels } from '../../common/utils/group-terminology';
 import {
   FormatoDocumento,
-  GroupTerminology,
   Plano,
   StatusDocumentJob,
   TipoDocumento,
@@ -595,14 +595,10 @@ export class DocumentJobsService {
         };
       } else if (job.tipoDocumento === TipoDocumento.RELATORIO) {
         if (params.modulo === 'grupos') {
-          const terminologyTitles: Record<string, string> = {
-            [GroupTerminology.CELULAS]: 'Saúde — Células',
-            [GroupTerminology.PEQUENOS_GRUPOS]: 'Saúde — Pequenos Grupos',
-            [GroupTerminology.GRUPOS_CRESCIMENTO]: 'Saúde — Grupos de Crescimento',
-          };
-          const titulo =
-            terminologyTitles[params.groupTerminology] ||
-            'Saúde — Grupos de Crescimento';
+          const titulo = resolveGroupTerminologyLabels(
+            params.groupTerminology,
+            params.groupTerminologyCustom,
+          ).reportTitle;
           const filterParts = [
             params.perfil ? `Perfil: ${params.perfil}` : null,
             params.search ? `Busca: ${params.search}` : null,

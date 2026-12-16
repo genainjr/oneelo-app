@@ -101,6 +101,7 @@ export default function GruposVisualizacaoPage() {
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     locale,
+    user?.tenant?.groupTerminologyCustom,
   );
   const isAdminOrStaff = user?.role === 'ADMIN' || user?.role === 'STAFF';
   const myLeaderGroupIds = new Set(

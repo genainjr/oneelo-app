@@ -143,6 +143,7 @@ export default function GruposPage() {
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     locale,
+    user?.tenant?.groupTerminologyCustom,
   );
 
   const [appliedFilters, setAppliedFilters] = useState<GrupoFilterState>(EMPTY_FILTERS);

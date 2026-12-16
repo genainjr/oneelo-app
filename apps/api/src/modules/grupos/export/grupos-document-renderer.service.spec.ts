@@ -136,6 +136,25 @@ describe('GruposDocumentRendererService', () => {
       'Nenhum grupo encontrado para os filtros aplicados.',
     );
 
+    const customHtml = renderGruposPdfHtml(
+      makeSampleInput({
+        groupTerminology: GroupTerminology.PERSONALIZADO,
+        groupTerminologyCustom: 'GCeM <i>',
+      }),
+      null,
+    );
+    expect(customHtml).toContain('<h1>Saúde — GCeM</h1>');
+    expect(customHtml).toContain('Sem GCeM');
+
+    const fallbackHtml = renderGruposPdfHtml(
+      makeSampleInput({
+        groupTerminology: GroupTerminology.PERSONALIZADO,
+        groupTerminologyCustom: '  ',
+      }),
+      null,
+    );
+    expect(fallbackHtml).toContain('<h1>Saúde — Grupos de Crescimento</h1>');
+
     const xssHtml = renderGruposPdfHtml(
       makeSampleInput({
         organizationName: '<script>alert("org")</script>',

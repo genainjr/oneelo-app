@@ -327,6 +327,7 @@ export function Sidebar({ user, fallbackTenant = null, isOpen, onClose }: Sideba
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     activeLocale,
+    user?.tenant?.groupTerminologyCustom,
   );
   const resolveNavLabel = (labelKey: NavLabelKey) =>
     labelKey === 'groups' ? groupLabels.shortPlural : t(labelKey);

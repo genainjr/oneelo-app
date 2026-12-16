@@ -66,7 +66,8 @@ export interface PlanCapabilities {
 export type GroupTerminology =
   | 'GRUPOS_CRESCIMENTO'
   | 'PEQUENOS_GRUPOS'
-  | 'CELULAS';
+  | 'CELULAS'
+  | 'PERSONALIZADO';
 
 export type PerfilGrupo =
   | 'MISTO'
@@ -199,6 +200,7 @@ export interface AuthUser {
     primaryColor?: string | null;
     pixEnabled?: boolean;
     groupTerminology?: GroupTerminology;
+    groupTerminologyCustom?: string | null;
     planCapabilities?: PlanCapabilities;
     billing?: {
       status?: SubscriptionLifecycleStatus | null;

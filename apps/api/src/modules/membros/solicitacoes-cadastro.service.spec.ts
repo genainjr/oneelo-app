@@ -82,6 +82,8 @@ describe('SolicitacoesCadastroService (Public)', () => {
         primaryColor: null,
         customDomain: null,
         hasPublicSite: true,
+        groupTerminology: 'GRUPOS_CRESCIMENTO',
+        groupTerminologyCustom: null,
       });
       expect(prisma.tenant.findUnique).toHaveBeenCalledWith({
         where: { slug: 'igreja-vida-nova' },
@@ -132,6 +134,8 @@ describe('SolicitacoesCadastroService (Public)', () => {
         primaryColor: '#1d4ed8',
         customDomain: null,
         hasPublicSite: true,
+        groupTerminology: 'GRUPOS_CRESCIMENTO',
+        groupTerminologyCustom: null,
       });
     });
 

@@ -17,6 +17,7 @@ export default function DashboardPage() {
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     locale,
+    user?.tenant?.groupTerminologyCustom,
   );
   const showGruposCard = user?.tenant?.planCapabilities?.gruposCrescimento === true;
   const [today, setToday] = useState('');

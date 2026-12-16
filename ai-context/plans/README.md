@@ -17,6 +17,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 16/12/2026 | [nomenclatura-grupos-customizada-plan.md](nomenclatura-grupos-customizada-plan.md) | Nomenclatura Customizada dos Grupos pelo Administrador (IMP-021 — Concluído) |
 | 09/12/2026 | [assinatura-online-contrato-plan.md](assinatura-online-contrato-plan.md) | Assinatura Recorrente Online, Aceite Eletrônico de Contrato e Webhook de Cobrança — Asaas (FT-031 — Implementado; Sandbox/UAT pendente) |
 | 09/12/2026 | [agenda-notificacao-inscricao-assistida-plan.md](agenda-notificacao-inscricao-assistida-plan.md) | UX Assertiva de Notificação de Eventos e Inscrição Assistida de Membros sem Login (IMP-020 — Concluído) |
 | 08/12/2026 | [inscricoes-confirmacao-eventos-plan.md](inscricoes-confirmacao-eventos-plan.md) | Inscrições, Confirmação de Presença e Check-in com QR Code em Eventos (FT-030 — Planejado) |
@@ -30,6 +31,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 16/12/2026 | [nomenclatura-grupos-customizada-plan.md](nomenclatura-grupos-customizada-plan.md) | Nomenclatura Customizada dos Grupos pelo Administrador (IMP-021 — Concluído) |
 | 30/11/2026 | [suite-regressao-e-testes-por-branch-plan.md](suite-regressao-e-testes-por-branch-plan.md) | Suíte de Regressão Pré-Deploy e Testes Específicos por Branch (IMP-014 — Concluído) |
 | 29/11/2026 | [go-to-market-planos-cadastro-landing-plan.md](go-to-market-planos-cadastro-landing-plan.md) | Go-To-Market One Elo: Governança de Planos, Auto-Cadastro Gratuito e Nova Landing Page (FT-025 + FT-026 + FT-027 — Concluído) |
 | 29/11/2026 | [refatoracao-sidebar-navegacao-plan.md](refatoracao-sidebar-navegacao-plan.md) | Refatoração da Arquitetura de Informação e UI da Sidebar (IMP-012 — Concluído) |
@@ -59,6 +61,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 16/12/2026 | [nomenclatura-grupos-customizada-plan.md](nomenclatura-grupos-customizada-plan.md) | Nomenclatura Customizada dos Grupos pelo Administrador (IMP-021 — Concluído) |
 | 31/10/2026 | [filtros-autoaplicaveis-sistema-plan.md](filtros-autoaplicaveis-sistema-plan.md) | Filtros autoaplicáveis unificados e adoção universal do FilterShell (IMP-007+) |
 | 20/10/2026 | [agenda-exportacao-pdf-png-plan.md](agenda-exportacao-pdf-png-plan.md) | Exportação e compartilhamento de PDF e PNG para Eventos (Agenda) |
 | 16/10/2026 | [escala-export-performance-plan.md](escala-export-performance-plan.md) | Performance da exportação de Escalas (PDF/PNG) no Render Free |
@@ -70,6 +73,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 16/12/2026 | [nomenclatura-grupos-customizada-plan.md](nomenclatura-grupos-customizada-plan.md) | Nomenclatura Customizada dos Grupos pelo Administrador (IMP-021 — Concluído) |
 | 23/07/2026 | [financeiro-patrimonial-plan.md](financeiro-patrimonial-plan.md) | Módulo financeiro, permissões e MVP |
 | 22/07/2026 | [central-notificacoes-plan.md](central-notificacoes-plan.md) | Central robusta de notificações |
 | 22/07/2026 | [central-documentos-plan.md](central-documentos-plan.md) | Central de documentos |
@@ -104,6 +108,7 @@ Todo novo plano de desenvolvimento criado neste repositório **DEVE seguir estri
 
 | Criação | Documento | Assunto |
 |---|---|---|
+| 16/12/2026 | [nomenclatura-grupos-customizada-plan.md](nomenclatura-grupos-customizada-plan.md) | Nomenclatura Customizada dos Grupos pelo Administrador (IMP-021 — Concluído) |
 | 30/06/2026 | [ods-phase-8-1-escalas-report.md](ods-phase-8-1-escalas-report.md) | ODS Fase 8.1: escalas, grid, filtros e campos |
 | 30/06/2026 | [ods-membros-management-table-plan.md](ods-membros-management-table-plan.md) | ODS: tabela de gerenciamento de membros |
 | 30/06/2026 | [ods-management-header-mobile-actions-plan.md](ods-management-header-mobile-actions-plan.md) | ODS: ações mobile no cabeçalho de gerenciamento |
