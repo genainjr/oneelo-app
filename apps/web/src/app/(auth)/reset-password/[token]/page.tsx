@@ -191,7 +191,7 @@ export default function ResetPasswordPage() {
           </div>
           {tenant ? (
             <ChurchBrandMark
-              name={tenant.nome}
+              churchName={tenant.nome}
               logoUrl={tenant.logoUrl}
               size="sm"
             />

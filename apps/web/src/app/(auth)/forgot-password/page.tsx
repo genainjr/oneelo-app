@@ -124,7 +124,7 @@ function ForgotPasswordContent() {
           </Link>
           {church ? (
             <ChurchBrandMark
-              name={church.nome}
+              churchName={church.nome}
               logoUrl={church.logoUrl}
               size="sm"
             />
