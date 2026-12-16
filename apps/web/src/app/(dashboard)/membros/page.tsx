@@ -1021,6 +1021,16 @@ export default function MembrosPage() {
                     <UserPlus className="w-4 h-4" />
                   </button>
                 )}
+                {membro.user && canCreateUser && (
+                  <button
+                    type="button"
+                    onClick={() => setRecoveryMembro(membro)}
+                    className="p-2 border border-blue-200 hover:border-blue-300 rounded-xl text-blue-700 bg-blue-50 transition-all hover:bg-blue-100 flex items-center justify-center"
+                    title="Recuperação de Acesso / Redefinir Senha"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                  </button>
+                )}
                 {membro.user?.status === 'PENDING' && membro.user?.role === 'BASIC' && (
                   <button
                     type="button"
