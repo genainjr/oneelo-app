@@ -10,7 +10,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { CreateMinisterioDto } from './dto/create-ministerio.dto';
 import { UpdateMinisterioDto } from './dto/update-ministerio.dto';
-import { Role, MinistryRole, StatusEvento, StatusMembro } from '@prisma/client';
+import { Role, MinistryRole, StatusEvento, StatusMembro, AcaoAuditoria } from '@prisma/client';
+import { AuditLogService } from '../../common/audit/audit-log.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 
@@ -21,6 +22,8 @@ export class MinisteriosService {
     private readonly authorization: AuthorizationService,
     @Optional()
     private readonly planEnforcement?: PlanEnforcementService,
+    @Optional()
+    private readonly auditLog?: AuditLogService,
   ) {}
 
   private async enforceActiveMinistryLimit(
@@ -101,6 +104,19 @@ export class MinisteriosService {
         }))
       });
     }
+
+    void this.auditLog?.record({
+      tenantId,
+      entidade: 'ministerio',
+      entidadeId: ministerio.id,
+      acao: AcaoAuditoria.CREATE,
+      category: 'MINISTRIES',
+      description: `Ministério criado: ${ministerio.nome}`,
+      metadata: {
+        ministerioId: ministerio.id,
+        funcoesCount: funcoes?.length ?? 0,
+      },
+    });
 
     return ministerio;
   }
@@ -265,6 +281,19 @@ export class MinisteriosService {
         throw new ForbiddenException('Acesso negado a este ministério.');
       }
     }
+
+    void this.auditLog?.record({
+      tenantId,
+      entidade: 'ministerio',
+      entidadeId: ministerio.id,
+      acao: AcaoAuditoria.CREATE,
+      category: 'MINISTRIES',
+      description: `Ministério criado: ${ministerio.nome}`,
+      metadata: {
+        ministerioId: ministerio.id,
+        funcoesCount: funcoes?.length ?? 0,
+      },
+    });
 
     return ministerio;
   }

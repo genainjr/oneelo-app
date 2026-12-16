@@ -16,6 +16,7 @@ import { AdminLoginDto } from './dto/admin-login.dto';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
+import { ListAdminLogsQueryDto } from './dto/list-admin-logs-query.dto';
 import {
   Role,
   AcaoAuditoria,
@@ -397,5 +398,86 @@ export class SuperAdminService {
     });
 
     return newUser;
+  }
+
+  async listAuditLogs(query: ListAdminLogsQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 25;
+    const skip = (page - 1) * limit;
+
+    const now = new Date();
+    const defaultStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const startDate = query.startDate ? new Date(query.startDate) : defaultStart;
+    const endDate = query.endDate ? new Date(query.endDate) : now;
+
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) {
+      throw new BadRequestException('Período inválido.');
+    }
+
+    const where: Record<string, unknown> = {
+      createdAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    };
+
+    if (query.tenantId) {
+      where.tenantId = query.tenantId;
+    }
+
+    if (query.category) {
+      where.category = query.category;
+    }
+
+    const search = query.search?.trim();
+    if (search) {
+      where.OR = [
+        { description: { contains: search, mode: 'insensitive' } },
+        { actorName: { contains: search, mode: 'insensitive' } },
+        { actorEmail: { contains: search, mode: 'insensitive' } },
+        { entidade: { contains: search, mode: 'insensitive' } },
+        { user: { nome: { contains: search, mode: 'insensitive' } } },
+        { user: { email: { contains: search, mode: 'insensitive' } } },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          tenant: { select: { id: true, nome: true, slug: true } },
+          user: { select: { id: true, nome: true, email: true } },
+        },
+      }),
+      this.prisma.auditLog.count({ where }),
+    ]);
+
+    return {
+      items: items.map((item) => ({
+        id: item.id,
+        tenantId: item.tenantId,
+        tenantName: item.tenant?.nome ?? null,
+        tenantSlug: item.tenant?.slug ?? null,
+        userId: item.userId,
+        actorName: item.actorName ?? item.user?.nome ?? null,
+        actorEmail: item.actorEmail ?? item.user?.email ?? null,
+        entidade: item.entidade,
+        entidadeId: item.entidadeId,
+        acao: item.acao,
+        category: item.category ?? 'LEGACY',
+        description:
+          item.description ?? `${item.acao} em ${item.entidade} (${item.entidadeId})`,
+        metadata: item.metadata ?? item.payloadAfter ?? null,
+        ipAddress: item.ipAddress,
+        createdAt: item.createdAt,
+      })),
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
   }
 }

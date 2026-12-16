@@ -10,6 +10,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AuditLogService } from '../../common/audit/audit-log.service';
 import { CreateMembroDto } from './dto/create-membro.dto';
 import { UpdateMembroDto } from './dto/update-membro.dto';
 import { FilterMembrosDto } from './dto/filter-membros.dto';
@@ -73,6 +74,8 @@ export class MembrosService {
     @Optional()
     @Inject(forwardRef(() => AuthService))
     private readonly authService?: AuthService,
+    @Optional()
+    private readonly auditLog?: AuditLogService,
   ) {}
 
   private sortByVisualizacao(
@@ -215,13 +218,28 @@ export class MembrosService {
     }
 
     // 3. Criar membro
-    return this.prisma.client.membro.create({
+    const created = await this.prisma.client.membro.create({
       data: {
         ...dto,
         tenantId,
       },
       include: memberListInclude,
     });
+
+    void this.auditLog?.record({
+      tenantId,
+      entidade: 'membro',
+      entidadeId: created.id,
+      acao: AcaoAuditoria.CREATE,
+      category: 'MEMBERS',
+      description: `Membro criado: ${created.nome}`,
+      metadata: {
+        memberId: created.id,
+        status: created.status,
+      },
+    });
+
+    return created;
   }
 
   async findAll(tenantId: string, query: FilterMembrosDto) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Building2,
   CheckCircle2,
@@ -1256,6 +1257,12 @@ export default function AdminTenantsPage() {
           >
             + Usuário
           </button>
+          <Link
+            href={`/admin/logs?tenantId=${t.id}`}
+            className="px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-100 rounded-lg transition font-medium"
+          >
+            Ver logs
+          </Link>
           <button
             onClick={() => setEditTarget(t)}
             className="px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition font-medium"
