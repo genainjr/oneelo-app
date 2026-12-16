@@ -18,7 +18,7 @@
     },
     "eventos": {
       "unitPattern": "eventos",
-      "e2eFiles": ["test/eventos-ministerios.e2e-spec.ts"]
+      "e2eFiles": ["test/eventos-ministerios.e2e-spec.ts", "test/eventos-inscricoes.e2e-spec.ts"]
     },
     "dashboard": {
       "unitPattern": "dashboard",
@@ -54,7 +54,7 @@
     },
     "website": {
       "unitPattern": "website",
-      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts"]
+      "e2eFiles": ["test/public-plans-triagem.e2e-spec.ts", "test/eventos-inscricoes.e2e-spec.ts"]
     },
     "signup": {
       "unitPattern": "signup",

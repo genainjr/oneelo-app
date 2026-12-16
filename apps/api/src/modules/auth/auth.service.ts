@@ -30,12 +30,20 @@ import { resolveNormalizedTenantTheme } from './tenant-theme.constants';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
 import {
+  GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH,
+  GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH,
+  sanitizeCustomGroupTerminology,
+} from '../../common/utils/group-terminology';
+import {
   AcaoAuditoria,
   FinanceRole,
+  GroupTerminology,
   Plano,
   Prisma,
   Role,
+  StatusAssinatura,
   StatusMembro,
+  SubscriptionStatus,
   UserStatus,
 } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
@@ -186,6 +194,7 @@ export class AuthService {
         nome: string;
         slug?: string | null;
         plano?: Plano | null;
+        statusAssinatura?: StatusAssinatura | null;
         limiteMembros?: number | null;
         logoUrl?: string | null;
         logoKey?: string | null;
@@ -196,7 +205,12 @@ export class AuthService {
         themePalette?: string | null;
         primaryColor?: string | null;
         groupTerminology?: string | null;
+        groupTerminologyCustom?: string | null;
         pixConfig?: { enabled: boolean } | null;
+        subscription?: {
+          status: SubscriptionStatus;
+          graceEndsAt?: Date | string | null;
+        } | null;
       } | null;
     },
     ip?: string,
@@ -253,6 +267,26 @@ export class AuthService {
       pixEnabled = false;
     }
 
+    const onlineBillingEnabled =
+      String(this.configService.get<string>('BILLING_ONLINE_ENABLED')).toLowerCase() ===
+      'true';
+    const sessionBilling =
+      user.role === Role.ADMIN
+        ? {
+            status: user.tenant?.subscription?.status ?? null,
+            graceEndsAt:
+              user.tenant?.subscription?.graceEndsAt instanceof Date
+                ? user.tenant.subscription.graceEndsAt.toISOString()
+                : (user.tenant?.subscription?.graceEndsAt ?? null),
+            overdue:
+              user.tenant?.subscription?.status === SubscriptionStatus.OVERDUE,
+            suspended:
+              user.tenant?.statusAssinatura === StatusAssinatura.SUSPENSA ||
+              user.tenant?.subscription?.status === SubscriptionStatus.SUSPENDED,
+            onlineEnabled: onlineBillingEnabled,
+          }
+        : undefined;
+
     return {
       accessToken,
       expiresIn,
@@ -271,6 +305,8 @@ export class AuthService {
               nome: user.tenant.nome,
               slug: user.tenant.slug,
               plano: resolvedPlano,
+              statusAssinatura:
+                user.tenant.statusAssinatura ?? StatusAssinatura.ATIVA,
               limiteMembros: user.tenant.limiteMembros ?? undefined,
               planCapabilities,
               logoUrl: user.tenant.logoUrl ?? null,
@@ -285,7 +321,9 @@ export class AuthService {
               themePalette: user.tenant.themePalette ?? null,
               primaryColor: user.tenant.primaryColor ?? null,
               groupTerminology: user.tenant.groupTerminology ?? 'GRUPOS_CRESCIMENTO',
+              groupTerminologyCustom: user.tenant.groupTerminologyCustom ?? null,
               pixEnabled,
+              ...(sessionBilling ? { billing: sessionBilling } : {}),
             }
           : undefined,
       },
@@ -537,6 +575,7 @@ export class AuthService {
               nome: true,
               slug: true,
               plano: true,
+              statusAssinatura: true,
               limiteMembros: true,
               logoUrl: true,
               logoKey: true,
@@ -547,9 +586,16 @@ export class AuthService {
               themePalette: true,
               primaryColor: true,
               groupTerminology: true,
+              groupTerminologyCustom: true,
               pixConfig: {
                 select: {
                   enabled: true,
+                },
+              },
+              subscription: {
+                select: {
+                  status: true,
+                  graceEndsAt: true,
                 },
               },
             },
@@ -585,15 +631,34 @@ export class AuthService {
           grupos: planCapabilities?.gruposCrescimento ? (membro.grupos ?? []) : [],
         }
       : membro;
+    const onlineBillingEnabled =
+      String(this.configService.get<string>('BILLING_ONLINE_ENABLED')).toLowerCase() ===
+      'true';
     const safeTenant = tenant
       ? (() => {
-          const { pixConfig, ...tenantFields } = tenant;
+          const { pixConfig, subscription, ...tenantFields } = tenant;
+          const billing =
+            user.role === Role.ADMIN
+              ? {
+                  status: subscription?.status ?? null,
+                  graceEndsAt:
+                    subscription?.graceEndsAt instanceof Date
+                      ? subscription.graceEndsAt.toISOString()
+                      : (subscription?.graceEndsAt ?? null),
+                  overdue: subscription?.status === SubscriptionStatus.OVERDUE,
+                  suspended:
+                    tenant.statusAssinatura === StatusAssinatura.SUSPENSA ||
+                    subscription?.status === SubscriptionStatus.SUSPENDED,
+                  onlineEnabled: onlineBillingEnabled,
+                }
+              : undefined;
           return {
             ...tenantFields,
             planCapabilities,
             pixEnabled:
               Boolean(pixConfig?.enabled) &&
               Boolean(planCapabilities?.contribuicoesPix),
+            ...(billing ? { billing } : {}),
           };
         })()
       : tenant;
@@ -2174,6 +2239,7 @@ export class AuthService {
         plano: true,
         limiteMembros: true,
         groupTerminology: true,
+        groupTerminologyCustom: true,
       },
     });
     if (!previous) {
@@ -2188,16 +2254,33 @@ export class AuthService {
       throwPlanFeatureRestricted('gruposCrescimento');
     }
 
+    let groupTerminologyCustom: string | null = null;
+    if (dto.groupTerminology === GroupTerminology.PERSONALIZADO) {
+      groupTerminologyCustom = sanitizeCustomGroupTerminology(
+        dto.groupTerminologyCustom,
+      );
+      if (
+        !groupTerminologyCustom ||
+        groupTerminologyCustom.length < GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH
+      ) {
+        throw new BadRequestException(
+          `Informe um nome personalizado com ${GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH} a ${GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH} caracteres.`,
+        );
+      }
+    }
+
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
       data: {
         groupTerminology: dto.groupTerminology,
+        groupTerminologyCustom,
       },
       select: {
         id: true,
         nome: true,
         slug: true,
         groupTerminology: true,
+        groupTerminologyCustom: true,
       },
     });
 
@@ -2211,9 +2294,11 @@ export class AuthService {
         ipAddress: ip ?? null,
         payloadBefore: {
           groupTerminology: previous.groupTerminology,
+          groupTerminologyCustom: previous.groupTerminologyCustom ?? null,
         },
         payloadAfter: {
           groupTerminology: updated.groupTerminology,
+          groupTerminologyCustom: updated.groupTerminologyCustom ?? null,
         },
       },
     });

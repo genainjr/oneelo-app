@@ -1193,6 +1193,48 @@ describe('AuthService reactivateDisabledUserInTx', () => {
     expect(prisma.auditLog.create).toHaveBeenCalledTimes(1);
   });
 
+  it('salva termo PERSONALIZADO sanitizado, limpa o termo ao voltar a preset e rejeita vazio', async () => {
+    const baseTenant = {
+      id: 'tenant-pro',
+      plano: Plano.PROFISSIONAL,
+      limiteMembros: 999999,
+      groupTerminology: 'GRUPOS_CRESCIMENTO',
+      groupTerminologyCustom: null,
+    };
+    const prisma = {
+      tenant: {
+        findUnique: jest.fn().mockResolvedValue(baseTenant),
+        update: jest.fn().mockImplementation(({ data }: any) =>
+          Promise.resolve({ id: 'tenant-pro', nome: 'I', slug: 'i', ...data }),
+        ),
+      },
+      auditLog: { create: jest.fn() },
+    };
+    const service = createService(prisma);
+
+    const custom = await service.updateTenantGroupTerminology(
+      'tenant-pro',
+      { groupTerminology: 'PERSONALIZADO', groupTerminologyCustom: '  <b>GCeM</b>   Vida ' } as any,
+      'admin-1',
+    );
+    expect(custom.groupTerminologyCustom).toBe('GCeM Vida');
+
+    const preset = await service.updateTenantGroupTerminology(
+      'tenant-pro',
+      { groupTerminology: 'CELULAS', groupTerminologyCustom: 'ignorado' } as any,
+      'admin-1',
+    );
+    expect(preset.groupTerminologyCustom).toBeNull();
+
+    await expect(
+      service.updateTenantGroupTerminology(
+        'tenant-pro',
+        { groupTerminology: 'PERSONALIZADO', groupTerminologyCustom: '   ' } as any,
+        'admin-1',
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('expoe membro.grupos apenas quando gruposCrescimento esta liberado no plano', async () => {
     const prisma = {
       user: {

@@ -22,6 +22,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { WebsiteModule } from './modules/website/website.module';
 import { SignupModule } from './modules/signup/signup.module';
 import { GruposModule } from './modules/grupos/grupos.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -58,6 +59,7 @@ import { HealthController } from './health.controller';
     WebsiteModule,
     SignupModule,
     GruposModule,
+    BillingModule,
   ],
   controllers: [HealthController],
   providers: [

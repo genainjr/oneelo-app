@@ -16,6 +16,7 @@ import { FilterMembrosDto } from './dto/filter-membros.dto';
 import { FilterMembrosVisualizacaoDto } from './dto/filter-membros-visualizacao.dto';
 import { BulkTagMembrosDto } from './dto/bulk-tag-membros.dto';
 import { PromoteVisitanteDto } from './dto/promote-visitante.dto';
+import { CreateMembroUserDto } from './dto/create-membro-user.dto';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { AcaoAuditoria, MinistryRole, Prisma, Role, StatusMembro, UserStatus } from '@prisma/client';
 import { AuthService } from '../auth/auth.service';
@@ -736,6 +737,122 @@ export class MembrosService {
         membro: {
           ...updatedMembro,
           user: promotedUser,
+        },
+        user: userResult.user,
+        activationLink: userResult.activationLink,
+      };
+    });
+  }
+
+  async createUserForMember(
+    tenantId: string,
+    id: string,
+    dto: CreateMembroUserDto,
+    actorId?: string,
+    ip?: string,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const membro = await tx.membro.findFirst({
+        where: { id, tenantId, deletedAt: null },
+        include: {
+          user: {
+            select: {
+              id: true,
+              nome: true,
+              email: true,
+              telefoneLogin: true,
+              role: true,
+              ativo: true,
+              status: true,
+              activationExpiresAt: true,
+              memberId: true,
+              createdAt: true,
+            },
+          },
+        },
+      });
+
+      if (!membro) {
+        throw new NotFoundException('Membro não encontrado.');
+      }
+
+      if (membro.user) {
+        throw new ConflictException(
+          'Este membro já possui um usuário vinculado.',
+        );
+      }
+
+      const normalizedEmail =
+        dto.email !== undefined
+          ? dto.email.trim().toLowerCase() || null
+          : membro.email?.trim().toLowerCase() || null;
+      const finalWhatsapp =
+        dto.whatsapp !== undefined
+          ? dto.whatsapp.trim() || null
+          : membro.whatsapp;
+
+      if (!normalizedEmail) {
+        throw new BadRequestException(
+          'Informe um e-mail válido para criar o acesso de usuário do membro.',
+        );
+      }
+
+      if (!this.authService) {
+        throw new InternalServerErrorException(
+          'Serviço de autenticação indisponível para criar acesso do membro.',
+        );
+      }
+
+      const userResult = await this.authService.createPendingBasicUserInTx(tx, {
+        tenantId,
+        nome: membro.nome,
+        email: normalizedEmail,
+        telefoneLogin: finalWhatsapp,
+        memberId: membro.id,
+        actorId,
+        ip,
+      });
+
+      const updatedMembro = await tx.membro.update({
+        where: { id: membro.id },
+        data: {
+          ...(dto.email !== undefined ? { email: normalizedEmail } : {}),
+          ...(dto.whatsapp !== undefined ? { whatsapp: finalWhatsapp } : {}),
+        },
+        include: memberListInclude,
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: actorId ?? null,
+          entidade: 'membros',
+          entidadeId: updatedMembro.id,
+          acao: AcaoAuditoria.ATUALIZAR,
+          payloadBefore: { userId: null },
+          payloadAfter: {
+            origem: 'criar_usuario_para_membro',
+            userCriadoId: userResult.user?.id ?? null,
+          },
+          ipAddress: ip ?? null,
+        },
+      });
+
+      const createdUser = userResult.user
+        ? {
+            id: userResult.user.id,
+            nome: userResult.user.nome,
+            email: userResult.user.email,
+            role: userResult.user.role,
+            status: userResult.user.status,
+            activationExpiresAt: userResult.user.activationExpiresAt ?? null,
+          }
+        : null;
+
+      return {
+        membro: {
+          ...updatedMembro,
+          user: createdUser,
         },
         user: userResult.user,
         activationLink: userResult.activationLink,

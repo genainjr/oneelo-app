@@ -57,6 +57,8 @@ export function getDefaultPlanCapabilities(
       memberCardBatchA4: true,
       documentCenter: true,
       gruposCrescimento: true,
+      eventRegistrationInternal: true,
+      eventRegistrationPublic: true,
     };
   }
 
@@ -79,6 +81,8 @@ export function getDefaultPlanCapabilities(
       memberCardBatchA4: false,
       documentCenter: true,
       gruposCrescimento: true,
+      eventRegistrationInternal: true,
+      eventRegistrationPublic: false,
     };
   }
 
@@ -100,6 +104,8 @@ export function getDefaultPlanCapabilities(
     memberCardBatchA4: false,
     documentCenter: false,
     gruposCrescimento: false,
+    eventRegistrationInternal: false,
+    eventRegistrationPublic: false,
   };
 }
 
@@ -176,6 +182,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
       { text: 'Central de Documentos + Carteirinha Digital individual + importação' },
       { text: 'Exportação de dados em Excel (.xlsx) e CSV' },
       { text: 'Grupos de Crescimento / Pequenos Grupos / Células + chamada 30s' },
+      { text: 'Confirmação de presença de membros e Check-in com QR Code em eventos' },
       { text: 'Ministério Kids', comingSoon: true },
     ],
     capabilities: getDefaultPlanCapabilities('BASICO'),
@@ -200,6 +207,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     },
     highlights: [
       { text: 'Membros, gestores e ministérios 100% ilimitados' },
+      { text: 'Inscrições públicas em eventos no site + comprovante QR Code + link compartilhável' },
       { text: 'Domínio próprio (suaigreja.com.br) com SSL automático' },
       { text: 'Cor personalizada (HEX livre) no App, Site e Documentos' },
       { text: 'Carteirinhas em Lote Gráfica A4 + apoio na migração' },
@@ -306,6 +314,14 @@ export const PLAN_COMPARISON_SECTIONS: PlanComparisonSection[] = [
           GRATUITO: { label: '—', included: false },
           BASICO: { label: 'Incluso', included: true },
           PROFISSIONAL: { label: 'Incluso', included: true },
+        },
+      },
+      {
+        feature: 'Inscrições, Confirmação de Presença e Check-in QR Code em Eventos',
+        values: {
+          GRATUITO: { label: '—', included: false },
+          BASICO: { label: 'Membros internos + Check-in', included: true },
+          PROFISSIONAL: { label: 'Membros + Inscrição pública no site', included: true },
         },
       },
     ],
@@ -534,6 +550,29 @@ export const PLAN_FEATURE_GATE_COPY: Record<PlanFeatureKey, UpgradeGateMetadata>
       'Terminologia configurável (Grupos de Crescimento, Pequenos Grupos ou Células)',
       'Chamada mobile em 1 toque com visitantes e anotações pastorais (LGPD)',
       'Relatórios semanais pendentes, membros sem grupo e alertas de 3+ faltas seguidas',
+    ],
+  },
+  eventRegistrationInternal: {
+    requiredPlan: 'BASICO',
+    title: 'Confirmação de Presença e Check-in QR Code em Eventos',
+    description:
+      'Controle vagas de cultos especiais, encontros e reuniões com confirmação em 1 clique no app e recepção ágil pelo celular usando QR Code.',
+    highlights: [
+      'Confirmação de presença em 1 clique no app e Painel Pessoal',
+      'Limite de vagas automático com reabertura em cancelamentos',
+      'Comprovante com código curto e QR Code para check-in na portaria',
+    ],
+  },
+  eventRegistrationPublic: {
+    requiredPlan: 'PROFISSIONAL',
+    title: 'Inscrições Públicas em Eventos no Site da Igreja',
+    description:
+      'Divulgue conferências, retiros e cursos com página própria, capa para WhatsApp/Instagram, inscrição aberta sem login, QR Code e captação de visitantes.',
+    highlights: [
+      'Link compartilhável exclusivo do evento com prévia og:image',
+      'Inscrição rápida para visitantes externos e familiares sem login',
+      'Conversão em 1 clique para Visitante da igreja com deduplicação segura',
+      'Exportação completa da lista de inscritos em CSV e Excel (.xlsx)',
     ],
   },
 };

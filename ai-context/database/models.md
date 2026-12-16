@@ -278,8 +278,39 @@ Calendar event.
 - `endAt` / `end_at`
 - `location`
 - `status` / `event_status`
+- `aceitaInscricao` / `accepts_registration`, defaults to `false`
+- `permitirInscricaoPublica` / `allow_public_registration`, defaults to `false`
+- `bannerUrl` / `banner_url`
+- `bannerKey` / `banner_key`
+- `limiteVagas` / `capacity_limit`
+- `inscricoesEncerramEm` / `registration_closes_at`
+- `exigirCheckin` / `require_checkin`, defaults to `true`
 - `createdAt` / `created_at`
 - `updatedAt` / `updated_at`
+
+### 15b. EventRegistration (`tb_event_registration`)
+
+Attendance confirmation or public registration on an event (`FT-030`).
+
+- `id`
+- `tenantId` / `tenant_id`
+- `eventoId` / `event_id`
+- `membroId` / `member_id` (optional)
+- `userId` / `user_id` (optional)
+- `codigoConfirmacao` / `confirmation_code` (short code `EVT-XXXX`, unique per event)
+- `ticketToken` / `ticket_token` (opaque unique token for public ticket URL)
+- `origem` / `origin`: `MEMBRO` (`MEMBER`) or `PUBLICO` (`PUBLIC`)
+- `nome` / `name` and `nomeNormalizado` / `normalized_name`
+- `whatsapp`, `email`, `observacao` / `notes`
+- `desejaContatoPastoral` / `wants_pastoral_contact`
+- `convertidoVisitanteEm` / `converted_to_visitor_at` and `visitanteMembroId` / `visitor_member_id`
+- `status`: `CONFIRMADA` (`CONFIRMED`), `PRESENTE` (`PRESENT`), `CANCELADA` (`CANCELLED`)
+- `checkedInAt` / `checked_in_at`, `checkedInByUserId` / `checked_in_by_user_id`, `cancelledAt` / `cancelled_at`
+- `createdAt` / `created_at`, `updatedAt` / `updated_at`
+
+Rules:
+
+- Three partial unique indexes enforce uniqueness for active (`status != 'CANCELLED'`) registrations per member, per user without member, and per public `(event_id, whatsapp, normalized_name)` (allowing family members on the same WhatsApp with distinct names).
 
 ### 16. EventMinistry (`tb_event_ministry`)
 
@@ -362,6 +393,15 @@ Defines pairwise compatibility between two positions in the same tenant.
 - `updatedAt` / `updated_at`
 - Unique per tenant and pair: `[tenantId, positionAId, positionBId]`.
 - Rule: Absence of a rule for overlapping segments defaults strictly to blocking.
+
+### 22. Billing & Assinaturas Online (`FT-031`)
+
+- **`TenantBillingProfile` (`tb_tenant_billing_profile`)**: 1:1 com `Tenant`; armazena `documentType` (`CPF|CNPJ`), `document` (somente dígitos), `legalName`, `billingEmail`, `phone` e `providerCustomerId` no gateway.
+- **`TenantSubscription` (`tb_tenant_subscription`)**: 1:1 com `Tenant`; guarda o **plano contratado** (`plano`), `billingCycle` (`MENSAL|ANUAL`), `status` (`PENDING_PAYMENT|ACTIVE|OVERDUE|SUSPENDED|CANCELED|ENDED`), `currentPeriodEnd`, `nextDueDate`, `overdueSince`, `graceEndsAt`, `cancelAtPeriodEnd`, `scheduledPlano` e `scheduledCycle`.
+- **`BillingInvoice` (`tb_billing_invoice`)**: cobranças sincronizadas (`providerPaymentId` unique), `kind` (`SUBSCRIPTION|UPGRADE_PRORATION`), `targetPlano`/`targetCycle`, `value`, `dueDate`, `status`, `invoiceUrl`, `bankSlipUrl`, `paidAt`.
+- **`BillingWebhookEvent` (`tb_billing_webhook_event`)**: log persist-then-process de webhooks com `@@unique([provider, eventId])` para idempotência e retry automático.
+- **`SubscriptionContractAcceptance` (`tb_subscription_contract_acceptance`)**: registro append-only de aceite eletrônico (`contractVersion`, `contractAcceptedAt`, `contractAcceptedByUserId`, `contractAcceptedIp`, `plano`, `billingCycle`).
+- **Semântica:** `TenantSubscription.plano` é o plano contratado; `Tenant.plano` é o **plano efetivo materializado** (passa a `GRATUITO` com `statusAssinatura: SUSPENSA` ao expirar os 7 dias de carência, preservando 100% dos dados).
 
 ---
 

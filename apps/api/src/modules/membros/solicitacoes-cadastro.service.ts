@@ -130,6 +130,8 @@ export class SolicitacoesCadastroService {
         pwaUpdatedAt: true,
         themePalette: true,
         primaryColor: true,
+        groupTerminology: true,
+        groupTerminologyCustom: true,
         ativo: true,
         websiteConfig: {
           select: {
@@ -162,6 +164,8 @@ export class SolicitacoesCadastroService {
       themePalette: tenant.themePalette ?? null,
       primaryColor: tenant.primaryColor ?? null,
       hasPublicSite: capabilities.siteInstitucional,
+      groupTerminology: tenant.groupTerminology ?? 'GRUPOS_CRESCIMENTO',
+      groupTerminologyCustom: tenant.groupTerminologyCustom ?? null,
       customDomain:
         capabilities.customDomain &&
         tenant.websiteConfig?.dnsStatus === DnsStatus.ACTIVE

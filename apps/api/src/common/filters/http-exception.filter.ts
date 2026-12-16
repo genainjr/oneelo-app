@@ -66,6 +66,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
       typeof exceptionPayload?.requiredPlan === 'string'
         ? exceptionPayload.requiredPlan
         : undefined;
+    const existingTicket =
+      exceptionPayload?.existingTicket &&
+      typeof exceptionPayload.existingTicket === 'object'
+        ? exceptionPayload.existingTicket
+        : undefined;
 
     response.status(status).json({
       statusCode: status,
@@ -80,6 +85,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       ...(current !== undefined ? { current } : {}),
       ...(max !== undefined ? { max } : {}),
       ...(requiredPlan ? { requiredPlan } : {}),
+      ...(existingTicket ? { existingTicket } : {}),
     });
   }
 }

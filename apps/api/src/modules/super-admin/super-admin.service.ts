@@ -21,6 +21,7 @@ import {
   AcaoAuditoria,
   FinanceRole,
   StatusAssinatura,
+  SubscriptionStatus,
   UserStatus,
   Plano,
 } from '@prisma/client';
@@ -86,7 +87,7 @@ export class SuperAdminService {
   }
 
   async listTenants() {
-    return this.prisma.tenant.findMany({
+    const tenants = await this.prisma.tenant.findMany({
       select: {
         id: true,
         nome: true,
@@ -105,9 +106,23 @@ export class SuperAdminService {
         termsVersion: true,
         createdAt: true,
         _count: { select: { users: true } },
+        subscription: {
+          select: {
+            status: true,
+            providerSubscriptionId: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    return tenants.map(({ subscription, ...tenant }) => ({
+      ...tenant,
+      billingManaged: Boolean(
+        subscription?.providerSubscriptionId &&
+          subscription.status !== SubscriptionStatus.ENDED,
+      ),
+    }));
   }
 
   async createTenant(dto: CreateTenantDto, adminId: string, ip?: string) {
@@ -261,6 +276,20 @@ export class SuperAdminService {
       },
     });
 
+    const managedSub =
+      dto.plano !== undefined &&
+      dto.plano !== tenant.plano &&
+      typeof this.prisma.tenantSubscription?.findUnique === 'function'
+        ? await this.prisma.tenantSubscription.findUnique({
+            where: { tenantId: id },
+            select: { providerSubscriptionId: true, status: true },
+          })
+        : null;
+    const manualOverrideOnBillingManaged = Boolean(
+      managedSub?.providerSubscriptionId &&
+        managedSub.status !== SubscriptionStatus.ENDED,
+    );
+
     await this.prisma.auditLog.create({
       data: {
         userId: adminId,
@@ -280,6 +309,9 @@ export class SuperAdminService {
           ...dto,
           ...(newLimiteMembros !== undefined
             ? { limiteMembros: newLimiteMembros }
+            : {}),
+          ...(manualOverrideOnBillingManaged
+            ? { manualOverrideOnBillingManaged: true }
             : {}),
         } as any,
       },

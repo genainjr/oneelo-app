@@ -42,6 +42,8 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
     assert.equal(free.documentCenter, false);
     assert.equal(free.siteInstitucional, false);
     assert.equal(free.gruposCrescimento, false);
+    assert.equal(free.eventRegistrationInternal, false);
+    assert.equal(free.eventRegistrationPublic, false);
 
     const essential = getDefaultPlanCapabilities('BASICO');
     assert.equal(essential.maxActiveMembers, 200);
@@ -49,6 +51,8 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
     assert.equal(essential.maxActiveMinistries, null);
     assert.equal(essential.financeiro, true);
     assert.equal(essential.gruposCrescimento, true);
+    assert.equal(essential.eventRegistrationInternal, true);
+    assert.equal(essential.eventRegistrationPublic, false);
     assert.equal(essential.memberCardIndividual, true);
     assert.equal(essential.memberCardBatchA4, false);
     assert.equal(essential.customDomain, false);
@@ -59,6 +63,8 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
     assert.equal(pro.customHexTheme, true);
     assert.equal(pro.memberCardBatchA4, true);
     assert.equal(pro.gruposCrescimento, true);
+    assert.equal(pro.eventRegistrationInternal, true);
+    assert.equal(pro.eventRegistrationPublic, true);
   });
 
   it('sinaliza itens de roadmap explicitamente com comingSoon na matriz comparativa', () => {

@@ -13,7 +13,12 @@ export interface GroupTerminologyLabels {
   exportTitle: string;
 }
 
-const LABELS_PT: Record<GroupTerminology, GroupTerminologyLabels> = {
+export const GROUP_TERMINOLOGY_CUSTOM_MIN_LENGTH = 2;
+export const GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH = 40;
+
+type PresetGroupTerminology = Exclude<GroupTerminology, 'PERSONALIZADO'>;
+
+const LABELS_PT: Record<PresetGroupTerminology, GroupTerminologyLabels> = {
   GRUPOS_CRESCIMENTO: {
     singular: 'Grupo de Crescimento',
     plural: 'Grupos de Crescimento',
@@ -52,7 +57,7 @@ const LABELS_PT: Record<GroupTerminology, GroupTerminologyLabels> = {
   },
 };
 
-const LABELS_EN: Record<GroupTerminology, GroupTerminologyLabels> = {
+const LABELS_EN: Record<PresetGroupTerminology, GroupTerminologyLabels> = {
   GRUPOS_CRESCIMENTO: {
     singular: 'Growth Group',
     plural: 'Growth Groups',
@@ -91,13 +96,70 @@ const LABELS_EN: Record<GroupTerminology, GroupTerminologyLabels> = {
   },
 };
 
+export function sanitizeCustomGroupTerminology(
+  raw?: string | null,
+): string | null {
+  if (typeof raw !== 'string') return null;
+
+  const cleaned = raw
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, GROUP_TERMINOLOGY_CUSTOM_MAX_LENGTH)
+    .trim();
+
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+function buildCustomLabels(custom: string, locale: string): GroupTerminologyLabels {
+  if (locale.startsWith('en')) {
+    return {
+      singular: custom,
+      plural: custom,
+      shortPlural: custom,
+      createCta: `New ${custom}`,
+      activePlural: `Active ${custom}`,
+      unassignedLabel: `No ${custom}`,
+      searchNameLabel: `${custom} name`,
+      manageTitle: `${custom} Management`,
+      viewTitle: `${custom} Overview`,
+      exportTitle: `${custom} Export`,
+    };
+  }
+
+  return {
+    singular: custom,
+    plural: custom,
+    shortPlural: custom,
+    createCta: `Criar ${custom}`,
+    activePlural: `${custom} (Ativos)`,
+    unassignedLabel: `Sem ${custom}`,
+    searchNameLabel: `Nome (${custom})`,
+    manageTitle: `Gerenciamento — ${custom}`,
+    viewTitle: `Visualização — ${custom}`,
+    exportTitle: `Exportação — ${custom}`,
+  };
+}
+
 export function getGroupTerminologyLabels(
   terminology?: GroupTerminology | null,
   locale = 'pt-BR',
+  customName?: string | null,
 ): GroupTerminologyLabels {
-  const key: GroupTerminology =
+  if (terminology === 'PERSONALIZADO') {
+    const sanitized = sanitizeCustomGroupTerminology(customName);
+    if (sanitized) {
+      return buildCustomLabels(sanitized, locale);
+    }
+    return locale.startsWith('en')
+      ? LABELS_EN.GRUPOS_CRESCIMENTO
+      : LABELS_PT.GRUPOS_CRESCIMENTO;
+  }
+
+  const key: PresetGroupTerminology =
     terminology && terminology in LABELS_PT
-      ? terminology
+      ? (terminology as PresetGroupTerminology)
       : 'GRUPOS_CRESCIMENTO';
   if (locale.startsWith('en')) {
     return LABELS_EN[key];

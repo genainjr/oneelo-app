@@ -5,7 +5,11 @@ import {
   IsOptional,
   IsEnum,
   IsDateString,
+  IsInt,
   IsUUID,
+  Max,
+  Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -56,4 +60,28 @@ export class UpdateEventoDto {
   @IsBoolean()
   @IsOptional()
   notificarMembros?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  aceitaInscricao?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  permitirInscricaoPublica?: boolean;
+
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(100000)
+  @IsOptional()
+  limiteVagas?: number | null;
+
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsDateString()
+  @IsOptional()
+  inscricoesEncerramEm?: string | null;
+
+  @IsBoolean()
+  @IsOptional()
+  exigirCheckin?: boolean;
 }

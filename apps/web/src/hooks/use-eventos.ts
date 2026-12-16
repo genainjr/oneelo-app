@@ -2,7 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, buildQuery, HttpError } from '@/lib/api';
-import { Evento, EventoMinisterioInput, EventosEmLoteInput, EventosEmLoteResponse } from '@/types';
+import {
+  Evento,
+  EventoInscricao,
+  EventoInscricoesListResponse,
+  EventoMembroDisponivelOption,
+  EventoMinisterioInput,
+  EventosEmLoteInput,
+  EventosEmLoteResponse,
+  MinhaInscricaoEvento,
+  NotificarAgendaPublico,
+  NotificarAgendaResponse,
+} from '@/types';
+
+export type { EventoInscricoesListResponse };
 
 export interface FilterEventos {
   dataInicio?: string;
@@ -108,16 +121,74 @@ export function useEventos(initialFilter: FilterEventos = {}, options: UseEvento
     setRawEventos((prev) => prev.filter((e) => e.id !== id));
   }
 
-  function applyFilter(newFilter: FilterEventos) {
-    const merged = { ...filter, ...newFilter };
-    const periodChanged =
-      (merged.dataInicio ?? '') !== (fetchedPeriodRef.current.dataInicio ?? '') ||
-      (merged.dataFim ?? '') !== (fetchedPeriodRef.current.dataFim ?? '');
-    setFilter(merged);
-    if (periodChanged) {
-      void fetchEventos(merged);
-    }
+  async function uploadBanner(eventoId: string, file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post<{ bannerUrl: string; bannerKey: string }>(
+      `/api/eventos/${eventoId}/banner`,
+      formData,
+    );
+    setRawEventos((prev) =>
+      prev.map((e) =>
+        e.id === eventoId
+          ? { ...e, bannerUrl: res.bannerUrl, bannerKey: res.bannerKey }
+          : e,
+      ),
+    );
+    return res;
   }
+
+  async function removeBanner(eventoId: string) {
+    await api.delete(`/api/eventos/${eventoId}/banner`);
+    setRawEventos((prev) =>
+      prev.map((e) =>
+        e.id === eventoId ? { ...e, bannerUrl: null, bannerKey: null } : e,
+      ),
+    );
+  }
+
+  async function confirmarPresenca(eventoId: string) {
+    const res = await api.post<{
+      alreadyRegistered: boolean;
+      inscricao: MinhaInscricaoEvento;
+    }>(`/api/eventos/${eventoId}/inscricoes`, {});
+    await fetchEventos(filter);
+    return res;
+  }
+
+  async function cancelarMinhaInscricao(eventoId: string) {
+    const res = await api.delete<{ cancelled: boolean }>(
+      `/api/eventos/${eventoId}/inscricoes/minha`,
+    );
+    await fetchEventos(filter);
+    return res;
+  }
+
+  async function notificarAgenda(
+    eventoId: string,
+    publicoAlvo?: NotificarAgendaPublico,
+  ) {
+    return api.post<NotificarAgendaResponse>(
+      `/api/eventos/${eventoId}/notificar-agenda`,
+      publicoAlvo ? { publicoAlvo } : {},
+    );
+  }
+
+  const applyFilter = useCallback(
+    (newFilter: FilterEventos) => {
+      setFilter((prev) => {
+        const merged = { ...prev, ...newFilter };
+        const periodChanged =
+          (merged.dataInicio ?? '') !== (fetchedPeriodRef.current.dataInicio ?? '') ||
+          (merged.dataFim ?? '') !== (fetchedPeriodRef.current.dataFim ?? '');
+        if (periodChanged) {
+          void fetchEventos(merged);
+        }
+        return merged;
+      });
+    },
+    [fetchEventos],
+  );
 
   return {
     eventos,
@@ -130,5 +201,161 @@ export function useEventos(initialFilter: FilterEventos = {}, options: UseEvento
     createEventosEmLote,
     updateEvento,
     deleteEvento,
+    uploadBanner,
+    removeBanner,
+    confirmarPresenca,
+    cancelarMinhaInscricao,
+    notificarAgenda,
+  };
+}
+
+export interface InscricoesFilterState {
+  search?: string;
+  origem?: '' | 'MEMBRO' | 'PUBLICO';
+  status?: '' | 'CONFIRMADA' | 'PRESENTE' | 'CANCELADA';
+}
+
+export function useEventoInscricoes(eventoId: string | null) {
+  const [data, setData] = useState<EventoInscricoesListResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<InscricoesFilterState>({});
+
+  const fetchInscricoes = useCallback(
+    async (nextFilters: InscricoesFilterState = filters) => {
+      if (!eventoId) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await api.get<EventoInscricoesListResponse>(
+          `/api/eventos/${eventoId}/inscricoes${buildQuery({
+            search: nextFilters.search?.trim() || undefined,
+            origem: nextFilters.origem || undefined,
+            status: nextFilters.status || undefined,
+          })}`,
+        );
+        setData(res);
+      } catch (err) {
+        setError(
+          err instanceof HttpError
+            ? err.message
+            : 'Erro ao carregar inscritos do evento.',
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [eventoId, filters],
+  );
+
+  useEffect(() => {
+    if (eventoId) {
+      void fetchInscricoes(filters);
+    } else {
+      setData(null);
+    }
+  }, [eventoId, filters, fetchInscricoes]);
+
+  async function realizarCheckin(payload: {
+    inscricaoId?: string;
+    codigoConfirmacao?: string;
+    token?: string;
+    qrPayload?: string;
+  }) {
+    if (!eventoId) throw new Error('Evento não selecionado.');
+    const res = await api.post<{
+      alreadyCheckedIn: boolean;
+      checkedInAt: string;
+      message: string;
+      inscricao: EventoInscricao;
+    }>(`/api/eventos/${eventoId}/checkin`, payload);
+    await fetchInscricoes(filters);
+    return res;
+  }
+
+  async function converterVisitante(inscricaoId: string) {
+    if (!eventoId) throw new Error('Evento não selecionado.');
+    const res = await api.post<{
+      alreadyLinked?: boolean;
+      createdNewVisitor?: boolean;
+      membroId: string;
+      inscricao: EventoInscricao;
+    }>(`/api/eventos/${eventoId}/inscricoes/${inscricaoId}/converter-visitante`, {});
+    await fetchInscricoes(filters);
+    return res;
+  }
+
+  async function listarMembrosDisponiveis(search?: string) {
+    if (!eventoId) throw new Error('Evento não selecionado.');
+    return api.get<EventoMembroDisponivelOption[]>(
+      `/api/eventos/${eventoId}/membros-disponiveis${buildQuery({
+        search: search?.trim() || undefined,
+      })}`,
+    );
+  }
+
+  async function inscreverMembroAssistido(membroId: string) {
+    if (!eventoId) throw new Error('Evento não selecionado.');
+    const res = await api.post<{
+      message: string;
+      inscricao: EventoInscricao;
+    }>(`/api/eventos/${eventoId}/inscricoes/assistida`, { membroId });
+    await fetchInscricoes(filters);
+    return res;
+  }
+
+  return {
+    data,
+    loading,
+    error,
+    filters,
+    setFilters,
+    refetch: () => fetchInscricoes(filters),
+    realizarCheckin,
+    converterVisitante,
+    listarMembrosDisponiveis,
+    inscreverMembroAssistido,
+  };
+}
+
+export function useMinhasInscricoes() {
+  const [inscricoes, setInscricoes] = useState<MinhaInscricaoEvento[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refetch = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get<MinhaInscricaoEvento[]>(
+        '/api/eventos/minhas-inscricoes',
+      );
+      setInscricoes(Array.isArray(res) ? res : []);
+    } catch (err) {
+      setError(
+        err instanceof HttpError
+          ? err.message
+          : 'Erro ao carregar suas inscrições.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
+
+  async function cancelar(eventoId: string) {
+    await api.delete(`/api/eventos/${eventoId}/inscricoes/minha`);
+    await refetch();
+  }
+
+  return {
+    inscricoes,
+    loading,
+    error,
+    refetch,
+    cancelar,
   };
 }

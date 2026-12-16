@@ -26,8 +26,15 @@ import {
   TipoDocumento,
   FormatoDocumento,
   Plano,
+  StatusInscricaoEvento,
 } from '@prisma/client';
 import { getPlanCapabilities } from '../../common/utils/tenant-plan';
+import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
+import {
+  getEventBannerPath,
+  validateImageUpload,
+} from '../../common/storage/image-upload';
+import type { Multer } from 'multer';
 import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service';
 import {
   NotificationAutomationRulesService,
@@ -48,6 +55,10 @@ import { EventoOcorrenciaInputDto } from './dto/evento-ocorrencia-input.dto';
 import { normalizeSearchText } from '../../common/utils/search-text';
 import { performance } from 'node:perf_hooks';
 import { ExportEventoDto } from './dto/export-evento.dto';
+import {
+  NotificarAgendaPublico,
+  NotifyAgendaEventoDto,
+} from './dto/notify-agenda-evento.dto';
 import { EventoDocumentRendererService } from './export/evento-document-renderer.service';
 import type { EventoDocumentInput, EventoExportResult } from './export/evento-document.types';
 
@@ -85,6 +96,8 @@ export class EventosService {
     private readonly documentJobsService?: DocumentJobsService,
     @Optional()
     private readonly storageService?: SupabaseStorageService,
+    @Optional()
+    private readonly planEnforcement?: PlanEnforcementService,
   ) {}
 
   private uniqueIds(ids?: string[]) {
@@ -350,7 +363,18 @@ export class EventosService {
 
   private buildCreateData(
     tenantId: string,
-    dto: Pick<CreateEventoDto, 'titulo' | 'descricao' | 'local' | 'status'>,
+    dto: Pick<
+      CreateEventoDto,
+      | 'titulo'
+      | 'descricao'
+      | 'local'
+      | 'status'
+      | 'aceitaInscricao'
+      | 'permitirInscricaoPublica'
+      | 'limiteVagas'
+      | 'inscricoesEncerramEm'
+      | 'exigirCheckin'
+    >,
     ocorrencia: EventoOcorrenciaInputDto,
     context: Awaited<ReturnType<EventosService['prepareCreateContext']>>,
   ): Prisma.EventoUncheckedCreateInput {
@@ -362,6 +386,13 @@ export class EventosService {
       dataFim: ocorrencia.dataFim ? new Date(ocorrencia.dataFim) : undefined,
       local: dto.local,
       status: dto.status,
+      aceitaInscricao: dto.aceitaInscricao ?? false,
+      permitirInscricaoPublica: dto.permitirInscricaoPublica ?? false,
+      limiteVagas: dto.limiteVagas ?? null,
+      inscricoesEncerramEm: dto.inscricoesEncerramEm
+        ? new Date(dto.inscricoesEncerramEm)
+        : null,
+      exigirCheckin: dto.exigirCheckin ?? false,
       tenantId,
       ministerios: context.ministeriosValidos.length
         ? {
@@ -377,6 +408,103 @@ export class EventosService {
           }
         : undefined,
     };
+  }
+
+  private async validateRegistrationConfig(
+    tenantId: string,
+    config: {
+      tipo: EventoTipo;
+      aceitaInscricao: boolean;
+      permitirInscricaoPublica: boolean;
+      limiteVagas: number | null;
+      inscricoesEncerramEm: Date | string | null;
+      dataInicio: Date | string;
+    },
+    existing?: {
+      aceitaInscricao: boolean;
+      permitirInscricaoPublica: boolean;
+    },
+  ) {
+    if (config.permitirInscricaoPublica && !config.aceitaInscricao) {
+      throw new BadRequestException(
+        'Ative a confirmação de presença antes de permitir inscrições públicas.',
+      );
+    }
+
+    if (config.permitirInscricaoPublica && config.tipo !== EventoTipo.GERAL) {
+      throw new BadRequestException(
+        'Inscrições públicas no site só são permitidas para eventos do tipo GERAL.',
+      );
+    }
+
+    if (config.limiteVagas !== null && config.limiteVagas < 1) {
+      throw new BadRequestException(
+        'O limite de vagas deve ser maior que zero.',
+      );
+    }
+
+    if (config.inscricoesEncerramEm) {
+      const deadline = new Date(config.inscricoesEncerramEm);
+      if (Number.isNaN(deadline.getTime())) {
+        throw new BadRequestException(
+          'Data de encerramento das inscrições inválida.',
+        );
+      }
+    }
+
+    const enablingInternal =
+      config.aceitaInscricao && !existing?.aceitaInscricao;
+    const enablingPublic =
+      config.permitirInscricaoPublica && !existing?.permitirInscricaoPublica;
+
+    if (!enablingInternal && !enablingPublic) {
+      return;
+    }
+
+    if (this.planEnforcement) {
+      if (enablingInternal) {
+        await this.planEnforcement.assertFeatureEnabled(
+          tenantId,
+          'eventRegistrationInternal',
+        );
+      }
+      if (enablingPublic) {
+        await this.planEnforcement.assertFeatureEnabled(
+          tenantId,
+          'eventRegistrationPublic',
+        );
+      }
+      return;
+    }
+
+    if (typeof this.prisma.tenant?.findUnique === 'function') {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { plano: true, limiteMembros: true },
+      });
+      if (tenant) {
+        const capabilities = getPlanCapabilities(
+          tenant.plano,
+          tenant.limiteMembros,
+        );
+        if (enablingInternal && !capabilities.eventRegistrationInternal) {
+          throw new ForbiddenException({
+            code: 'PLAN_FEATURE_LOCKED',
+            feature: 'eventRegistrationInternal',
+            message:
+              'Confirmação de presença e inscrições em eventos estão disponíveis a partir do plano Essencial.',
+          });
+        }
+        if (enablingPublic && !capabilities.eventRegistrationPublic) {
+          throw new ForbiddenException({
+            code: 'PLAN_FEATURE_LOCKED',
+            feature: 'eventRegistrationPublic',
+            message:
+              'Inscrições públicas no site da igreja estão disponíveis no plano Profissional.',
+          });
+        }
+      }
+    }
   }
 
   private getOperationalDateKey(date: Date) {
@@ -572,6 +700,15 @@ export class EventosService {
 
     const context = await this.prepareCreateContext(tenantId, dto, user);
 
+    await this.validateRegistrationConfig(tenantId, {
+      tipo: context.tipo,
+      aceitaInscricao: dto.aceitaInscricao ?? false,
+      permitirInscricaoPublica: dto.permitirInscricaoPublica ?? false,
+      limiteVagas: dto.limiteVagas ?? null,
+      inscricoesEncerramEm: dto.inscricoesEncerramEm ?? null,
+      dataInicio: dto.dataInicio,
+    });
+
     const createdEvento = await this.prisma.evento.create({
       data: {
         titulo: dto.titulo,
@@ -581,6 +718,13 @@ export class EventosService {
         dataFim: dto.dataFim ? new Date(dto.dataFim) : undefined,
         local: dto.local,
         status: dto.status,
+        aceitaInscricao: dto.aceitaInscricao ?? false,
+        permitirInscricaoPublica: dto.permitirInscricaoPublica ?? false,
+        limiteVagas: dto.limiteVagas ?? null,
+        inscricoesEncerramEm: dto.inscricoesEncerramEm
+          ? new Date(dto.inscricoesEncerramEm)
+          : null,
+        exigirCheckin: dto.exigirCheckin ?? false,
         tenantId,
         ministerios: context.ministeriosValidos.length
           ? {
@@ -601,6 +745,19 @@ export class EventosService {
     });
 
     await this.scheduleEventReminder(createdEvento);
+
+    if (
+      dto.notificarMembros === true &&
+      createdEvento.status === StatusEvento.AGENDADO &&
+      this.notificationDispatch
+    ) {
+      await this.dispatchAgendaNotification(
+        tenantId,
+        createdEvento,
+        user,
+        NotificarAgendaPublico.ALL_ELIGIBLE,
+      );
+    }
 
     return createdEvento;
   }
@@ -665,15 +822,120 @@ export class EventosService {
   async findAll(tenantId: string, query: FilterEventosDto, user: JwtPayload) {
     const where = await this.buildVisibilityWhere(tenantId, query, user);
 
-    return this.prisma.evento.findMany({
+    const eventos = await this.prisma.evento.findMany({
       where,
       orderBy: { dataInicio: 'asc' },
       include: eventoInclude,
     });
+
+    return this.enrichEventosWithRegistrationStats(tenantId, eventos, user);
   }
 
   async findOne(tenantId: string, id: string, user: JwtPayload) {
-    return this.getEventoPorId(tenantId, id, user);
+    const evento = await this.getEventoPorId(tenantId, id, user);
+    const [enriched] = await this.enrichEventosWithRegistrationStats(
+      tenantId,
+      [evento],
+      user,
+    );
+    return enriched ?? evento;
+  }
+
+  private async enrichEventosWithRegistrationStats<
+    T extends {
+      id: string;
+      limiteVagas?: number | null;
+      ministerios?: Array<{ ministerioId: string }>;
+    },
+  >(tenantId: string, eventos: T[], user: JwtPayload): Promise<T[]> {
+    if (
+      eventos.length === 0 ||
+      typeof this.prisma.eventoInscricao?.groupBy !== 'function' ||
+      typeof this.prisma.eventoInscricao?.findMany !== 'function'
+    ) {
+      return eventos;
+    }
+
+    const eventoIds = eventos.map((e) => e.id);
+
+    const [counts, minhasInscricoes, leaderMinisterioIds] = await Promise.all([
+      this.prisma.eventoInscricao.groupBy({
+        by: ['eventoId'],
+        where: {
+          tenantId,
+          eventoId: { in: eventoIds },
+          status: {
+            in: [
+              StatusInscricaoEvento.CONFIRMADA,
+              StatusInscricaoEvento.PRESENTE,
+            ],
+          },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.eventoInscricao.findMany({
+        where: {
+          tenantId,
+          eventoId: { in: eventoIds },
+          status: {
+            in: [
+              StatusInscricaoEvento.CONFIRMADA,
+              StatusInscricaoEvento.PRESENTE,
+            ],
+          },
+          OR: [
+            { userId: user.sub },
+            { membro: { user: { id: user.sub } } },
+          ],
+        },
+        select: {
+          id: true,
+          eventoId: true,
+          codigoConfirmacao: true,
+          ticketToken: true,
+          nome: true,
+          origem: true,
+          status: true,
+          checkedInAt: true,
+          createdAt: true,
+        },
+      }),
+      user.role === Role.BASIC
+        ? this.getMinisterioIdsDoUsuario(tenantId, user)
+        : Promise.resolve<string[]>([]),
+    ]);
+
+    const countMap = new Map<string, number>();
+    for (const row of counts) {
+      countMap.set(row.eventoId, row._count._all);
+    }
+
+    const minhaMap = new Map<string, (typeof minhasInscricoes)[number]>();
+    for (const row of minhasInscricoes) {
+      minhaMap.set(row.eventoId, row);
+    }
+
+    const leaderSet = new Set(leaderMinisterioIds);
+    const isAdminOrStaff =
+      user.role === Role.ADMIN || user.role === Role.STAFF;
+
+    return eventos.map((evento) => {
+      const vagasOcupadas = countMap.get(evento.id) ?? 0;
+      const limite = evento.limiteVagas ?? null;
+      const vagasRestantes =
+        limite !== null ? Math.max(0, limite - vagasOcupadas) : null;
+      const canManageInscricoes =
+        isAdminOrStaff ||
+        (evento.ministerios ?? []).some((m) => leaderSet.has(m.ministerioId));
+
+      return {
+        ...evento,
+        vagasOcupadas,
+        vagasRestantes,
+        minhaInscricao: minhaMap.get(evento.id) ?? null,
+        canManageInscricoes,
+      };
+    });
   }
 
   async update(
@@ -699,6 +961,44 @@ export class EventosService {
     const ministerioIdsInput = ministeriosConfig.map(
       (ministerio) => ministerio.ministerioId,
     );
+
+    if (
+      dto.aceitaInscricao !== undefined ||
+      dto.permitirInscricaoPublica !== undefined ||
+      dto.limiteVagas !== undefined ||
+      dto.inscricoesEncerramEm !== undefined ||
+      dto.tipo !== undefined ||
+      dto.dataInicio !== undefined
+    ) {
+      const nextAceitaInscricao =
+        dto.aceitaInscricao ?? eventoAtual.aceitaInscricao;
+      const nextPermitirPublica =
+        dto.permitirInscricaoPublica ?? eventoAtual.permitirInscricaoPublica;
+      const nextLimiteVagas =
+        dto.limiteVagas !== undefined
+          ? dto.limiteVagas
+          : eventoAtual.limiteVagas;
+      const nextEncerramento =
+        dto.inscricoesEncerramEm !== undefined
+          ? dto.inscricoesEncerramEm
+          : eventoAtual.inscricoesEncerramEm;
+
+      await this.validateRegistrationConfig(
+        tenantId,
+        {
+          tipo,
+          aceitaInscricao: nextAceitaInscricao,
+          permitirInscricaoPublica: nextPermitirPublica,
+          limiteVagas: nextLimiteVagas ?? null,
+          inscricoesEncerramEm: nextEncerramento ?? null,
+          dataInicio: dto.dataInicio ?? eventoAtual.dataInicio,
+        },
+        {
+          aceitaInscricao: eventoAtual.aceitaInscricao,
+          permitirInscricaoPublica: eventoAtual.permitirInscricaoPublica,
+        },
+      );
+    }
 
     if (
       dto.dataInicio &&
@@ -770,6 +1070,17 @@ export class EventosService {
           dataFim: dto.dataFim ? new Date(dto.dataFim) : undefined,
           local: dto.local,
           status: dto.status,
+          aceitaInscricao: dto.aceitaInscricao,
+          permitirInscricaoPublica: dto.permitirInscricaoPublica,
+          limiteVagas:
+            dto.limiteVagas === undefined ? undefined : dto.limiteVagas,
+          inscricoesEncerramEm:
+            dto.inscricoesEncerramEm === undefined
+              ? undefined
+              : dto.inscricoesEncerramEm
+                ? new Date(dto.inscricoesEncerramEm)
+                : null,
+          exigirCheckin: dto.exigirCheckin,
         },
       });
 
@@ -852,8 +1163,31 @@ export class EventosService {
             );
           }
         }
-      } else if (dto.dataInicio !== undefined || dto.status === StatusEvento.AGENDADO) {
-        await this.rescheduleEventReminder(updatedEvento);
+      } else {
+        if (dto.dataInicio !== undefined || dto.status === StatusEvento.AGENDADO) {
+          await this.rescheduleEventReminder(updatedEvento);
+        }
+
+        const dateChanged =
+          new Date(eventoAtual.dataInicio).getTime() !==
+          new Date(updatedEvento.dataInicio).getTime();
+        const locationChanged =
+          (eventoAtual.local ?? '').trim() !==
+          (updatedEvento.local ?? '').trim();
+
+        if (
+          (dateChanged || locationChanged) &&
+          this.isUpcomingOrOngoingEvent(updatedEvento) &&
+          this.notificationDispatch
+        ) {
+          await this.notifyRegisteredMembersOnChange(
+            tenantId,
+            updatedEvento,
+            dateChanged,
+            locationChanged,
+            user.sub,
+          );
+        }
       }
     }
 
@@ -898,6 +1232,22 @@ export class EventosService {
 
     await this.cancelEventReminder(tenantId, id);
 
+    if (evento.bannerKey && this.storageService) {
+      try {
+        await this.storageService.deleteObject(
+          'tenant-logos',
+          evento.bannerKey,
+          { ignoreNotFound: true },
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Falha ao remover banner do evento ${id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
     await this.prisma.evento.delete({ where: { id } });
 
     if (cancellationRecipients) {
@@ -912,7 +1262,101 @@ export class EventosService {
     return { message: 'Evento removido com sucesso.' };
   }
 
-  async notificarAgendaEvento(tenantId: string, id: string, user: JwtPayload) {
+  async uploadBanner(
+    tenantId: string,
+    id: string,
+    file: Multer.File,
+    user: JwtPayload,
+  ) {
+    if (!(await this.canManageEvent(tenantId, id, user))) {
+      throw new ForbiddenException('Acesso negado para manipular este evento.');
+    }
+
+    validateImageUpload(file, 'banner do evento');
+    const evento = await this.getEventoPorId(tenantId, id, user);
+    if (!this.storageService) {
+      throw new ServiceUnavailableException(
+        'Serviço de armazenamento indisponível.',
+      );
+    }
+
+    const path = getEventBannerPath(tenantId, id, file);
+    const url = await this.storageService.uploadPublicObject(
+      'tenant-logos',
+      path,
+      file.buffer,
+      file.mimetype,
+    );
+
+    if (evento.bannerKey && evento.bannerKey !== path) {
+      try {
+        await this.storageService.deleteObject(
+          'tenant-logos',
+          evento.bannerKey,
+          { ignoreNotFound: true },
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Falha ao limpar banner antigo do evento ${id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    await this.prisma.evento.update({
+      where: { id },
+      data: {
+        bannerUrl: url,
+        bannerKey: path,
+      },
+    });
+
+    return {
+      bannerUrl: url,
+      bannerKey: path,
+    };
+  }
+
+  async removeBanner(tenantId: string, id: string, user: JwtPayload) {
+    if (!(await this.canManageEvent(tenantId, id, user))) {
+      throw new ForbiddenException('Acesso negado para manipular este evento.');
+    }
+
+    const evento = await this.getEventoPorId(tenantId, id, user);
+    if (evento.bannerKey && this.storageService) {
+      try {
+        await this.storageService.deleteObject(
+          'tenant-logos',
+          evento.bannerKey,
+          { ignoreNotFound: true },
+        );
+      } catch (error) {
+        this.logger.warn(
+          `Falha ao remover banner do evento ${id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+
+    await this.prisma.evento.update({
+      where: { id },
+      data: {
+        bannerUrl: null,
+        bannerKey: null,
+      },
+    });
+
+    return { message: 'Banner removido com sucesso.' };
+  }
+
+  async notificarAgendaEvento(
+    tenantId: string,
+    id: string,
+    user: JwtPayload,
+    dto?: NotifyAgendaEventoDto,
+  ) {
     if (!(await this.canManageEvent(tenantId, id, user))) {
       throw new ForbiddenException('Acesso negado para divulgar este evento.');
     }
@@ -931,6 +1375,121 @@ export class EventosService {
       );
     }
 
+    const publicoAlvo = dto?.publicoAlvo ?? NotificarAgendaPublico.ALL_ELIGIBLE;
+    if (
+      publicoAlvo !== NotificarAgendaPublico.ALL_ELIGIBLE &&
+      !evento.aceitaInscricao
+    ) {
+      throw new BadRequestException(
+        'Segmentação por inscritos disponível apenas para eventos com inscrição habilitada.',
+      );
+    }
+
+    return this.dispatchAgendaNotification(tenantId, evento, user, publicoAlvo);
+  }
+
+  private async resolveEligibleAgendaUsers(
+    tenantId: string,
+    evento: {
+      tipo: EventoTipo;
+      ministerios?: Array<{ ministerioId: string }>;
+    },
+  ): Promise<Array<{ userId: string; memberId: string | null }>> {
+    if (evento.tipo === EventoTipo.GERAL) {
+      const users = await this.prisma.user.findMany({
+        where: {
+          tenantId,
+          ativo: true,
+          status: UserStatus.ACTIVE,
+        },
+        select: { id: true, memberId: true },
+      });
+      return users.map((u) => ({ userId: u.id, memberId: u.memberId ?? null }));
+    }
+
+    const ministerioIds = (evento.ministerios ?? []).map((m) => m.ministerioId);
+    if (ministerioIds.length > 0) {
+      const members = await this.prisma.ministerioMembro.findMany({
+        where: {
+          ministerioId: { in: ministerioIds },
+          ministerio: { tenantId, ativo: true },
+          membro: {
+            deletedAt: null,
+            status: StatusMembro.ATIVO,
+            user: {
+              tenantId,
+              ativo: true,
+              status: UserStatus.ACTIVE,
+            },
+          },
+        },
+        select: {
+          membroId: true,
+          membro: {
+            select: {
+              user: {
+                select: { id: true },
+              },
+            },
+          },
+        },
+      });
+
+      const byUserId = new Map<string, { userId: string; memberId: string | null }>();
+      for (const m of members) {
+        const uid = m.membro?.user?.id;
+        if (uid && !byUserId.has(uid)) {
+          byUserId.set(uid, { userId: uid, memberId: m.membroId ?? null });
+        }
+      }
+      return Array.from(byUserId.values());
+    }
+
+    if (evento.tipo === EventoTipo.REUNIAO_INTERNA) {
+      const adminsAndStaff = await this.prisma.user.findMany({
+        where: {
+          tenantId,
+          ativo: true,
+          status: UserStatus.ACTIVE,
+          role: { in: [Role.ADMIN, Role.STAFF] },
+        },
+        select: { id: true, memberId: true },
+      });
+      return adminsAndStaff.map((u) => ({
+        userId: u.id,
+        memberId: u.memberId ?? null,
+      }));
+    }
+
+    return [];
+  }
+
+  private async dispatchAgendaNotification(
+    tenantId: string,
+    evento: {
+      id: string;
+      titulo: string;
+      tipo: EventoTipo;
+      dataInicio: Date;
+      local?: string | null;
+      aceitaInscricao?: boolean;
+      ministerios?: Array<{ ministerioId: string }>;
+    },
+    user: JwtPayload,
+    publicoAlvo: NotificarAgendaPublico = NotificarAgendaPublico.ALL_ELIGIBLE,
+  ): Promise<{
+    message: string;
+    notificationId: string | null;
+    recipientsCount?: number;
+  }> {
+    if (!this.notificationDispatch) {
+      return {
+        message: 'Serviço de notificações indisponível no momento.',
+        notificationId: null,
+        recipientsCount: 0,
+      };
+    }
+
     const dataInicioDate = new Date(evento.dataInicio);
     const dataFormatada = new Intl.DateTimeFormat('pt-BR', {
       day: '2-digit',
@@ -945,51 +1504,142 @@ export class EventosService {
     }).format(dataInicioDate);
 
     const localSuffix = evento.local ? ` Local: ${evento.local}.` : '';
-    const titulo = `📅 Adicione à agenda: ${evento.titulo}`;
-    const mensagem = `O evento "${evento.titulo}" acontecerá em ${dataFormatada} às ${horarioFormatado}.${localSuffix} Toque para adicionar à sua agenda!`;
-    const urlDestino = `/agenda/visualizacao?addCalendarEvento=${evento.id}`;
+    const isGeral = evento.tipo === EventoTipo.GERAL;
+    const ministerioIds = (evento.ministerios ?? []).map((m) => m.ministerioId);
 
     let targetUserIds: string[] | undefined;
-    const isGeral = evento.tipo === EventoTipo.GERAL;
+    let tipoPublico: NotificationAudienceType;
+    let ministerioId: string | null = null;
 
-    if (!isGeral) {
-      const ministerioIds = (evento.ministerios ?? []).map((m) => m.ministerioId);
-      if (ministerioIds.length > 0) {
-        const members = await this.prisma.ministerioMembro.findMany({
-          where: {
-            ministerioId: { in: ministerioIds },
-            membro: {
-              deletedAt: null,
-              status: StatusMembro.ATIVO,
-              user: {
+    if (
+      evento.aceitaInscricao &&
+      (publicoAlvo === NotificarAgendaPublico.NOT_REGISTERED ||
+        publicoAlvo === NotificarAgendaPublico.REGISTERED)
+    ) {
+      const activeRegistrations =
+        typeof this.prisma.eventoInscricao?.findMany === 'function'
+          ? await this.prisma.eventoInscricao.findMany({
+              where: {
                 tenantId,
-                ativo: true,
-                status: UserStatus.ACTIVE,
-              },
-            },
-          },
-          select: {
-            membro: {
-              select: {
-                user: {
-                  select: { id: true },
+                eventoId: evento.id,
+                status: {
+                  in: [
+                    StatusInscricaoEvento.CONFIRMADA,
+                    StatusInscricaoEvento.PRESENTE,
+                  ],
                 },
               },
-            },
-          },
-        });
-        targetUserIds = Array.from(
-          new Set(
-            members
-              .map((m) => m.membro?.user?.id)
-              .filter((uid): uid is string => Boolean(uid)),
-          ),
-        );
+              select: {
+                userId: true,
+                membroId: true,
+                membro: {
+                  select: {
+                    user: {
+                      select: { id: true, ativo: true, status: true },
+                    },
+                  },
+                },
+              },
+            })
+          : [];
+
+      const registeredUserIds = new Set<string>();
+      const registeredMembroIds = new Set<string>();
+
+      for (const reg of activeRegistrations) {
+        if (reg.membroId) {
+          registeredMembroIds.add(reg.membroId);
+        }
+        if (reg.userId) {
+          registeredUserIds.add(reg.userId);
+        }
+        if (
+          reg.membro?.user?.id &&
+          reg.membro.user.ativo &&
+          reg.membro.user.status === UserStatus.ACTIVE
+        ) {
+          registeredUserIds.add(reg.membro.user.id);
+        }
       }
+
+      if (publicoAlvo === NotificarAgendaPublico.NOT_REGISTERED) {
+        const eligibleUsers = await this.resolveEligibleAgendaUsers(
+          tenantId,
+          evento,
+        );
+        targetUserIds = eligibleUsers
+          .filter(
+            (u) =>
+              !registeredUserIds.has(u.userId) &&
+              (!u.memberId || !registeredMembroIds.has(u.memberId)),
+          )
+          .map((u) => u.userId);
+      } else {
+        targetUserIds = Array.from(registeredUserIds);
+      }
+
+      if (targetUserIds.length === 0) {
+        return {
+          message:
+            publicoAlvo === NotificarAgendaPublico.REGISTERED
+              ? 'Nenhum participante com acesso ao app está inscrito neste evento.'
+              : 'Todos os membros elegíveis com acesso ao app já estão inscritos.',
+          notificationId: null,
+          recipientsCount: 0,
+        };
+      }
+
+      tipoPublico = NotificationAudienceType.SPECIFIC_USERS;
+      ministerioId = !isGeral && ministerioIds.length === 1 ? ministerioIds[0] : null;
+    } else if (isGeral) {
+      tipoPublico = NotificationAudienceType.ALL_MEMBERS;
+      targetUserIds = undefined;
+    } else {
+      const eligibleUsers = await this.resolveEligibleAgendaUsers(
+        tenantId,
+        evento,
+      );
+      targetUserIds = eligibleUsers.map((u) => u.userId);
+
+      if (targetUserIds.length === 0) {
+        return {
+          message: 'Nenhum membro elegível com acesso ao app encontrado para este evento.',
+          notificationId: null,
+          recipientsCount: 0,
+        };
+      }
+
+      const isSingleMinistry = ministerioIds.length === 1;
+      tipoPublico = isSingleMinistry
+        ? NotificationAudienceType.MINISTRY
+        : NotificationAudienceType.SPECIFIC_USERS;
+      ministerioId = isSingleMinistry ? ministerioIds[0] : null;
+    }
+
+    let titulo: string;
+    let mensagem: string;
+    let urlDestino: string;
+
+    if (!evento.aceitaInscricao) {
+      titulo = `📅 Adicione à agenda: ${evento.titulo}`;
+      mensagem = `O evento "${evento.titulo}" acontecerá em ${dataFormatada} às ${horarioFormatado}.${localSuffix} Toque para adicionar à sua agenda!`;
+      urlDestino = `/agenda/visualizacao?addCalendarEvento=${evento.id}`;
+    } else if (publicoAlvo === NotificarAgendaPublico.NOT_REGISTERED) {
+      titulo = `🎟️ Garanta sua vaga: ${evento.titulo}`;
+      mensagem = `Você ainda não confirmou presença em "${evento.titulo}" (${dataFormatada} às ${horarioFormatado}).${localSuffix} Toque para confirmar!`;
+      urlDestino = `/agenda/visualizacao?eventoId=${evento.id}`;
+    } else if (publicoAlvo === NotificarAgendaPublico.REGISTERED) {
+      titulo = `🔔 Lembrete do evento: ${evento.titulo}`;
+      mensagem = `Sua presença está confirmada em "${evento.titulo}" em ${dataFormatada} às ${horarioFormatado}.${localSuffix} Toque para ver seu ingresso e detalhes.`;
+      urlDestino = `/agenda/visualizacao?eventoId=${evento.id}`;
+    } else {
+      titulo = `🎟️ Confirme sua presença: ${evento.titulo}`;
+      mensagem = `O evento "${evento.titulo}" acontecerá em ${dataFormatada} às ${horarioFormatado}.${localSuffix} Toque para confirmar sua presença e adicionar à agenda.`;
+      urlDestino = `/agenda/visualizacao?eventoId=${evento.id}`;
     }
 
     const cooldownBucket = Math.floor(Date.now() / (15 * 60 * 1000));
-    const idempotencyKey = `tenant:${tenantId}:evento:${evento.id}:notificar-agenda:${cooldownBucket}`;
+    const idempotencyKey = `tenant:${tenantId}:evento:${evento.id}:notificar-agenda:${publicoAlvo}:${cooldownBucket}`;
 
     const notification = await this.notificationDispatch.createNotification({
       tenantId,
@@ -999,18 +1649,22 @@ export class EventosService {
       origem: isGeral
         ? NotificationOrigin.COMMUNICATION_GENERAL
         : NotificationOrigin.COMMUNICATION_MINISTRY,
-      tipoPublico: isGeral
-        ? NotificationAudienceType.ALL_MEMBERS
-        : NotificationAudienceType.MINISTRY,
-      ministerioId: evento.ministerios?.[0]?.ministerioId ?? null,
+      tipoPublico,
+      ministerioId,
       criadoPorId: user.sub,
       idempotencyKey,
       userIds: targetUserIds,
     });
 
+    const computedCount =
+      notification?.destinatarios?.length ?? targetUserIds?.length;
+
     return {
-      message: 'Convite para adicionar o evento à agenda enviado com sucesso.',
+      message: !evento.aceitaInscricao
+        ? 'Convite para adicionar o evento à agenda enviado com sucesso.'
+        : 'Notificação enviada com sucesso.',
       notificationId: notification?.id ?? null,
+      ...(computedCount !== undefined ? { recipientsCount: computedCount } : {}),
     };
   }
 
@@ -1609,6 +2263,95 @@ export class EventosService {
 
     if (existing) {
       await this.notificationDispatch.cancelNotification(existing.id, tenantId);
+    }
+  }
+
+  private async notifyRegisteredMembersOnChange(
+    tenantId: string,
+    evento: {
+      id: string;
+      titulo: string;
+      dataInicio: Date;
+      local?: string | null;
+    },
+    dateChanged: boolean,
+    locationChanged: boolean,
+    actorUserId: string,
+  ) {
+    if (
+      !this.notificationDispatch ||
+      typeof this.prisma.eventoInscricao?.findMany !== 'function'
+    ) {
+      return;
+    }
+
+    try {
+      const registrations = await this.prisma.eventoInscricao.findMany({
+        where: {
+          tenantId,
+          eventoId: evento.id,
+          status: StatusInscricaoEvento.CONFIRMADA,
+        },
+        select: {
+          userId: true,
+          membro: {
+            select: {
+              user: { select: { id: true } },
+            },
+          },
+        },
+      });
+
+      const userIds = Array.from(
+        new Set(
+          registrations
+            .map((r) => r.userId ?? r.membro?.user?.id)
+            .filter((uid): uid is string => Boolean(uid) && uid !== actorUserId),
+        ),
+      );
+
+      if (userIds.length === 0) return;
+
+      const dataInicioDate = new Date(evento.dataInicio);
+      const dataFormatada = new Intl.DateTimeFormat('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'America/Sao_Paulo',
+      }).format(dataInicioDate);
+      const horarioFormatado = new Intl.DateTimeFormat('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'America/Sao_Paulo',
+      }).format(dataInicioDate);
+
+      const changeSummary =
+        dateChanged && locationChanged
+          ? `Nova data/horário (${dataFormatada} às ${horarioFormatado}) e novo local${evento.local ? `: ${evento.local}` : ''}.`
+          : dateChanged
+            ? `Nova data/horário: ${dataFormatada} às ${horarioFormatado}.`
+            : `Novo local: ${evento.local || 'a definir'}.`;
+
+      const cooldownBucket = Math.floor(Date.now() / (5 * 60 * 1000));
+      await this.notificationDispatch.createNotification({
+        tenantId,
+        titulo: `Atualização no evento: ${evento.titulo}`,
+        mensagem: `O evento "${evento.titulo}" em que você confirmou presença foi atualizado. ${changeSummary}`,
+        urlDestino: '/agenda/visualizacao',
+        origem: NotificationOrigin.SYSTEM_AUTOMATION,
+        tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
+        ministerioId: null,
+        scheduledAt: new Date(),
+        idempotencyKey: `tenant:${tenantId}:evento:${evento.id}:updated:${cooldownBucket}`,
+        criadoPorId: actorUserId,
+        userIds,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Falha ao notificar inscritos sobre alteração do evento ${evento.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
     }
   }
 }

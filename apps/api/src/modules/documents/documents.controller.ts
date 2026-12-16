@@ -7,7 +7,6 @@ import {
   Param,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -112,7 +111,7 @@ export class DocumentsController {
       throw new BadRequestException('Usuário sem tenant associado.');
     }
 
-    const job = await this.jobsService.getJobById(user.tenantId, id);
+    const job = await this.jobsService.getJobById(user.tenantId, id, user);
 
     // Se o job estiver concluído, anexa a URL assinada para conveniência
     let downloadUrl: string | null = null;
@@ -140,7 +139,7 @@ export class DocumentsController {
       throw new BadRequestException('Usuário sem tenant associado.');
     }
 
-    return this.jobsService.listJobs(user.tenantId, query);
+    return this.jobsService.listJobs(user.tenantId, query, user);
   }
 
   @Get([':id/download', 'jobs/:id/download'])
@@ -152,7 +151,7 @@ export class DocumentsController {
       throw new BadRequestException('Usuário sem tenant associado.');
     }
 
-    const job = await this.jobsService.getJobById(user.tenantId, id);
+    const job = await this.jobsService.getJobById(user.tenantId, id, user);
     if (job.status !== 'COMPLETED' || !job.storageKey) {
       throw new BadRequestException('Documento ainda não está concluído ou falhou.');
     }
@@ -182,6 +181,6 @@ export class DocumentsController {
       throw new BadRequestException('Usuário sem tenant associado.');
     }
 
-    return this.jobsService.retryJob(user.tenantId, id);
+    return this.jobsService.retryJob(user.tenantId, id, user);
   }
 }

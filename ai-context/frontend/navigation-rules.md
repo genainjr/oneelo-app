@@ -153,6 +153,7 @@ GESTÃO
 ADMINISTRAÇÃO
   Notificações
   Site da Comunidade
+  Plano & Assinatura (exclusivo ADMIN — `/configuracoes/assinatura`)
   Configurações (exclusivo ADMIN)
 MEU ESPAÇO (somente se membro vinculado)
   Painel Pessoal

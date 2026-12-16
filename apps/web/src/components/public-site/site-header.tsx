@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
-import { HeartHandshake, LogIn, Menu, UserPlus, X } from 'lucide-react';
+import { CalendarDays, HeartHandshake, LogIn, Menu, UserPlus, X } from 'lucide-react';
 import type { PublicSiteTenant } from '@/lib/api-website';
 import { ChurchBrandMark } from './church-brand-mark';
 
@@ -13,6 +13,7 @@ interface SiteHeaderProps {
   hasAbout: boolean;
   hasLocation: boolean;
   hasGiving?: boolean;
+  hasEvents?: boolean;
   basePath?: string;
   membersLoginHref?: string;
 }
@@ -20,6 +21,7 @@ interface SiteHeaderProps {
 export function SiteHeader({
   tenant,
   hasGiving = false,
+  hasEvents = false,
   basePath,
   membersLoginHref = '/login',
 }: SiteHeaderProps) {
@@ -67,6 +69,15 @@ export function SiteHeader({
         </Link>
 
         <nav aria-label="Principal" className="hidden items-center gap-2.5 md:flex">
+          {hasEvents && (
+            <a
+              href={`${homeHref === '/' ? '' : homeHref}#eventos`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-[var(--site-accent-border-strong)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
+            >
+              <CalendarDays className="h-3.5 w-3.5 text-[var(--site-accent-text)]" aria-hidden="true" />
+              <span>Eventos</span>
+            </a>
+          )}
           {hasGiving && (
             <a
               href={`${homeHref === '/' ? '' : homeHref}#contribuir`}

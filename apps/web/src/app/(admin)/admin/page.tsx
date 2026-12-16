@@ -431,6 +431,17 @@ function EditTenantModal({
     setError('');
     setLoading(true);
     try {
+      if (
+        tenant.billingManaged &&
+        form.plano &&
+        form.plano !== tenant.plano &&
+        !window.confirm(
+          'Esta igreja possui assinatura online gerenciada pelo Asaas. Alterar o plano manualmente aqui pode gerar divergência com a cobrança recorrente. Deseja continuar?',
+        )
+      ) {
+        setLoading(false);
+        return;
+      }
       if (form.slug && isReservedSlug(form.slug)) {
         setError(RESERVED_SLUG_ERROR_MESSAGE);
         return;
@@ -1195,7 +1206,14 @@ export default function AdminTenantsPage() {
       header: 'Plano',
       render: (t) => (
         <div>
-          <Badge label={PLAN_LABELS[t.plano]} color={PLANO_COLORS[t.plano]} />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge label={PLAN_LABELS[t.plano]} color={PLANO_COLORS[t.plano]} />
+            {t.billingManaged && (
+              <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 ring-1 ring-indigo-200">
+                Cobrança online
+              </span>
+            )}
+          </div>
           <p className="text-[11px] text-gray-500 mt-0.5">
             {t.plano === 'PROFISSIONAL'
               ? 'Ilimitado'

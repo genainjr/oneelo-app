@@ -63,7 +63,9 @@ Decisao de produto: os enums tecnicos nao devem ser renomeados. Termos como "Adm
 | Escalas - adicionar/remover membros | sim | sim | seus ministerios | seus ministerios | nao |
 | Escalas - confirmar/recusar propria presenca | sim | sim | sim | sim | sim |
 | Agenda - listar | sim | sim | sim | sim | sim |
-| Agenda - gerir eventos globais | sim | sim | pendente decisao | pendente decisao | nao |
+| Agenda - gerir eventos globais | sim | sim | nao | nao | nao |
+| Agenda - listar inscritos / check-in | sim | sim | eventos com seu ministerio vinculado (contatos mascarados) | eventos com seu ministerio vinculado (contatos mascarados) | nao |
+| Agenda - inscrição assistida (`+ Inscrever Membro`) e busca escopada | sim (todos os tipos) | sim (todos os tipos) | apenas `MINISTERIO` e `REUNIAO_INTERNA` do seu ministerio (sem e-mail/WhatsApp) | apenas `MINISTERIO` e `REUNIAO_INTERNA` do seu ministerio (sem e-mail/WhatsApp) | nao |
 | Meu Perfil | sim | sim | sim | sim | sim |
 | Meu Perfil - alterar propria senha | sim | sim | sim | sim | sim |
 | Usuarios do tenant | sim | nao | nao | nao | nao |
@@ -149,6 +151,19 @@ isMinistryLeader(user, ministerioId): Promise<boolean>
 canManageMinistry(user, ministerioId): Promise<boolean>
 assertCanManageMinistry(user, ministerioId): Promise<void>
 ```
+
+### Inscricoes e Check-in de Eventos (`FT-030`)
+
+- **Plano (`FT-025`)**: `GRATUITO` bloqueado (`eventRegistrationInternal: false`), `BASICO` habilita confirmacao interna de membros + check-in (`eventRegistrationInternal: true`), `PROFISSIONAL` adiciona inscricoes publicas no site (`eventRegistrationPublic: true`).
+- **`ADMIN` / `STAFF`**: acesso completo a configuracao, banner, lista de inscritos (contatos completos), selo `desejaContatoPastoral`, conversao 1-clique para `VISITANTE` e exportacao CSV/XLSX.
+- **`BASIC` Lider / Co-lider de ministerio vinculado ao evento (inclusive `GERAL`, ex.: Recepcao)**: acessa lista de inscritos e realiza check-in (QR Code ou codigo `EVT-XXXX`) com contatos mascarados por LGPD (`whatsapp` e `email`), sem exposicao de `observacao`/`desejaContatoPastoral` e sem conversao para visitante/exportacao.
+- **`BASIC` comum**: acessa apenas sua propria confirmacao, comprovante QR e contador agregado de vagas restantes.
+
+### Assinatura Online e Webhooks de Cobrança (`FT-031`)
+
+- **`/api/billing/*` e `/configuracoes/assinatura`**: exclusivos de `Role.ADMIN` do próprio tenant (derivado do JWT; `tenantId` no body é rejeitado). `STAFF` e `BASIC` recebem `403` na API e não veem item na sidebar, banner de inadimplência nem CTA comercial no `<PlanUpgradeGate />`.
+- **`POST /api/webhooks/billing/asaas`**: rota `@Public()` + `@SkipThrottle()` autenticada estritamente pelo header `asaas-access-token` (`timingSafeEqual` contra `ASAAS_WEBHOOK_TOKEN`).
+- **`/contrato-assinatura`**: página pública informativa do contrato vigente.
 
 ---
 

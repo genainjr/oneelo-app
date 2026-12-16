@@ -220,6 +220,15 @@ Todas as rotas de escrita devem usar DTOs validados pelo `ValidationPipe`.
 - Todas as ocorrências e relações ministeriais são criadas em uma única transação.
 - As ocorrências são eventos independentes; não existe série persistida, edição coletiva ou criação automática de escala.
 
+### Inscricoes e Check-in em Eventos (`FT-030`)
+
+- `permitirInscricaoPublica = true` exige `aceitaInscricao = true`, `tipo = GERAL` e plano `PROFISSIONAL`.
+- Lotacao (`limiteVagas`) e serializada via `SELECT ... FROM tb_event ... FOR UPDATE` em `$transaction`, impedindo *overbooking* concorrente; cancelamentos antes do inicio (`dataInicio`) liberam vagas automaticamente.
+- Inscricoes publicas normalizam WhatsApp em E.164, permitem familiares no mesmo WhatsApp com `nomeNormalizado` distinto, retornam `409 DUPLICATE_EVENT_REGISTRATION` (com `existingTicket`) para mesma pessoa e contam com `@Throttle`, honeypot silencioso e `TurnstileService`.
+- Check-in (`POST /api/eventos/:id/checkin`) valida pertencimento ao evento/tenant, bloqueia evento `CANCELADO` e sinaliza `alreadyCheckedIn: true` em tentativas duplicadas.
+- Conversao em visitante (`ADMIN`/`STAFF`) deduplica por WhatsApp E.164 em `Membro` (`deletedAt: null`) sem sobrescrever cadastros existentes e registra `AuditLog`.
+- Alteracoes de data/horario/local ou cancelamento notificam membros com inscricao `CONFIRMADA`.
+
 ### EscalaItem e Conflitos de Escala
 
 - `membroId`: membro ativo do mesmo tenant.
@@ -243,6 +252,15 @@ Todas as rotas de escrita devem usar DTOs validados pelo `ValidationPipe`.
 - **Gestão e Permissões**:
   - Somente `ADMIN` e `STAFF` configuram os segmentos do culto e a matriz de compatibilidade institucional em `/configuracoes`.
   - A vinculação de segmentos e local de atuação de cada função ministerial é realizada em `/ministerios`.
+
+### Assinatura Online, Contrato e Inadimplência (`FT-031`)
+
+- **Sem trial automático:** toda igreja inicia no plano `GRATUITO` e realiza upgrade direto quando desejar.
+- **Aceite eletrônico obrigatório:** antes da primeira assinatura paga ou troca de ciclo mensal para anual, o `ADMIN` deve aceitar a versão vigente do contrato (`SUBSCRIPTION_CONTRACT_VERSION`), gravando `contractAcceptedAt`, `contractVersion`, `contractAcceptedByUserId`, `contractAcceptedIp` e `billingCycle`.
+- **Preços autoritativos:** valores cobrados são calculados exclusivamente no servidor (`BILLING_PRICES` em `tenant-plan.ts`): `BASICO` (R$ 89/mês ou R$ 888/ano) e `PROFISSIONAL` (R$ 149/mês ou R$ 1.488/ano).
+- **Upgrade vs. Downgrade/Ciclo:** upgrade entre planos pagos gera cobrança pró-rata proporcional aos dias restantes (se `>= R$ 5,00`); downgrade e troca de ciclo valem na próxima renovação.
+- **Carência e suspensão:** `PAYMENT_OVERDUE` inicia carência de **7 dias corridos** com banner de aviso para o `ADMIN`. Expirados os 7 dias sem pagamento, a assinatura passa para `SUSPENSA` com soft-lock para capacidades do `GRATUITO`, preservando 100% dos dados e mantendo `/configuracoes/assinatura` acessível para regularização e reativação instantânea via webhook.
+- **Cancelamento:** mantém acesso pago até `currentPeriodEnd`; ao encerrar o período, retorna ao `GRATUITO` com `statusAssinatura: ATIVA`.
 
 ---
 

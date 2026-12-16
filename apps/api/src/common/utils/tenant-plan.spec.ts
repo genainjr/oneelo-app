@@ -50,6 +50,8 @@ describe('tenant-plan utils', () => {
         memberCardBatchA4: false,
         documentCenter: false,
         gruposCrescimento: false,
+        eventRegistrationInternal: false,
+        eventRegistrationPublic: false,
       });
     });
 
@@ -72,6 +74,8 @@ describe('tenant-plan utils', () => {
         memberCardBatchA4: false,
         documentCenter: true,
         gruposCrescimento: true,
+        eventRegistrationInternal: true,
+        eventRegistrationPublic: false,
       });
     });
 
@@ -94,6 +98,8 @@ describe('tenant-plan utils', () => {
         memberCardBatchA4: true,
         documentCenter: true,
         gruposCrescimento: true,
+        eventRegistrationInternal: true,
+        eventRegistrationPublic: true,
       });
     });
 
@@ -109,6 +115,8 @@ describe('tenant-plan utils', () => {
       expect(getMinimumPlanForFeature('scheduleAgendaExportPdfPng')).toBe(Plano.GRATUITO);
       expect(getMinimumPlanForFeature('financeiro')).toBe(Plano.BASICO);
       expect(getMinimumPlanForFeature('gruposCrescimento')).toBe(Plano.BASICO);
+      expect(getMinimumPlanForFeature('eventRegistrationInternal')).toBe(Plano.BASICO);
+      expect(getMinimumPlanForFeature('eventRegistrationPublic')).toBe(Plano.PROFISSIONAL);
       expect(getMinimumPlanForFeature('documentCenter')).toBe(Plano.BASICO);
       expect(getMinimumPlanForFeature('memberCardIndividual')).toBe(Plano.BASICO);
       expect(getMinimumPlanForFeature('customHexTheme')).toBe(Plano.PROFISSIONAL);

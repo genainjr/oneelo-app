@@ -1,0 +1,4 @@
+export const SUBSCRIPTION_CONTRACT_VERSION = '2026-12-v1';
+export const GRACE_PERIOD_DAYS = 7;
+export const MIN_CHARGE_VALUE = 5;
+export const MAX_WEBHOOK_REPROCESS_ATTEMPTS = 5;

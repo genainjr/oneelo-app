@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, Clock, FileText, IdCard, Printer } from 'lucide-react';
+import { CalendarDays, Clock, FileText, IdCard, Printer, Users, Wallet } from 'lucide-react';
 import { PageHeader } from '@/components/app/page-header';
 import { PlanRestrictedNotice, PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { EmptyState } from '@/components/app/empty-state';
@@ -12,6 +12,7 @@ import { useFilterState } from '@/hooks/use-filter-state';
 import { api } from '@/lib/api';
 import { formatDate, includesNormalizedText } from '@/lib/utils';
 import { useAuthUser } from '@/contexts/auth-user-context';
+import { getGroupTerminologyLabels } from '@/lib/group-terminology';
 import { DocumentJob, TipoDocumento, StatusDocumentJob } from '@/types';
 
 interface DocumentFilterState {
@@ -32,6 +33,8 @@ const DOCUMENT_TABS = [
   { id: 'CARTEIRINHAS_LOTE', label: 'Lote (A4)', icon: Printer },
   { id: 'ESCALAS', label: 'Escalas', icon: CalendarDays },
   { id: 'AGENDA', label: 'Agenda', icon: Clock },
+  { id: 'GRUPOS', label: 'Grupos', icon: Users },
+  { id: 'FINANCEIRO', label: 'Financeiro', icon: Wallet },
 ] as const;
 
 function formatBytes(bytes?: number | null) {
@@ -111,6 +114,32 @@ const TIPO_DOCUMENTO_CONFIG: Record<
   },
 };
 
+function resolveDocumentVisualConfig(job: DocumentJob) {
+  if (job.tipoDocumento === 'RELATORIO') {
+    if (job.detalhes?.modulo === 'financeiro') {
+      return {
+        label: 'Extrato Financeiro (PDF)',
+        color: 'text-teal-700 bg-teal-50 border-teal-100',
+        icon: ({ className }: { className?: string }) => <Wallet className={className} />,
+      };
+    }
+    if (job.detalhes?.modulo === 'grupos') {
+      return {
+        label: 'Saúde de Grupos (PDF)',
+        color: 'text-amber-600 bg-amber-50 border-amber-100',
+        icon: ({ className }: { className?: string }) => <Users className={className} />,
+      };
+    }
+  }
+  return (
+    TIPO_DOCUMENTO_CONFIG[job.tipoDocumento] || {
+      label: job.tipoDocumento,
+      color: 'text-gray-600 bg-gray-50 border-gray-100',
+      icon: () => null,
+    }
+  );
+}
+
 function StatusBadgeItem({ status }: { status: StatusDocumentJob }) {
   if (status === 'COMPLETED') {
     return (
@@ -160,6 +189,11 @@ function StatusBadgeItem({ status }: { status: StatusDocumentJob }) {
 export default function CentralDocumentosPage() {
   const router = useRouter();
   const { user, loadingUser } = useAuthUser();
+  const groupLabels = getGroupTerminologyLabels(
+    user?.tenant?.groupTerminology,
+    'pt-BR',
+    user?.tenant?.groupTerminologyCustom,
+  );
   const documentCenterBlocked = Boolean(
     !loadingUser &&
       user?.tenant?.planCapabilities &&
@@ -192,6 +226,26 @@ export default function CentralDocumentosPage() {
     onApply: setAppliedFilters,
   });
 
+  const visibleTabs = useMemo(
+    () =>
+      DOCUMENT_TABS.filter((tab) => {
+        if (tab.id === 'FINANCEIRO') {
+          return Boolean(user?.financePermission);
+        }
+        if (tab.id === 'GRUPOS') {
+          return user?.tenant?.planCapabilities?.gruposCrescimento !== false;
+        }
+        return true;
+      }).map((tab) =>
+        tab.id === 'GRUPOS' ? { ...tab, label: groupLabels.shortPlural } : tab,
+      ),
+    [
+      user?.financePermission,
+      user?.tenant?.planCapabilities?.gruposCrescimento,
+      groupLabels.shortPlural,
+    ],
+  );
+
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -206,7 +260,12 @@ export default function CentralDocumentosPage() {
     try {
       const params = new URLSearchParams();
       if (selectedTipo !== 'TODOS') {
-        if (selectedTipo === 'ESCALAS' || selectedTipo === 'AGENDA') {
+        if (
+          selectedTipo === 'ESCALAS' ||
+          selectedTipo === 'AGENDA' ||
+          selectedTipo === 'GRUPOS' ||
+          selectedTipo === 'FINANCEIRO'
+        ) {
           params.append('categoria', selectedTipo);
         } else {
           params.append('tipoDocumento', selectedTipo);
@@ -222,15 +281,17 @@ export default function CentralDocumentosPage() {
       );
       if (Array.isArray(data)) {
         setJobs(data);
-      } else if (data && Array.isArray((data as any).items)) {
-        setJobs((data as any).items);
+      } else if (data && Array.isArray(data.items)) {
+        setJobs(data.items);
       } else {
         setJobs([]);
       }
       setError(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (!isPolling) {
-        setError(err?.message || 'Falha ao carregar histórico de documentos.');
+        const message =
+          err instanceof Error ? err.message : 'Falha ao carregar histórico de documentos.';
+        setError(message);
       }
     } finally {
       if (!isPolling) setLoading(false);
@@ -244,7 +305,7 @@ export default function CentralDocumentosPage() {
           return false;
         }
         if (appliedFilters.search.trim()) {
-          const config = TIPO_DOCUMENTO_CONFIG[job.tipoDocumento];
+          const config = resolveDocumentVisualConfig(job);
           const searchable = [
             job.detalhes?.titulo,
             job.detalhes?.subtitulo,
@@ -265,7 +326,10 @@ export default function CentralDocumentosPage() {
 
   useEffect(() => {
     if (!documentCenterAllowed) return;
-    fetchJobs();
+    const timer = setTimeout(() => {
+      void fetchJobs();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [documentCenterAllowed, fetchJobs]);
 
   // Polling automático enquanto houver itens PENDING ou PROCESSING
@@ -306,8 +370,10 @@ export default function CentralDocumentosPage() {
         link.click();
         document.body.removeChild(link);
       }
-    } catch (err: any) {
-      setError(err?.message || 'Não foi possível gerar link de download.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Não foi possível gerar link de download.';
+      setError(message);
     }
   }
 
@@ -316,8 +382,10 @@ export default function CentralDocumentosPage() {
     try {
       await api.post(`/api/documents/jobs/${job.id}/retry`);
       await fetchJobs();
-    } catch (err: any) {
-      setError(err?.message || 'Falha ao reprocessar documento.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Falha ao reprocessar documento.';
+      setError(message);
     } finally {
       setRetryingId(null);
     }
@@ -367,13 +435,13 @@ export default function CentralDocumentosPage() {
     <div className="space-y-6 p-4 sm:p-6">
       <PageHeader
         title="Central de Documentos"
-        description="Acompanhe, baixe e reemita exportações de escalas, agenda e carteirinhas de membros."
+        description="Acompanhe, baixe e reemita exportações de escalas, agenda, grupos, financeiro e carteirinhas de membros."
       />
 
       {/* Abas de tipo (padrão ODS: Central de Notificações / Membros / Financeiro) */}
       <div className="border-b border-gray-200">
         <div className="grid grid-cols-2 gap-2 pb-2 sm:flex sm:gap-6 sm:pb-0">
-          {DOCUMENT_TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const TabIcon = tab.icon;
             const isActive = selectedTipo === tab.id;
             return (
@@ -471,7 +539,7 @@ export default function CentralDocumentosPage() {
       ) : filteredJobs.length === 0 ? (
         <EmptyState
           title="Nenhum documento encontrado"
-          description="Os documentos gerados por escalas, agenda e carteirinhas de membros aparecerão aqui."
+          description="Os documentos gerados por escalas, agenda, grupos, financeiro e carteirinhas de membros aparecerão aqui."
         />
       ) : (
         <div className="overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-2xs">
@@ -490,11 +558,7 @@ export default function CentralDocumentosPage() {
               </thead>
               <tbody className="divide-y divide-gray-100 text-sm">
                 {filteredJobs.map((job) => {
-                  const config = TIPO_DOCUMENTO_CONFIG[job.tipoDocumento] || {
-                    label: job.tipoDocumento,
-                    color: 'text-gray-600 bg-gray-50 border-gray-100',
-                    icon: () => null,
-                  };
+                  const config = resolveDocumentVisualConfig(job);
                   const Icon = config.icon;
 
                   return (

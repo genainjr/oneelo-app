@@ -146,3 +146,11 @@ O modelo anterior usava User tanto como representação da pessoa quanto como ac
 - A permissão contextual (quem lidera qual ministério) é desacoplada da permissão global (acesso ao sistema).
 - Guards precisam consultar `MinisterioMembro` para autorização em rotas de ministério/escalas.
 - Documento completo de permissões: `ai-context/backlog/permissions-matrix.md`
+
+### ADR: Billing Online — Plano Efetivo Materializado + `BillingProvider` + Persist-then-Process (`FT-031`)
+
+- **Contexto:** Todo o enforcement de planos do One Elo (`getPlanCapabilities`, `PlanEnforcementService` em ~13 serviços) lê `Tenant.plano` e `Tenant.limiteMembros`.
+- **Decisão:**
+  1. Manter `Tenant.plano` como **plano efetivo materializado** (atualizado em transação única pelo `TenantPlanMaterializerService`) e `TenantSubscription.plano` como **plano contratado**. Em `SUSPENSA`, `Tenant.plano` é materializado para `GRATUITO` (`limiteMembros = 50`, `statusAssinatura = SUSPENSA`), aplicando soft-lock sem alterar nenhum serviço consumidor e preservando 100% dos dados.
+  2. Isolar o Asaas atrás da interface `BillingProvider` (`BILLING_PROVIDER=asaas`), utilizando fatura hospedada (`invoiceUrl`, `billingType: UNDEFINED`) para suportar PIX, Boleto e Cartão sem escopo PCI.
+  3. Processar webhooks (`POST /api/webhooks/billing/asaas`) com padrão **persist-then-process**: valida token via `timingSafeEqual`, grava `BillingWebhookEvent` com `@@unique([provider, eventId])` para idempotência e retorna `200` mesmo em erro interno (para não interromper a fila do Asaas), delegando retry e expiração de carência ao `BillingLifecycleService` (`@Cron` + cron externo `job=billing` + checagem lazy).

@@ -32,7 +32,9 @@ export type PlanFeatureKey =
   | 'memberCardIndividual'
   | 'memberCardBatchA4'
   | 'documentCenter'
-  | 'gruposCrescimento';
+  | 'gruposCrescimento'
+  | 'eventRegistrationInternal'
+  | 'eventRegistrationPublic';
 
 export type PlanLimitKey =
   | 'maxActiveMembers'
@@ -57,12 +59,15 @@ export interface PlanCapabilities {
   memberCardBatchA4: boolean;
   documentCenter: boolean;
   gruposCrescimento: boolean;
+  eventRegistrationInternal: boolean;
+  eventRegistrationPublic: boolean;
 }
 
 export type GroupTerminology =
   | 'GRUPOS_CRESCIMENTO'
   | 'PEQUENOS_GRUPOS'
-  | 'CELULAS';
+  | 'CELULAS'
+  | 'PERSONALIZADO';
 
 export type PerfilGrupo =
   | 'MISTO'
@@ -150,6 +155,7 @@ export interface Tenant {
   pwaUpdatedAt?: string | null;
   themePalette?: string | null;
   primaryColor?: string | null;
+  billingManaged?: boolean;
   createdAt: string;
   _count?: { users: number };
 }
@@ -182,6 +188,7 @@ export interface AuthUser {
     nome: string;
     slug: string;
     plano: Plano;
+    statusAssinatura?: string;
     limiteMembros: number;
     logoUrl?: string | null;
     logoKey?: string | null;
@@ -193,7 +200,15 @@ export interface AuthUser {
     primaryColor?: string | null;
     pixEnabled?: boolean;
     groupTerminology?: GroupTerminology;
+    groupTerminologyCustom?: string | null;
     planCapabilities?: PlanCapabilities;
+    billing?: {
+      status?: SubscriptionLifecycleStatus | null;
+      graceEndsAt?: string | null;
+      overdue?: boolean;
+      suspended?: boolean;
+      onlineEnabled: boolean;
+    };
   };
   membro?: {
     id: string;
@@ -269,6 +284,7 @@ export type StatusDocumentJob = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED
 export interface DocumentJobDetalhes {
   titulo: string;
   subtitulo?: string;
+  modulo?: 'grupos' | 'financeiro' | string | null;
   fotoUrl?: string | null;
   cargo?: string | null;
   matricula?: string | null;
@@ -471,6 +487,24 @@ export interface MinhaEscalaItem extends EscalaItem {
 
 export type StatusEvento = 'AGENDADO' | 'REALIZADO' | 'CANCELADO';
 export type EventoTipo = 'GERAL' | 'MINISTERIO' | 'REUNIAO_INTERNA';
+export type OrigemInscricaoEvento = 'MEMBRO' | 'PUBLICO';
+export type StatusInscricaoEvento = 'CONFIRMADA' | 'PRESENTE' | 'CANCELADA';
+export type NotificarAgendaPublico = 'ALL_ELIGIBLE' | 'NOT_REGISTERED' | 'REGISTERED';
+
+export interface NotificarAgendaResponse {
+  message: string;
+  notificationId: string | null;
+  recipientsCount?: number;
+}
+
+export interface EventoMembroDisponivelOption {
+  id: string;
+  nome: string;
+  nomeExibicao?: string | null;
+  temUsuario: boolean;
+  whatsapp?: string | null;
+  email?: string | null;
+}
 
 export interface EventoMinisterio {
   eventoId: string;
@@ -484,6 +518,95 @@ export interface EventoMinisterioInput {
   requerEscala: boolean;
 }
 
+export interface EventoInscricaoResumoUsuario {
+  id: string;
+  codigoConfirmacao: string;
+  ticketToken: string;
+  status: StatusInscricaoEvento;
+  checkedInAt?: string | null;
+  createdAt: string;
+}
+
+export interface EventoInscricao {
+  id: string;
+  tenantId: string;
+  eventoId: string;
+  membroId?: string | null;
+  userId?: string | null;
+  codigoConfirmacao: string;
+  ticketToken?: string;
+  origem: OrigemInscricaoEvento;
+  nome: string;
+  whatsapp?: string | null;
+  email?: string | null;
+  observacao?: string | null;
+  desejaContatoPastoral: boolean;
+  convertidoVisitanteEm?: string | null;
+  visitanteMembroId?: string | null;
+  status: StatusInscricaoEvento;
+  checkedInAt?: string | null;
+  checkedInByUserId?: string | null;
+  cancelledAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  contactsMasked?: boolean;
+}
+
+export interface EventoInscricoesResumo {
+  totalConfirmadas: number;
+  totalPresentes: number;
+  totalCanceladas: number;
+  totalAtivas: number;
+  vagasRestantes: number | null;
+  interessadosContato?: number;
+}
+
+export interface EventoInscricoesListResponse {
+  evento: Pick<
+    Evento,
+    | 'id'
+    | 'titulo'
+    | 'tipo'
+    | 'status'
+    | 'dataInicio'
+    | 'dataFim'
+    | 'local'
+    | 'aceitaInscricao'
+    | 'permitirInscricaoPublica'
+    | 'limiteVagas'
+    | 'inscricoesEncerramEm'
+    | 'exigirCheckin'
+  >;
+  canManagePastoralConversion: boolean;
+  canAssistRegister?: boolean;
+  canExport: boolean;
+  contactsMasked: boolean;
+  resumo: EventoInscricoesResumo;
+  inscricoes: EventoInscricao[];
+}
+
+export interface MinhaInscricaoEvento {
+  id: string;
+  codigoConfirmacao: string;
+  ticketToken: string;
+  status: StatusInscricaoEvento;
+  checkedInAt?: string | null;
+  createdAt: string;
+  evento: Pick<
+    Evento,
+    | 'id'
+    | 'titulo'
+    | 'descricao'
+    | 'local'
+    | 'tipo'
+    | 'dataInicio'
+    | 'dataFim'
+    | 'status'
+    | 'exigirCheckin'
+    | 'bannerUrl'
+  >;
+}
+
 export interface Evento {
   id: string;
   tenantId: string;
@@ -494,6 +617,17 @@ export interface Evento {
   dataInicio: string;
   dataFim?: string;
   status: StatusEvento;
+  aceitaInscricao?: boolean;
+  permitirInscricaoPublica?: boolean;
+  bannerUrl?: string | null;
+  bannerKey?: string | null;
+  limiteVagas?: number | null;
+  inscricoesEncerramEm?: string | null;
+  exigirCheckin?: boolean;
+  vagasOcupadas?: number;
+  vagasRestantes?: number | null;
+  minhaInscricao?: EventoInscricaoResumoUsuario | null;
+  canManageInscricoes?: boolean;
   createdAt: string;
   updatedAt: string;
   ministerios?: EventoMinisterio[];
@@ -920,4 +1054,136 @@ export interface GrupoResumoSaude {
   relatoriosPendentes: number;
   membrosSemGrupo: number;
   alertasAusencia: GrupoAlertaAusencia[];
+}
+
+// ─── Billing & Assinatura Online (FT-031) ──────────────────────────────────────
+
+export type BillingDocumentType = 'CPF' | 'CNPJ';
+
+export type SubscriptionLifecycleStatus =
+  | 'PENDING_PAYMENT'
+  | 'ACTIVE'
+  | 'OVERDUE'
+  | 'SUSPENDED'
+  | 'CANCELED'
+  | 'ENDED';
+
+export type BillingInvoiceKind = 'SUBSCRIPTION' | 'UPGRADE_PRORATION';
+
+export type BillingInvoiceStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'RECEIVED'
+  | 'OVERDUE'
+  | 'REFUNDED'
+  | 'CANCELED';
+
+export interface BillingProfile {
+  id: string;
+  tenantId: string;
+  documentType: BillingDocumentType;
+  document: string;
+  legalName: string;
+  billingEmail: string;
+  phone?: string | null;
+  address?: string | null;
+  legalRepresentativeName?: string | null;
+  legalRepresentativeCpf?: string | null;
+  providerCustomerId?: string | null;
+  updatedAt: string;
+}
+
+export interface BillingInvoice {
+  id: string;
+  kind: BillingInvoiceKind;
+  targetPlano?: Plano | null;
+  targetCycle?: BillingCycle | null;
+  value: number;
+  dueDate: string;
+  status: BillingInvoiceStatus;
+  billingType?: string | null;
+  invoiceUrl?: string | null;
+  bankSlipUrl?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+}
+
+export interface SubscriptionUsageSnapshot {
+  activeMembers: number;
+  maxActiveMembers: number | null;
+  adminStaffUsers: number;
+  maxAdminStaffUsers: number | null;
+  activeMinistries: number;
+  maxActiveMinistries: number | null;
+}
+
+export interface SubscriptionSummary {
+  onlineEnabled: boolean;
+  effectivePlano: Plano;
+  statusAssinatura: string;
+  contractVersion: string;
+  hasBillingProfile: boolean;
+  usage: SubscriptionUsageSnapshot;
+  subscription: {
+    id: string;
+    plano: Plano;
+    billingCycle: BillingCycle;
+    status: SubscriptionLifecycleStatus;
+    currentPeriodEnd?: string | null;
+    nextDueDate?: string | null;
+    overdueSince?: string | null;
+    graceEndsAt?: string | null;
+    cancelAtPeriodEnd: boolean;
+    canceledAt?: string | null;
+    scheduledPlano?: Plano | null;
+    scheduledCycle?: BillingCycle | null;
+  } | null;
+  pendingInvoice?: BillingInvoice | null;
+}
+
+export interface BillingContractStatus {
+  contractVersion: string;
+  accepted: boolean;
+  acceptedAt?: string | null;
+}
+
+export interface ContractDocumentPreview {
+  contractVersion: string;
+  provider: {
+    name: string;
+    cpf: string;
+    location: string;
+    brand: string;
+  };
+  contractor: {
+    legalName: string;
+    cnpj: string;
+    hasCnpj: boolean;
+    address: string;
+    hasAddress: boolean;
+    representativeName: string;
+    representativeCpf: string;
+    hasRepresentativeCpf: boolean;
+    email: string;
+  };
+  plan: {
+    plano: Plano;
+    planName: string;
+    memberLimitLabel: string;
+    billingCycle: BillingCycle | null;
+    billingCycleLabel: string;
+    priceLabel: string;
+    startDate: string | null;
+    renewalDate: string | null;
+  };
+  acceptance: {
+    subscriptionId: string | null;
+    contractVersion: string;
+    accepted: boolean;
+    acceptedAt: string | null;
+    acceptedByName: string | null;
+    acceptedByEmail: string | null;
+    acceptedIp: string | null;
+  };
+  missingFields: Array<'cnpj' | 'address' | 'representativeCpf'>;
 }

@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
  * `px-3 py-2 rounded-lg`. Sobrescreva pontualmente via `className`.
  */
 export const filterFieldClass =
-  'w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:border-accent-ring focus:bg-white transition-all';
+  'w-full min-w-0 max-w-full box-border px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:border-accent-ring focus:bg-white transition-all';
 
 function FilterLabel({ htmlFor, label }: { htmlFor?: string; label: string }) {
   return (
@@ -36,6 +36,10 @@ export function FilterInput({ label, className, id, icon, ...props }: FilterInpu
       className={cn(
         filterFieldClass,
         Icon && 'pl-9',
+        (props.type === 'date' ||
+          props.type === 'datetime-local' ||
+          props.type === 'time') &&
+          'appearance-none block',
         props.type === 'search' &&
           '[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none',
         className,
@@ -45,7 +49,7 @@ export function FilterInput({ label, className, id, icon, ...props }: FilterInpu
   );
 
   const content = Icon ? (
-    <div className="relative">
+    <div className="relative min-w-0">
       <Icon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
       {input}
     </div>
@@ -55,7 +59,7 @@ export function FilterInput({ label, className, id, icon, ...props }: FilterInpu
 
   if (!label) return content;
   return (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1.5">
       <FilterLabel htmlFor={id} label={label} />
       {content}
     </div>

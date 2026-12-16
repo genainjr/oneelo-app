@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   Controller,
   Get,
+  Optional,
   Post,
   Body,
   Patch,
@@ -9,13 +11,27 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage, type Multer } from 'multer';
 import { EventosService } from './eventos.service';
+import { EventoInscricoesService } from './evento-inscricoes.service';
 import { CreateEventoDto } from './dto/create-evento.dto';
 import { UpdateEventoDto } from './dto/update-evento.dto';
 import { FilterEventosDto } from './dto/filter-eventos.dto';
 import { CreateEventosEmLoteDto } from './dto/create-eventos-em-lote.dto';
 import { ExportEventoDto } from './dto/export-evento.dto';
+import { FilterInscricoesDto } from './dto/filter-inscricoes.dto';
+import { CheckinInscricaoDto } from './dto/checkin-inscricao.dto';
+import { NotifyAgendaEventoDto } from './dto/notify-agenda-evento.dto';
+import { AssistirInscricaoDto } from './dto/assistir-inscricao.dto';
+import { FilterMembrosEventoDto } from './dto/filter-membros-evento.dto';
+import {
+  MAX_IMAGE_SIZE,
+  validateImageUpload,
+} from '../../common/storage/image-upload';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import type { Request, Response } from 'express';
@@ -24,7 +40,11 @@ import { ExportServiceUnavailableException } from '../../common/export';
 
 @Controller('eventos')
 export class EventosController {
-  constructor(private readonly eventosService: EventosService) {}
+  constructor(
+    private readonly eventosService: EventosService,
+    @Optional()
+    private readonly eventoInscricoesService?: EventoInscricoesService,
+  ) {}
 
   @Post()
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
@@ -106,6 +126,14 @@ export class EventosController {
     }
   }
 
+  @Get('minhas-inscricoes')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  listarMinhasInscricoes(@Req() req: Request) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.listarMinhasInscricoes(tenantId, user);
+  }
+
   @Get(':id')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
   findOne(@Param('id') id: string, @Req() req: Request) {
@@ -114,12 +142,159 @@ export class EventosController {
     return this.eventosService.findOne(tenantId, id, user);
   }
 
-  @Post(':id/notificar-agenda')
+  @Post(':id/banner')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
-  notificarAgenda(@Param('id') id: string, @Req() req: Request) {
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: MAX_IMAGE_SIZE },
+    }),
+  )
+  uploadBanner(
+    @Param('id') id: string,
+    @UploadedFile() file: Multer.File,
+    @Req() req: Request,
+  ) {
+    validateImageUpload(file, 'banner do evento');
     const tenantId = req['tenantId'] as string;
     const user = req['user'] as JwtPayload;
-    return this.eventosService.notificarAgendaEvento(tenantId, id, user);
+    return this.eventosService.uploadBanner(tenantId, id, file, user);
+  }
+
+  @Delete(':id/banner')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  removeBanner(@Param('id') id: string, @Req() req: Request) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventosService.removeBanner(tenantId, id, user);
+  }
+
+  @Get(':id/membros-disponiveis')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  listarMembrosDisponiveis(
+    @Param('id') id: string,
+    @Query() query: FilterMembrosEventoDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.listarMembrosDisponiveis(
+      tenantId,
+      id,
+      query,
+      user,
+    );
+  }
+
+  @Post(':id/inscricoes/assistida')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  inscreverMembroAssistido(
+    @Param('id') id: string,
+    @Body() dto: AssistirInscricaoDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.inscreverMembroAssistido(
+      tenantId,
+      id,
+      dto,
+      user,
+    );
+  }
+
+  @Post(':id/inscricoes')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  confirmarPresenca(@Param('id') id: string, @Req() req: Request) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.confirmarPresencaInterna(
+      tenantId,
+      id,
+      user,
+    );
+  }
+
+  @Delete(':id/inscricoes/minha')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  cancelarMinhaInscricao(@Param('id') id: string, @Req() req: Request) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.cancelarInscricaoInterna(
+      tenantId,
+      id,
+      user,
+    );
+  }
+
+  @Get(':id/inscricoes')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  listarInscritos(
+    @Param('id') id: string,
+    @Query() query: FilterInscricoesDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.listarInscritosEvento(
+      tenantId,
+      id,
+      query,
+      user,
+    );
+  }
+
+  @Post(':id/checkin')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  realizarCheckin(
+    @Param('id') id: string,
+    @Body() dto: CheckinInscricaoDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return this.eventoInscricoesService!.realizarCheckin(
+      tenantId,
+      id,
+      dto,
+      user,
+    );
+  }
+
+  @Post(':id/inscricoes/:inscricaoId/converter-visitante')
+  @Roles(Role.ADMIN, Role.STAFF)
+  converterEmVisitante(
+    @Param('id') id: string,
+    @Param('inscricaoId') inscricaoId: string,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    const ip =
+      (req.headers['x-forwarded-for'] as string | undefined)
+        ?.split(',')[0]
+        ?.trim() ?? req.ip;
+    return this.eventoInscricoesService!.converterEmVisitante(
+      tenantId,
+      id,
+      inscricaoId,
+      user,
+      ip,
+    );
+  }
+
+  @Post(':id/notificar-agenda')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  notificarAgenda(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Body() dto?: NotifyAgendaEventoDto,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    return dto
+      ? this.eventosService.notificarAgendaEvento(tenantId, id, user, dto)
+      : this.eventosService.notificarAgendaEvento(tenantId, id, user);
   }
 
   @Patch(':id')

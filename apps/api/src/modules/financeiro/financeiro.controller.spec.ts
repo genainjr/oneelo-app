@@ -2,7 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '@prisma/client';
 import type { Request, Response } from 'express';
 import { ExportServiceUnavailableException } from '../../common/export';
+import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { DocumentJobsService } from '../documents/document-jobs.service';
 import { FinanceiroDocumentRendererService } from './export/financeiro-document-renderer.service';
 import { FinancialAccountsService } from './financial-accounts.service';
 import { FinancialCategoriesService } from './financial-categories.service';
@@ -15,6 +17,7 @@ describe('FinanceiroController - Exportação PDF', () => {
   let controller: FinanceiroController;
   let transactionsService: jest.Mocked<FinancialTransactionsService>;
   let documentRenderer: jest.Mocked<FinanceiroDocumentRendererService>;
+  let documentJobsService: { persistReportExport: jest.Mock };
 
   const mockUser: JwtPayload = {
     sub: 'user-basic-treasurer',
@@ -73,12 +76,23 @@ describe('FinanceiroController - Exportação PDF', () => {
             upsertConfig: jest.fn().mockResolvedValue({ config: { enabled: true }, brCode: '000201...' }),
           },
         },
+        {
+          provide: DocumentJobsService,
+          useValue: {
+            persistReportExport: jest.fn().mockResolvedValue({ id: 'doc-fin-1' }),
+          },
+        },
+        {
+          provide: SupabaseStorageService,
+          useValue: {},
+        },
       ],
     }).compile();
 
     controller = module.get(FinanceiroController);
     transactionsService = module.get(FinancialTransactionsService);
     documentRenderer = module.get(FinanceiroDocumentRendererService);
+    documentJobsService = module.get(DocumentJobsService);
   });
 
   afterEach(() => {
@@ -115,6 +129,13 @@ describe('FinanceiroController - Exportação PDF', () => {
       'Content-Disposition',
       'attachment; filename="extrato-financeiro-2026-11.pdf"',
     );
+    expect(documentJobsService.persistReportExport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant-123',
+        userId: 'user-basic-treasurer',
+        modulo: 'financeiro',
+      }),
+    );
     expect(res.send).toHaveBeenCalledWith(buffer);
   });
 
@@ -141,6 +162,7 @@ describe('FinanceiroController - Exportação PDF', () => {
     expect(res.setHeader).toHaveBeenCalledWith('X-Document-Page-Count', '2');
     expect(res.setHeader).toHaveBeenCalledWith('ETag', '"etag-fin-1"');
     expect(res.status).toHaveBeenCalledWith(304);
+    expect(documentJobsService.persistReportExport).not.toHaveBeenCalled();
     expect(res.end).toHaveBeenCalled();
   });
 

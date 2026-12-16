@@ -61,11 +61,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: 'Acesso negado.' }, { status: 403 });
   }
 
-  let body: { slug?: string; noticiaSlug?: string; scope?: string } = {};
+  let body: {
+    slug?: string;
+    noticiaSlug?: string;
+    eventoId?: string;
+    scope?: string;
+  } = {};
   try {
     body = (await request.json()) as {
       slug?: string;
       noticiaSlug?: string;
+      eventoId?: string;
       scope?: string;
     };
   } catch {
@@ -93,6 +99,13 @@ export async function POST(request: NextRequest) {
       const cleanNewsSlug = normalizeSlug(body.noticiaSlug);
       if (cleanNewsSlug) {
         revalidatePath(`/${cleanSlug}/noticias/${cleanNewsSlug}`);
+      }
+    }
+
+    if (body.eventoId) {
+      const cleanEventId = body.eventoId.trim();
+      if (cleanEventId) {
+        revalidatePath(`/${cleanSlug}/eventos/${cleanEventId}`);
       }
     }
     revalidatedScopes.push(`site:${cleanSlug}`);

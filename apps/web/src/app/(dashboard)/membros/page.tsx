@@ -12,8 +12,9 @@ import { MemberImportModal } from '@/components/app/member-import-modal';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SolicitacoesTriagemTab } from '@/components/app/solicitacoes-triagem-tab';
 import { PromoteVisitanteModal } from '@/components/app/promote-visitante-modal';
+import { CreateMembroUserModal } from '@/components/app/create-membro-user-modal';
 import { WelcomeActivationModal } from '@/components/app/welcome-activation-modal';
-import { Users, Inbox, UserCheck, Link2, Loader2, Lock } from 'lucide-react';
+import { Users, Inbox, UserCheck, UserPlus, Link2, Loader2, Lock } from 'lucide-react';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { FilterShell, FilterActions } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
@@ -115,6 +116,7 @@ export default function MembrosPage() {
     bulkDeleteMembros,
     promoteVisitante,
     generateActivationLink,
+    createUserForMember,
   } = useMembros();
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -133,6 +135,8 @@ export default function MembrosPage() {
 
   const planCaps = user?.tenant?.planCapabilities;
   const isAdmin = user?.role === 'ADMIN';
+  const canCreateUser = user?.role === 'ADMIN' || user?.role === 'STAFF';
+  const [creatingUserMembro, setCreatingUserMembro] = useState<Membro | null>(null);
   const canImportSpreadsheet = planCaps?.memberImportSpreadsheet ?? true;
   const canMemberCardIndividual = planCaps?.memberCardIndividual ?? true;
   const canMemberCardBatchA4 = planCaps?.memberCardBatchA4 ?? true;
@@ -537,6 +541,16 @@ export default function MembrosPage() {
       className: 'text-right',
       render: (m) => (
         <div className="flex items-center justify-end gap-2">
+          {!m.user && canCreateUser && (
+            <button
+              type="button"
+              onClick={() => setCreatingUserMembro(m)}
+              className="p-2 border border-indigo-200 hover:border-indigo-300 rounded-xl text-indigo-700 bg-indigo-50 transition-all hover:bg-indigo-100 flex items-center justify-center"
+              title="Criar Usuário"
+            >
+              <UserPlus className="w-4 h-4" />
+            </button>
+          )}
           {m.user?.status === 'PENDING' && m.user?.role === 'BASIC' && (
             <button
               type="button"
@@ -985,6 +999,16 @@ export default function MembrosPage() {
             }
             actions={
               <>
+                {!membro.user && canCreateUser && (
+                  <button
+                    type="button"
+                    onClick={() => setCreatingUserMembro(membro)}
+                    className="p-2 border border-indigo-200 hover:border-indigo-300 rounded-xl text-indigo-700 bg-indigo-50 transition-all hover:bg-indigo-100 flex items-center justify-center"
+                    title="Criar Usuário"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                  </button>
+                )}
                 {membro.user?.status === 'PENDING' && membro.user?.role === 'BASIC' && (
                   <button
                     type="button"
@@ -1235,6 +1259,26 @@ export default function MembrosPage() {
         membro={promotingMembro}
         onClose={() => setPromotingMembro(null)}
         onPromote={handlePromoteVisitante}
+      />
+
+      <CreateMembroUserModal
+        isOpen={Boolean(creatingUserMembro)}
+        onClose={() => setCreatingUserMembro(null)}
+        membro={creatingUserMembro}
+        onSubmit={createUserForMember}
+        onSuccess={(res) => {
+          setCreatingUserMembro(null);
+          setWelcomeModal({
+            isOpen: true,
+            membro: res.membro,
+            user: res.user,
+            activationLink: res.activationLink,
+            title: 'Usuário Criado!',
+            badgeTitle: `${res.membro.nome} agora possui acesso pendente!`,
+            description:
+              'Usuário criado e vinculado ao membro. Envie o link de ativação abaixo para definir a senha.',
+          });
+        }}
       />
 
       {welcomeModal.membro && (

@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Plano } from '@prisma/client';
+import { BillingCycle, Plano } from '@prisma/client';
 
 export const PLAN_LABELS: Record<Plano, string> = {
   GRATUITO: 'Gratuito',
@@ -27,6 +27,16 @@ export const LIMITES_MINISTERIOS_POR_PLANO: Record<Plano, number | null> = {
 
 export const DEFAULT_UNLIMITED_STORED_LIMIT = 999999;
 
+export const BILLING_PRICES: Record<Plano, Record<BillingCycle, number>> = {
+  GRATUITO: { MENSAL: 0, ANUAL: 0 },
+  BASICO: { MENSAL: 89, ANUAL: 888 },
+  PROFISSIONAL: { MENSAL: 149, ANUAL: 1488 },
+};
+
+export function getBillingPrice(plano: Plano, ciclo: BillingCycle): number {
+  return BILLING_PRICES[plano]?.[ciclo] ?? 0;
+}
+
 export type PlanFeatureKey =
   | 'customLogo'
   | 'scheduleAgendaExportPdfPng'
@@ -41,7 +51,9 @@ export type PlanFeatureKey =
   | 'memberCardIndividual'
   | 'memberCardBatchA4'
   | 'documentCenter'
-  | 'gruposCrescimento';
+  | 'gruposCrescimento'
+  | 'eventRegistrationInternal'
+  | 'eventRegistrationPublic';
 
 export type PlanLimitKey =
   | 'maxActiveMembers'
@@ -66,6 +78,8 @@ export interface PlanCapabilities {
   memberCardBatchA4: boolean;
   documentCenter: boolean;
   gruposCrescimento: boolean;
+  eventRegistrationInternal: boolean;
+  eventRegistrationPublic: boolean;
 }
 
 export interface TenantPlanData {
@@ -92,6 +106,8 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardBatchA4: false,
     documentCenter: false,
     gruposCrescimento: false,
+    eventRegistrationInternal: false,
+    eventRegistrationPublic: false,
   },
   BASICO: {
     maxActiveMembers: LIMITES_MEMBROS_POR_PLANO.BASICO,
@@ -111,6 +127,8 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardBatchA4: false,
     documentCenter: true,
     gruposCrescimento: true,
+    eventRegistrationInternal: true,
+    eventRegistrationPublic: false,
   },
   PROFISSIONAL: {
     maxActiveMembers: LIMITES_MEMBROS_POR_PLANO.PROFISSIONAL,
@@ -130,6 +148,8 @@ const PLAN_CAPABILITIES_MAP: Record<Plano, PlanCapabilities> = {
     memberCardBatchA4: true,
     documentCenter: true,
     gruposCrescimento: true,
+    eventRegistrationInternal: true,
+    eventRegistrationPublic: true,
   },
 };
 
@@ -148,6 +168,8 @@ const FEATURE_LABELS: Record<PlanFeatureKey, string> = {
   memberCardBatchA4: 'Carteirinhas em lote (A4)',
   documentCenter: 'Central de Documentos',
   gruposCrescimento: 'Grupos de Crescimento / Células',
+  eventRegistrationInternal: 'Confirmação de Presença e Check-in em Eventos',
+  eventRegistrationPublic: 'Inscrição Pública em Eventos no Site',
 };
 
 const PLAN_ORDER: Plano[] = [Plano.GRATUITO, Plano.BASICO, Plano.PROFISSIONAL];

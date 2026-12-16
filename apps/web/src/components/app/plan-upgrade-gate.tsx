@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, HttpError } from '@/lib/api';
+import { useAuthUser } from '@/contexts/auth-user-context';
 import {
   PLAN_CATALOG,
   PLAN_FEATURE_GATE_COPY,
@@ -74,6 +75,9 @@ export function PlanUpgradeGate({
     (limit ? getNextUpgradePlan(currentPlan) : copy?.requiredPlan ?? 'BASICO');
 
   const [cycle, setCycle] = useState<BillingCycle>('ANUAL');
+  const { user } = useAuthUser();
+  const canOnlineCheckout =
+    user?.role === 'ADMIN' && Boolean(user?.tenant?.billing?.onlineEnabled);
   const [contact, setContact] = useState<PlatformContact | null>(null);
   const [loadingContact, setLoadingContact] = useState(true);
   const [showLeadForm, setShowLeadForm] = useState(false);
@@ -342,6 +346,15 @@ export function PlanUpgradeGate({
           </div>
         ) : (
           <div className="space-y-4">
+            {canOnlineCheckout && (
+              <Link
+                href={`/configuracoes/assinatura?plano=${selectedPlan}&ciclo=${cycle}`}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                <Crown className="h-4 w-4" />
+                Contratar agora ({getPlanLabel(selectedPlan)})
+              </Link>
+            )}
             {whatsappUrl && (
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <a

@@ -67,6 +67,9 @@ describe('EventosService', () => {
       notification: {
         findUnique: jest.fn().mockResolvedValue(null),
       },
+      eventoInscricao: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       $transaction: jest.fn(
         (operation: (tx: typeof transactionClient) => Promise<unknown>) =>
           operation(transactionClient),
@@ -652,6 +655,175 @@ describe('EventosService', () => {
           memberId: 'membro-qualquer',
         }),
       ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('dispara notificação imediata no create quando notificarMembros=true e status=AGENDADO', async () => {
+      const { service, notificationDispatch, prisma } = createService();
+      const futureDate = new Date(Date.now() + 48 * 60 * 60 * 1000);
+
+      prisma.evento.create.mockResolvedValue({
+        id: 'evento-create-notify',
+        tenantId,
+        titulo: 'Culto de Oração',
+        tipo: EventoTipo.GERAL,
+        dataInicio: futureDate,
+        local: 'Templo',
+        status: 'AGENDADO',
+        aceitaInscricao: false,
+        ministerios: [],
+      } as any);
+
+      await service.create(
+        tenantId,
+        {
+          titulo: 'Culto de Oração',
+          dataInicio: futureDate.toISOString(),
+          tipo: EventoTipo.GERAL,
+          status: 'AGENDADO' as any,
+          notificarMembros: true,
+        },
+        user,
+      );
+
+      expect(notificationDispatch.createNotification).toHaveBeenCalledTimes(2);
+      expect(notificationDispatch.createNotification).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          titulo: '📅 Adicione à agenda: Culto de Oração',
+          urlDestino: '/agenda/visualizacao?addCalendarEvento=evento-create-notify',
+          origem: 'COMMUNICATION_GENERAL',
+          tipoPublico: 'ALL_MEMBERS',
+        }),
+      );
+    });
+
+    it('não dispara notificação imediata no create quando status !== AGENDADO', async () => {
+      const { service, notificationDispatch, prisma } = createService();
+      const futureDate = new Date(Date.now() + 48 * 60 * 60 * 1000);
+
+      prisma.evento.create.mockResolvedValue({
+        id: 'evento-realizado-notify',
+        tenantId,
+        titulo: 'Evento Realizado',
+        tipo: EventoTipo.GERAL,
+        dataInicio: futureDate,
+        status: 'REALIZADO',
+        aceitaInscricao: false,
+        ministerios: [],
+      } as any);
+
+      await service.create(
+        tenantId,
+        {
+          titulo: 'Evento Realizado',
+          dataInicio: futureDate.toISOString(),
+          tipo: EventoTipo.GERAL,
+          status: 'REALIZADO' as any,
+          notificarMembros: true,
+        },
+        user,
+      );
+
+      expect(notificationDispatch.createNotification).not.toHaveBeenCalled();
+    });
+
+    it('notifica ADMIN/STAFF ativos em REUNIAO_INTERNA sem ministérios vinculados', async () => {
+      const { service, notificationDispatch, prisma } = createService();
+      prisma.evento.findFirst.mockResolvedValue({
+        id: 'ev-reuniao-sem-min',
+        tenantId,
+        titulo: 'Reunião Geral Liderança',
+        tipo: EventoTipo.REUNIAO_INTERNA,
+        dataInicio: new Date('2026-11-15T22:00:00.000Z'),
+        status: 'AGENDADO',
+        aceitaInscricao: false,
+        ministerios: [],
+      });
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'admin-1', memberId: null },
+        { id: 'staff-1', memberId: 'mem-staff-1' },
+      ]);
+
+      const result = await service.notificarAgendaEvento(
+        tenantId,
+        'ev-reuniao-sem-min',
+        user,
+      );
+
+      expect(result.recipientsCount).toBe(2);
+      expect(notificationDispatch.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipoPublico: 'SPECIFIC_USERS',
+          ministerioId: null,
+          userIds: ['admin-1', 'staff-1'],
+        }),
+      );
+    });
+
+    it('segmenta público NOT_REGISTERED e REGISTERED respeitando inscrições ativas e chaves distintas', async () => {
+      const { service, notificationDispatch, prisma } = createService();
+      const eventId = 'ev-seg-1';
+      prisma.evento.findFirst.mockResolvedValue({
+        id: eventId,
+        tenantId,
+        titulo: 'Retiro 2026',
+        tipo: EventoTipo.GERAL,
+        dataInicio: new Date('2026-11-20T18:00:00.000Z'),
+        local: 'Sítio',
+        status: 'AGENDADO',
+        aceitaInscricao: true,
+        ministerios: [],
+      });
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'u-1', memberId: 'm-1' },
+        { id: 'u-2', memberId: 'm-2' },
+        { id: 'u-3', memberId: null },
+      ]);
+      (prisma as any).eventoInscricao.findMany.mockResolvedValue([
+        {
+          userId: null,
+          membroId: 'm-1',
+          membro: { user: { id: 'u-1', ativo: true, status: 'ACTIVE' } },
+        },
+      ]);
+
+      const resNotReg = await service.notificarAgendaEvento(
+        tenantId,
+        eventId,
+        user,
+        { publicoAlvo: 'NOT_REGISTERED' as any },
+      );
+
+      expect(resNotReg.recipientsCount).toBe(2);
+      expect(notificationDispatch.createNotification).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          titulo: '🎟️ Garanta sua vaga: Retiro 2026',
+          urlDestino: `/agenda/visualizacao?eventoId=${eventId}`,
+          tipoPublico: 'SPECIFIC_USERS',
+          userIds: ['u-2', 'u-3'],
+          idempotencyKey: expect.stringContaining(':notificar-agenda:NOT_REGISTERED:'),
+        }),
+      );
+
+      const resReg = await service.notificarAgendaEvento(
+        tenantId,
+        eventId,
+        user,
+        { publicoAlvo: 'REGISTERED' as any },
+      );
+
+      expect(resReg.recipientsCount).toBe(1);
+      expect(notificationDispatch.createNotification).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          titulo: '🔔 Lembrete do evento: Retiro 2026',
+          urlDestino: `/agenda/visualizacao?eventoId=${eventId}`,
+          tipoPublico: 'SPECIFIC_USERS',
+          userIds: ['u-1'],
+          idempotencyKey: expect.stringContaining(':notificar-agenda:REGISTERED:'),
+        }),
+      );
     });
   });
 

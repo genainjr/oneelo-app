@@ -59,7 +59,7 @@ export function StatCard({
         {loading ? (
           <div className="mt-2 h-8 w-20 bg-gray-100 rounded-lg animate-pulse" />
         ) : (
-          <p className="mt-1 text-3xl font-bold text-gray-900">{value}</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums text-gray-900">{value}</p>
         )}
         {description && (
           <p className="mt-1 whitespace-pre-line text-xs text-gray-400">{description}</p>

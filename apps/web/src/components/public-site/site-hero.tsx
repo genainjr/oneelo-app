@@ -20,6 +20,7 @@ interface SiteHeroProps {
   hasSchedules: boolean;
   schedules?: PublicChurchSchedule[];
   hasNews?: boolean;
+  hasEvents?: boolean;
   hasAbout?: boolean;
   hasLocation?: boolean;
   basePath?: string;
@@ -39,6 +40,7 @@ export function SiteHero({
   hasSchedules,
   schedules = [],
   hasNews = false,
+  hasEvents = false,
   hasAbout = false,
   basePath,
 }: SiteHeroProps) {
@@ -81,6 +83,14 @@ export function SiteHero({
           label: 'Informativos',
           href: `${anchorBase}#noticias`,
           icon: Newspaper,
+        }
+      : null,
+    hasEvents
+      ? {
+          key: 'eventos',
+          label: 'Eventos',
+          href: `${anchorBase}#eventos`,
+          icon: CalendarClock,
         }
       : null,
   ].filter(Boolean) as HighlightShortcut[];

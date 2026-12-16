@@ -58,6 +58,10 @@ export function getWebsiteNewsImagePath(tenantId: string, newsId: string, file: 
   return `tenants/${tenantId}/website/news/${newsId}/cover-${Date.now()}.${getImageExtension(file)}`;
 }
 
+export function getEventBannerPath(tenantId: string, eventoId: string, file: Multer.File) {
+  return `tenants/${tenantId}/events/${eventoId}/banner-${Date.now()}.${getImageExtension(file)}`;
+}
+
 function matchesFinancialReceiptMagicBytes(buffer: Buffer | undefined, mimeType: string): boolean {
   if (!buffer || buffer.length < 4) return false;
 

@@ -33,6 +33,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/grupos': 'Grupos',
   '/integracoes': 'Integrações',
   '/configuracoes': 'Configurações',
+  '/configuracoes/assinatura': 'Plano & Assinatura',
   '/configuracoes/notificacoes': 'Central de Notificações',
   '/configuracoes/site': 'Site da Comunidade',
   '/meu-perfil': 'Meu Perfil',
@@ -62,6 +63,7 @@ export function Header({ onMenuClick, fallbackTenantName = null }: HeaderProps) 
   const groupLabels = getGroupTerminologyLabels(
     user?.tenant?.groupTerminology,
     'pt-BR',
+    user?.tenant?.groupTerminologyCustom,
   );
   const groupTitle =
     pathname === '/grupos' || pathname === '/grupos/'
