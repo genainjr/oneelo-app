@@ -2383,7 +2383,7 @@ export class AuthService {
           subject: `Redefinição de senha · ${churchLabel}`,
           html: `
             <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #0f172a;">
-              <div style="padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; text-align: center;">
+              <div style="padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; text-align: left;">
                 <img src="${headerLogoUrl}" alt="${churchLabel}" style="max-height: 56px; max-width: 180px; border-radius: 10px; object-fit: contain;" />
               </div>
               <h2>Olá, ${params.nome}!</h2>
