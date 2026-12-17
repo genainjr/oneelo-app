@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/app/skeleton";
 import { DataTable, Column, SortState } from "@/components/app/data-table";
@@ -56,9 +56,16 @@ export default function ConfiguracoesPage() {
   const t = useTranslations("settings");
   const tCommon = useTranslations("common");
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { formatDateTime } = useDateFormatter();
   const { user: currentUser, setUser: setShellUser } = useAuthUser();
-  const [activeTab, setActiveTab] = useState<"igreja" | "segmentos" | "usuarios" | "audit">("igreja");
+  const [activeTab, setActiveTab] = useState<"igreja" | "segmentos" | "usuarios" | "audit">(() => {
+    const tab = searchParams.get("tab");
+    if (tab === "segmentos" || tab === "usuarios" || tab === "audit" || tab === "igreja") {
+      return tab;
+    }
+    return "igreja";
+  });
 
   const [users, setUsers] = useState<User[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
