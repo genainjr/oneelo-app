@@ -2331,18 +2331,19 @@ export class AuthService {
       },
     });
 
-    await this.auditService.log({
+    void this.auditLog?.record({
       tenantId,
-      usuarioId: actorId,
-      acao: 'TENANT_PROFILE_UPDATED',
+      actorUserId: actorId,
+      acao: AcaoAuditoria.ATUALIZAR,
       entidade: 'Tenant',
       entidadeId: tenantId,
-      detalhes: {
+      description: 'Dados cadastrais da igreja atualizados',
+      metadata: {
         nome: updated.nome,
         email: updated.email,
         telefone: updated.telefone,
       },
-      ip,
+      ipAddress: ip,
     });
 
     return updated;
