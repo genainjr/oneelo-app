@@ -215,7 +215,6 @@ export default function ConfiguracoesPage() {
       });
       if (churchDocument.trim()) {
         await api.put("/api/billing/profile", {
-          documentType: churchDocumentType,
           document: churchDocument.trim(),
           legalName: churchNome.trim(),
           billingEmail: churchEmail.trim() || currentUser?.email || "contato@igreja.org",
