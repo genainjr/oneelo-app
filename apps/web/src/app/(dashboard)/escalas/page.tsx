@@ -29,6 +29,7 @@ import { WeekdaySelector } from '@/components/app/weekday-selector';
 import { CreationModeSelector } from '@/components/app/creation-mode-selector';
 import { StatusBadge } from '@/components/app/status-badge';
 import { EscalaGrid } from '@/components/app/escala-grid';
+import { LiturgiaEscalasSettings } from '@/components/app/liturgia-escalas-settings';
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -73,6 +74,7 @@ export default function EscalasPage() {
   });
 
   const { user: currentUser } = useAuthUser();
+  const [activeTab, setActiveTab] = useState<'escalas' | 'regras'>('escalas');
   const [ministerios, setMinisterios] = useState<Ministerio[]>([]);
   const [selectedEscala, setSelectedEscala] = useState<Escala | null>(null);
   const [detailedEscala, setDetailedEscala] = useState<Escala | null>(null);
@@ -524,6 +526,37 @@ export default function EscalasPage() {
         </div>
       </ModalShell>
 
+      <div className="border-b border-gray-200 mb-6">
+        <div className="flex flex-wrap gap-2 pb-2 sm:gap-6 sm:pb-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('escalas')}
+            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'escalas'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+            }`}
+          >
+            Escalas
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('regras')}
+            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'regras'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+            }`}
+          >
+            Regras de Compatibilidade
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'regras' ? (
+        <LiturgiaEscalasSettings mode="compatibilidade" />
+      ) : (
+        <>
       <FilterShell
         className="mb-6"
         onSubmit={handleFilterSubmit}
@@ -1076,6 +1109,8 @@ export default function EscalasPage() {
         onConfirm={confirmWarningAllocation}
         onCancel={() => setPendingWarningConflict(null)}
       />
+        </>
+      )}
     </div>
   );
 }

@@ -118,7 +118,7 @@ describe('sidebar-navigation — ADMIN, STAFF e SUPER_ADMIN', () => {
     const adminGroup = findGroup(groups, 'admin')!;
     assert.deepEqual(
       adminGroup.items.map((i) => i.href),
-      ['/configuracoes/notificacoes', '/configuracoes/site', '/configuracoes/assinatura', '/configuracoes'],
+      ['/configuracoes/notificacoes', '/configuracoes/site', '/configuracoes/identidade-app', '/configuracoes/assinatura', '/configuracoes'],
     );
 
     const personal = findGroup(groups, 'personal')!;

@@ -26,6 +26,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateLoginPhoneDto } from './dto/update-login-phone.dto';
 import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto';
+import { UpdateTenantProfileDto } from './dto/update-tenant-profile.dto';
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
 import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -466,6 +467,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             pwaIconUrl: true,
             themePalette: true,
@@ -650,6 +653,8 @@ export class AuthService {
               nome: true,
               slug: true,
               plano: true,
+              email: true,
+              telefone: true,
               statusAssinatura: true,
               limiteMembros: true,
               logoUrl: true,
@@ -2297,6 +2302,58 @@ export class AuthService {
     return this.tenantMediaService.removeTenantPwaIcon(tenantId, actorId, ip);
   }
 
+  async updateTenantProfile(
+    tenantId: string,
+    dto: UpdateTenantProfileDto,
+    actorId: string,
+    ip?: string,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Usuario sem tenant associado.');
+    }
+
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        ...(dto.nome !== undefined ? { nome: dto.nome.trim() } : {}),
+        ...(dto.email !== undefined ? { email: dto.email.trim() || null } : {}),
+        ...(dto.telefone !== undefined ? { telefone: dto.telefone.trim() || null } : {}),
+      },
+      select: {
+        id: true,
+        nome: true,
+        slug: true,
+        plano: true,
+        email: true,
+        telefone: true,
+        logoUrl: true,
+        pwaShortName: true,
+        pwaIconUrl: true,
+        pwaUpdatedAt: true,
+        themePalette: true,
+        primaryColor: true,
+      },
+    });
+
+    void this.auditLog?.record({
+      tenantId,
+      userId: actorId,
+      acao: AcaoAuditoria.ATUALIZAR,
+      category: 'AUTH',
+      entidade: 'Tenant',
+      entidadeId: tenantId,
+      description: 'Dados cadastrais da igreja atualizados',
+      metadata: {
+        nome: updated.nome,
+        email: updated.email,
+        telefone: updated.telefone,
+      },
+      ipAddress: ip,
+    });
+
+    return updated;
+  }
+
   async updateTenantGroupTerminology(
     tenantId: string,
     dto: UpdateGroupTerminologyDto,
@@ -2524,6 +2581,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             websiteConfig: {
               select: {
@@ -2584,6 +2643,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             themePalette: true,
             primaryColor: true,
@@ -2684,6 +2745,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             websiteConfig: {
               select: {

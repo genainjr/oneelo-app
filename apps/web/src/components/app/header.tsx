@@ -36,6 +36,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/configuracoes/assinatura': 'Plano & Assinatura',
   '/configuracoes/notificacoes': 'Central de Notificações',
   '/configuracoes/site': 'Site da Comunidade',
+  '/configuracoes/identidade-app': 'Identidade & App',
   '/meu-perfil': 'Meu Perfil',
   '/onboarding': 'Primeiros Passos',
 };

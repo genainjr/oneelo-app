@@ -12,6 +12,7 @@ export type NavIconKey =
   | 'finance'
   | 'notifications'
   | 'website'
+  | 'identityApp'
   | 'subscription'
   | 'settings'
   | 'contributions'
@@ -34,6 +35,7 @@ export type NavLabelKey =
   | 'finance'
   | 'notifications'
   | 'website'
+  | 'identityApp'
   | 'subscription'
   | 'settings'
   | 'contributions'
@@ -111,6 +113,7 @@ export const SIDEBAR_EXACT_ROOTS: ReadonlySet<string> = new Set([
   '/configuracoes/assinatura',
   '/configuracoes/notificacoes',
   '/configuracoes/site',
+  '/configuracoes/identidade-app',
 ]);
 
 function normalizePathname(pathname: string): string {
@@ -614,6 +617,11 @@ export function buildSidebarGroups({
     ),
   );
   if (user.role === 'ADMIN') {
+    adminItems.push({
+      href: '/configuracoes/identidade-app',
+      labelKey: 'identityApp',
+      iconKey: 'identityApp',
+    });
     adminItems.push({
       href: '/configuracoes/assinatura',
       labelKey: 'subscription',
