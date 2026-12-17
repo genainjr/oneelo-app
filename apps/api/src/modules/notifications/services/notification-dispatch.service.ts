@@ -797,6 +797,31 @@ export class NotificationDispatchService {
     };
   }
 
+  private async assertMinistryLeadership(
+    tenantId: string,
+    ministerioId: string,
+    userId: string,
+  ) {
+    const leadership = await this.prisma.ministerioMembro.findFirst({
+      where: {
+        ministerioId,
+        role: { in: [MinistryRole.LEADER, MinistryRole.ASSISTANT_LEADER] },
+        membro: {
+          tenantId,
+          user: { id: userId },
+          deletedAt: null,
+          status: StatusMembro.ATIVO,
+        },
+      },
+    });
+
+    if (!leadership) {
+      throw new ForbiddenException(
+        'Você não tem permissão para enviar comunicados para este ministério.',
+      );
+    }
+  }
+
   /**
    * Cria um comunicado manual (geral ou ministerial) com validações de RBAC e agendamento.
    */
@@ -816,26 +841,12 @@ export class NotificationDispatchService {
 
       origem = NotificationOrigin.COMMUNICATION_MINISTRY;
 
-      // Se for BASIC, deve liderar o ministério
       if (user.role === Role.BASIC) {
-        const leadership = await this.prisma.ministerioMembro.findFirst({
-          where: {
-            ministerioId: dto.ministerioId,
-            role: { in: [MinistryRole.LEADER, MinistryRole.ASSISTANT_LEADER] },
-            membro: {
-              tenantId,
-              user: { id: user.sub },
-              deletedAt: null,
-              status: StatusMembro.ATIVO,
-            },
-          },
-        });
-
-        if (!leadership) {
-          throw new ForbiddenException(
-            'Você não tem permissão para enviar comunicados para este ministério.',
-          );
-        }
+        await this.assertMinistryLeadership(
+          tenantId,
+          dto.ministerioId,
+          user.sub,
+        );
       }
     } else if (dto.tipoPublico === NotificationAudienceType.ALL_MEMBERS) {
       if (user.role === Role.BASIC) {
@@ -849,13 +860,45 @@ export class NotificationDispatchService {
           'A lista de usuários destinatários é obrigatória.',
         );
       }
+
       if (user.role === Role.BASIC) {
-        throw new ForbiddenException(
-          'Apenas administradores ou líderes podem enviar notificações direcionadas.',
+        if (!dto.ministerioId) {
+          throw new ForbiddenException(
+            'Líderes e co-líderes devem selecionar um ministério para enviar notificações direcionadas.',
+          );
+        }
+        await this.assertMinistryLeadership(
+          tenantId,
+          dto.ministerioId,
+          user.sub,
         );
       }
+
       if (dto.ministerioId) {
         origem = NotificationOrigin.COMMUNICATION_MINISTRY;
+        const uniqueUserIds = Array.from(new Set(dto.userIds));
+        const validUsersCount = await this.prisma.user.count({
+          where: {
+            id: { in: uniqueUserIds },
+            tenantId,
+            ativo: true,
+            status: UserStatus.ACTIVE,
+            membro: {
+              tenantId,
+              deletedAt: null,
+              status: StatusMembro.ATIVO,
+              ministerios: {
+                some: { ministerioId: dto.ministerioId },
+              },
+            },
+          },
+        });
+
+        if (validUsersCount < uniqueUserIds.length) {
+          throw new ForbiddenException(
+            'Um ou mais destinatários selecionados não pertencem ao ministério informado.',
+          );
+        }
       }
     }
 
@@ -876,14 +919,38 @@ export class NotificationDispatchService {
   }
 
   /**
-   * Lista usuários ativos do tenant para seleção em notificações direcionadas.
+   * Lista usuários ativos do tenant (ou de um ministério específico) para seleção em notificações direcionadas.
    */
-  async getAvailableRecipients(tenantId: string) {
+  async getAvailableRecipients(
+    tenantId: string,
+    user?: JwtPayload,
+    ministerioId?: string,
+  ) {
+    if (ministerioId && user?.role === Role.BASIC) {
+      await this.assertMinistryLeadership(tenantId, ministerioId, user.sub);
+    }
+
+    if (!ministerioId && user?.role === Role.BASIC) {
+      return [];
+    }
+
     const users = await this.prisma.user.findMany({
       where: {
         tenantId,
         ativo: true,
         status: UserStatus.ACTIVE,
+        ...(ministerioId
+          ? {
+              membro: {
+                tenantId,
+                deletedAt: null,
+                status: StatusMembro.ATIVO,
+                ministerios: {
+                  some: { ministerioId },
+                },
+              },
+            }
+          : {}),
       },
       select: {
         id: true,

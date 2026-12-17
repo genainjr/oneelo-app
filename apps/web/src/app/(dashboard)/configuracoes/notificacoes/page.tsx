@@ -289,10 +289,15 @@ export default function CentralNotificacoesPage() {
     loadMinisterios();
   }, [loadMinisterios]);
 
-  const loadAvailableUsers = useCallback(async () => {
+  const loadAvailableUsers = useCallback(async (ministerioId?: string) => {
     try {
       setLoadingUsers(true);
-      const res = await api.get<AvailableRecipient[]>("/api/notifications/recipients/available");
+      const query = ministerioId
+        ? `?ministerioId=${encodeURIComponent(ministerioId)}`
+        : "";
+      const res = await api.get<AvailableRecipient[]>(
+        `/api/notifications/recipients/available${query}`,
+      );
       setAvailableUsers(res);
     } catch {
       // Ignora erro ao carregar usuários
@@ -378,8 +383,9 @@ export default function CentralNotificacoesPage() {
     setCreateError(null);
     setCreateModalOpen(true);
     loadMinisterios();
-    if (user?.role !== "BASIC") {
-      loadAvailableUsers();
+    const defaultMinisterioId = ministerios.length === 1 ? ministerios[0].id : "";
+    if (user?.role !== "BASIC" || defaultMinisterioId) {
+      loadAvailableUsers(defaultMinisterioId || undefined);
     }
   };
 
@@ -473,7 +479,8 @@ export default function CentralNotificacoesPage() {
           urlDestino: createForm.urlDestino?.trim() || "/personal-panel",
           tipoPublico: createForm.tipoPublico,
           ministerioId:
-            createForm.tipoPublico === "MINISTRY"
+            createForm.tipoPublico === "MINISTRY" ||
+            (createForm.tipoPublico === "SPECIFIC_USERS" && createForm.ministerioId)
               ? createForm.ministerioId
               : undefined,
           userIds:
@@ -1316,24 +1323,43 @@ export default function CentralNotificacoesPage() {
           {!editingId && (
             <>
               {user?.role === "BASIC" ? (
-                <div className="rounded-xl bg-accent-soft border border-accent-soft-border p-3 text-xs text-gray-900">
-                  <p className="font-semibold">Comunicado para o Ministério</p>
-                  <p className="mt-0.5 text-accent-ink">
-                    Como líder, seu comunicado será entregue a todos os membros ativos do ministério selecionado.
-                  </p>
-                </div>
+                <SelectField
+                  id="tipoPublico"
+                  label="Público Alvo"
+                  required
+                  value={createForm.tipoPublico}
+                  onChange={(e) => {
+                    const nextTipo = e.target.value as NotificationAudienceType;
+                    setCreateForm((prev) => ({
+                      ...prev,
+                      tipoPublico: nextTipo,
+                      userIds: [],
+                    }));
+                    if (nextTipo === "SPECIFIC_USERS" && createForm.ministerioId) {
+                      loadAvailableUsers(createForm.ministerioId);
+                    }
+                  }}
+                >
+                  <option value="MINISTRY">Todo o ministério</option>
+                  <option value="SPECIFIC_USERS">Pessoas específicas do ministério</option>
+                </SelectField>
               ) : (
                 <SelectField
                   id="tipoPublico"
                   label="Público Alvo"
                   required
                   value={createForm.tipoPublico}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextTipo = e.target.value as NotificationAudienceType;
                     setCreateForm((prev) => ({
                       ...prev,
-                      tipoPublico: e.target.value as NotificationAudienceType,
-                    }))
-                  }
+                      tipoPublico: nextTipo,
+                      userIds: [],
+                    }));
+                    if (nextTipo === "SPECIFIC_USERS") {
+                      loadAvailableUsers();
+                    }
+                  }}
                 >
                   <option value="ALL_MEMBERS">Toda a Igreja (Todos os Membros)</option>
                   <option value="MINISTRY">Membros de um Ministério</option>
@@ -1347,12 +1373,17 @@ export default function CentralNotificacoesPage() {
                   label="Selecione o Ministério"
                   required
                   value={createForm.ministerioId}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextMinId = e.target.value;
                     setCreateForm((prev) => ({
                       ...prev,
-                      ministerioId: e.target.value,
-                    }))
-                  }
+                      ministerioId: nextMinId,
+                      userIds: [],
+                    }));
+                    if (createForm.tipoPublico === "SPECIFIC_USERS" && nextMinId) {
+                      loadAvailableUsers(nextMinId);
+                    }
+                  }}
                 >
                   <option value="">Selecione um ministério...</option>
                   {ministerios.map((m) => (

@@ -75,9 +75,17 @@ export class NotificationsController {
 
   @Get('recipients/available')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
-  getAvailableRecipients(@Req() req: Request) {
+  getAvailableRecipients(
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+    @Query('ministerioId') ministerioId?: string,
+  ) {
     const tenantId = req['tenantId'] as string;
-    return this.notificationDispatch.getAvailableRecipients(tenantId);
+    return this.notificationDispatch.getAvailableRecipients(
+      tenantId,
+      user,
+      ministerioId,
+    );
   }
 
   @Get('inbox')

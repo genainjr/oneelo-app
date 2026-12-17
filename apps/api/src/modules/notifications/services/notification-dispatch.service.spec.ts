@@ -714,6 +714,56 @@ describe('NotificationDispatchService', () => {
         }),
       ).rejects.toThrow(ForbiddenException);
     });
+
+    it('deve permitir líder/co-líder enviar para usuários específicos do próprio ministério', async () => {
+      prisma.ministerioMembro.findFirst.mockResolvedValue({ id: 'mm-lead' });
+      prisma.user.count = jest.fn().mockResolvedValue(2);
+      jest.spyOn(service, 'createNotification').mockResolvedValue({ id: 'notif-spec' } as any);
+
+      const result = await service.createManualNotification('tenant-1', basicUser, {
+        titulo: 'Aviso Equipe Som',
+        mensagem: 'Chegar 30min antes',
+        tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
+        ministerioId: 'min-1',
+        userIds: ['user-1', 'user-2'],
+      });
+
+      expect(service.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origem: NotificationOrigin.COMMUNICATION_MINISTRY,
+          tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
+          ministerioId: 'min-1',
+          userIds: ['user-1', 'user-2'],
+        }),
+      );
+      expect(result.id).toBe('notif-spec');
+    });
+
+    it('deve bloquear líder/co-líder ao enviar para usuários específicos sem informar ministério', async () => {
+      await expect(
+        service.createManualNotification('tenant-1', basicUser, {
+          titulo: 'Aviso',
+          mensagem: 'Teste',
+          tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
+          userIds: ['user-1'],
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('deve bloquear envio direcionado quando houver destinatário fora do ministério', async () => {
+      prisma.ministerioMembro.findFirst.mockResolvedValue({ id: 'mm-lead' });
+      prisma.user.count = jest.fn().mockResolvedValue(1);
+
+      await expect(
+        service.createManualNotification('tenant-1', basicUser, {
+          titulo: 'Aviso',
+          mensagem: 'Teste',
+          tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
+          ministerioId: 'min-1',
+          userIds: ['user-1', 'user-fora'],
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
   });
 
   describe('getUserInbox', () => {
