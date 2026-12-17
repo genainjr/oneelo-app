@@ -106,6 +106,8 @@ export default function ConfiguracoesPage() {
   const [churchAddress, setChurchAddress] = useState("");
   const [churchEmail, setChurchEmail] = useState("");
   const [churchPhone, setChurchPhone] = useState("");
+  const [churchLegalRepName, setChurchLegalRepName] = useState("");
+  const [churchLegalRepCpf, setChurchLegalRepCpf] = useState("");
   const [churchSaving, setChurchSaving] = useState(false);
   const [churchError, setChurchError] = useState("");
   const [churchSuccess, setChurchSuccess] = useState("");
@@ -218,6 +220,12 @@ export default function ConfiguracoesPage() {
           billingEmail: churchEmail.trim() || currentUser?.email || "contato@igreja.org",
           ...(churchPhone.trim() ? { phone: churchPhone.trim() } : {}),
           ...(churchAddress.trim() ? { address: churchAddress.trim() } : {}),
+          ...(churchLegalRepName.trim()
+            ? { legalRepresentativeName: churchLegalRepName.trim() }
+            : {}),
+          ...(churchLegalRepCpf.trim()
+            ? { legalRepresentativeCpf: churchLegalRepCpf.trim() }
+            : {}),
         });
       }
       if (currentUser) {
@@ -258,12 +266,20 @@ export default function ConfiguracoesPage() {
         address?: string | null;
         billingEmail?: string;
         phone?: string | null;
+        legalRepresentativeName?: string | null;
+        legalRepresentativeCpf?: string | null;
       } | null>("/api/billing/profile")
       .then((profile) => {
         if (cancelled || !profile) return;
         if (profile.documentType) setChurchDocumentType(profile.documentType);
         if (profile.document) setChurchDocument(profile.document);
         if (profile.address) setChurchAddress(profile.address);
+        if (profile.legalRepresentativeName) {
+          setChurchLegalRepName(profile.legalRepresentativeName);
+        }
+        if (profile.legalRepresentativeCpf) {
+          setChurchLegalRepCpf(profile.legalRepresentativeCpf);
+        }
         if (profile.billingEmail) {
           setChurchEmail((prev) => prev || profile.billingEmail || "");
         }
@@ -1245,6 +1261,32 @@ export default function ConfiguracoesPage() {
                     value={churchAddress}
                     onChange={(e) => setChurchAddress(e.target.value)}
                     placeholder="Rua, número, bairro, cidade - UF"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    Representante legal
+                  </label>
+                  <input
+                    type="text"
+                    value={churchLegalRepName}
+                    onChange={(e) => setChurchLegalRepName(e.target.value)}
+                    placeholder="Nome do responsável legal"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    CPF do representante legal
+                  </label>
+                  <input
+                    type="text"
+                    value={churchLegalRepCpf}
+                    onChange={(e) => setChurchLegalRepCpf(e.target.value)}
+                    placeholder="000.000.000-00"
                     className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
                   />
                 </div>
