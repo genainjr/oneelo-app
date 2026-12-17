@@ -747,7 +747,7 @@ export default function MembrosPage() {
       )}
 
       <div className="border-b border-gray-200">
-        <div className="flex gap-2 overflow-x-auto pb-2 sm:gap-6 sm:pb-0">
+        <div className="grid grid-cols-2 gap-2 pb-2 sm:flex sm:gap-6 sm:pb-0">
           <button
             type="button"
             onClick={() => {

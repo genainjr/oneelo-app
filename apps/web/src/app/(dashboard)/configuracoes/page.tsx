@@ -1049,6 +1049,40 @@ export default function ConfiguracoesPage() {
             )}
           </section>
 
+          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-2xs space-y-4">
+            <div>
+              <h3 className="text-base font-bold text-gray-900">Informações da Igreja</h3>
+              <p className="text-sm text-gray-500">
+                Dados cadastrais e plano atual vinculados à organização.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Nome da igreja
+                </span>
+                <p className="mt-1 text-sm font-semibold text-gray-900 break-words">
+                  {currentUser.tenant?.nome || "—"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Identificador (slug)
+                </span>
+                <p className="mt-1 text-sm font-mono text-gray-800 break-all">
+                  {currentUser.tenant?.slug || "—"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Plano atual
+                </span>
+                <p className="mt-1 text-sm font-semibold text-gray-900">
+                  {getPlanLabel(currentUser.tenant?.plano)}
+                </p>
+              </div>
+            </div>
+          </section>
         </div>
       )}
 

@@ -526,29 +526,31 @@ export default function EscalasPage() {
         </div>
       </ModalShell>
 
-      <div className="flex items-center gap-2 border-b border-gray-200 mb-6">
-        <button
-          type="button"
-          onClick={() => setActiveTab('escalas')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
-            activeTab === 'escalas'
-              ? 'border-accent-ink text-accent-ink'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Escalas
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('regras')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
-            activeTab === 'regras'
-              ? 'border-accent-ink text-accent-ink'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          Regras de Compatibilidade
-        </button>
+      <div className="border-b border-gray-200 mb-6">
+        <div className="grid grid-cols-2 gap-2 pb-2 sm:flex sm:gap-6 sm:pb-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('escalas')}
+            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'escalas'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+            }`}
+          >
+            Escalas
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('regras')}
+            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'regras'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+            }`}
+          >
+            Regras de Compatibilidade
+          </button>
+        </div>
       </div>
 
       {activeTab === 'regras' ? (
