@@ -110,9 +110,9 @@ export function JoinLinkCard({
     <>
       <div className="rounded-2xl border border-accent-soft-border bg-gradient-to-br from-white to-accent-soft/60 p-6 shadow-xs">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 max-w-xl">
-            <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow-xs">
+          <div className="min-w-0 space-y-2 max-w-xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground shadow-xs">
                 <Smartphone className="h-4 w-4" />
               </span>
               <h3 className="text-base font-semibold text-gray-900">
@@ -128,8 +128,8 @@ export function JoinLinkCard({
             </p>
 
             {/* Caixa de exibição da URL */}
-            <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white/90 p-2 shadow-inner">
-              <span className="truncate px-2 text-sm font-mono text-gray-700 select-all">
+            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-gray-200 bg-white/90 p-2 shadow-inner">
+              <span className="min-w-0 break-all px-2 text-sm font-mono text-gray-700 select-all sm:truncate">
                 {joinUrl}
               </span>
             </div>

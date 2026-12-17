@@ -27,7 +27,11 @@ import {
   CompatibilidadeRegra,
 } from '@/types';
 
-export function LiturgiaEscalasSettings() {
+export function LiturgiaEscalasSettings({
+  mode = 'all',
+}: {
+  mode?: 'all' | 'segmentos' | 'compatibilidade';
+}) {
   const t = useTranslations('settings');
   const tCommon = useTranslations('common');
 
@@ -436,6 +440,7 @@ export function LiturgiaEscalasSettings() {
       )}
 
       {/* ════════════════ SEÇÃO 1: SEGMENTOS DO CULTO ════════════════ */}
+      {(mode === 'all' || mode === 'segmentos') && (
       <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -549,8 +554,10 @@ export function LiturgiaEscalasSettings() {
           />
         )}
       </section>
+      )}
 
       {/* ════════════════ SEÇÃO 2: MATRIZ DE COMPATIBILIDADE ════════════════ */}
+      {(mode === 'all' || mode === 'compatibilidade') && (
       <section className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
@@ -696,6 +703,7 @@ export function LiturgiaEscalasSettings() {
           />
         )}
       </section>
+      )}
 
       {/* ════════════════ MODAIS ════════════════ */}
 

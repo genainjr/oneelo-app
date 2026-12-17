@@ -552,7 +552,7 @@ export default function EscalasPage() {
       </div>
 
       {activeTab === 'regras' ? (
-        <LiturgiaEscalasSettings />
+        <LiturgiaEscalasSettings mode="compatibilidade" />
       ) : (
         <>
       <FilterShell

@@ -746,53 +746,55 @@ export default function MembrosPage() {
         </div>
       )}
 
-      <div className="flex items-center gap-2 border-b border-gray-200">
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('membros');
-            void refetch();
-          }}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
-            activeTab === 'membros'
-              ? 'border-accent-ink text-accent-ink'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          Membros Cadastrados
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('fichas')}
-          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
-            activeTab === 'fichas'
-              ? 'border-accent-ink text-accent-ink'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
-        >
-          <Inbox className="h-4 w-4" />
-          Fichas Recebidas
-          {pendentesCount > 0 && (
-            <span className="inline-flex items-center justify-center rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white shadow-2xs">
-              {pendentesCount}
-            </span>
-          )}
-        </button>
-        {canCreateUser && (
+      <div className="border-b border-gray-200">
+        <div className="flex gap-2 overflow-x-auto pb-2 sm:gap-6 sm:pb-0">
           <button
             type="button"
-            onClick={() => setActiveTab('auto-cadastro')}
-            className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
-              activeTab === 'auto-cadastro'
-                ? 'border-accent-ink text-accent-ink'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+            onClick={() => {
+              setActiveTab('membros');
+              void refetch();
+            }}
+            className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'membros'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
             }`}
           >
-            <Link2 className="h-4 w-4" />
-            Link de Auto-Cadastro
+            <Users className="h-4 w-4 shrink-0" />
+            <span>Membros Cadastrados</span>
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('fichas')}
+            className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'fichas'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+            }`}
+          >
+            <Inbox className="h-4 w-4 shrink-0" />
+            <span>Fichas Recebidas</span>
+            {pendentesCount > 0 && (
+              <span className="inline-flex items-center justify-center rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white shadow-2xs">
+                {pendentesCount}
+              </span>
+            )}
+          </button>
+          {canCreateUser && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('auto-cadastro')}
+              className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                activeTab === 'auto-cadastro'
+                  ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                  : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+              }`}
+            >
+              <Link2 className="h-4 w-4 shrink-0" />
+              <span>Link de Auto-Cadastro</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {activeTab === 'fichas' ? (
