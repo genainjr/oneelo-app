@@ -467,6 +467,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             pwaIconUrl: true,
             themePalette: true,
@@ -651,6 +653,8 @@ export class AuthService {
               nome: true,
               slug: true,
               plano: true,
+              email: true,
+              telefone: true,
               statusAssinatura: true,
               limiteMembros: true,
               logoUrl: true,
@@ -2333,7 +2337,7 @@ export class AuthService {
 
     void this.auditLog?.record({
       tenantId,
-      actorUserId: actorId,
+      userId: actorId,
       acao: AcaoAuditoria.ATUALIZAR,
       entidade: 'Tenant',
       entidadeId: tenantId,
@@ -2576,6 +2580,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             websiteConfig: {
               select: {
@@ -2636,6 +2642,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             themePalette: true,
             primaryColor: true,
@@ -2736,6 +2744,8 @@ export class AuthService {
           select: {
             nome: true,
             slug: true,
+            email: true,
+            telefone: true,
             logoUrl: true,
             websiteConfig: {
               select: {
