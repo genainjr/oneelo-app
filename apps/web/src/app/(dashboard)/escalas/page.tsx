@@ -527,7 +527,7 @@ export default function EscalasPage() {
       </ModalShell>
 
       <div className="border-b border-gray-200 mb-6">
-        <div className="grid grid-cols-2 gap-2 pb-2 sm:flex sm:gap-6 sm:pb-0">
+        <div className="flex flex-wrap gap-2 pb-2 sm:gap-6 sm:pb-0">
           <button
             type="button"
             onClick={() => setActiveTab('escalas')}
