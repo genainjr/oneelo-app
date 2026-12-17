@@ -26,6 +26,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateLoginPhoneDto } from './dto/update-login-phone.dto';
 import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto';
+import { UpdateTenantProfileDto } from './dto/update-tenant-profile.dto';
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
 import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
@@ -2295,6 +2296,56 @@ export class AuthService {
 
   async removeTenantPwaIcon(tenantId: string, actorId: string, ip?: string) {
     return this.tenantMediaService.removeTenantPwaIcon(tenantId, actorId, ip);
+  }
+
+  async updateTenantProfile(
+    tenantId: string,
+    dto: UpdateTenantProfileDto,
+    actorId: string,
+    ip?: string,
+  ) {
+    if (!tenantId) {
+      throw new BadRequestException('Usuario sem tenant associado.');
+    }
+
+    const updated = await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        ...(dto.nome !== undefined ? { nome: dto.nome.trim() } : {}),
+        ...(dto.email !== undefined ? { email: dto.email.trim() || null } : {}),
+        ...(dto.telefone !== undefined ? { telefone: dto.telefone.trim() || null } : {}),
+      },
+      select: {
+        id: true,
+        nome: true,
+        slug: true,
+        plano: true,
+        email: true,
+        telefone: true,
+        logoUrl: true,
+        pwaShortName: true,
+        pwaIconUrl: true,
+        pwaUpdatedAt: true,
+        themePalette: true,
+        primaryColor: true,
+      },
+    });
+
+    await this.auditService.log({
+      tenantId,
+      usuarioId: actorId,
+      acao: 'TENANT_PROFILE_UPDATED',
+      entidade: 'Tenant',
+      entidadeId: tenantId,
+      detalhes: {
+        nome: updated.nome,
+        email: updated.email,
+        telefone: updated.telefone,
+      },
+      ip,
+    });
+
+    return updated;
   }
 
   async updateTenantGroupTerminology(

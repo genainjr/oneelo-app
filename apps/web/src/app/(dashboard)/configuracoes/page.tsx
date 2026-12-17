@@ -93,6 +93,15 @@ export default function ConfiguracoesPage() {
   const [logoError, setLogoError] = useState("");
   const [logoSuccess, setLogoSuccess] = useState("");
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const [churchNome, setChurchNome] = useState("");
+  const [churchDocumentType, setChurchDocumentType] = useState<"CNPJ" | "CPF">("CNPJ");
+  const [churchDocument, setChurchDocument] = useState("");
+  const [churchAddress, setChurchAddress] = useState("");
+  const [churchEmail, setChurchEmail] = useState("");
+  const [churchPhone, setChurchPhone] = useState("");
+  const [churchSaving, setChurchSaving] = useState(false);
+  const [churchError, setChurchError] = useState("");
+  const [churchSuccess, setChurchSuccess] = useState("");
   const auditLogsTopRef = useRef<HTMLElement | null>(null);
 
   const [userPage, setUserPage] = useState(1);
@@ -179,6 +188,90 @@ export default function ConfiguracoesPage() {
       ).length,
     [users],
   );
+  const handleSaveChurchProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!churchNome.trim()) {
+      setChurchError("Informe o nome da igreja.");
+      return;
+    }
+    setChurchSaving(true);
+    setChurchError("");
+    setChurchSuccess("");
+    try {
+      const updatedTenant = await api.patch<TenantLogoPayload>("/auth/tenant/profile", {
+        nome: churchNome.trim(),
+        ...(churchEmail.trim() ? { email: churchEmail.trim() } : {}),
+        ...(churchPhone.trim() ? { telefone: churchPhone.trim() } : {}),
+      });
+      if (churchDocument.trim()) {
+        await api.put("/billing/profile", {
+          documentType: churchDocumentType,
+          document: churchDocument.trim(),
+          legalName: churchNome.trim(),
+          billingEmail: churchEmail.trim() || currentUser?.email || "contato@igreja.org",
+          ...(churchPhone.trim() ? { phone: churchPhone.trim() } : {}),
+          ...(churchAddress.trim() ? { address: churchAddress.trim() } : {}),
+        });
+      }
+      if (currentUser) {
+        const nextUser: AuthUser = {
+          ...currentUser,
+          tenant: {
+            ...currentUser.tenant,
+            ...updatedTenant,
+          },
+        };
+        setShellUser(nextUser);
+        saveCachedTenantPwa(nextUser.tenant);
+      }
+      setChurchSuccess("Dados da igreja atualizados com sucesso.");
+    } catch (err: unknown) {
+      setChurchError(
+        err instanceof Error ? err.message : "Erro ao salvar dados da igreja.",
+      );
+    } finally {
+      setChurchSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser?.tenant) return;
+    setChurchNome(currentUser.tenant.nome || "");
+    setChurchEmail((prev) => prev || currentUser.tenant?.email || "");
+    setChurchPhone((prev) => prev || currentUser.tenant?.telefone || "");
+  }, [currentUser?.tenant]);
+
+  useEffect(() => {
+    if (!currentUser || !isAdmin || activeTab !== "igreja") return;
+    let cancelled = false;
+    api
+      .get<{
+        documentType?: "CNPJ" | "CPF";
+        document?: string;
+        address?: string | null;
+        billingEmail?: string;
+        phone?: string | null;
+      } | null>("/billing/profile")
+      .then((profile) => {
+        if (cancelled || !profile) return;
+        if (profile.documentType) setChurchDocumentType(profile.documentType);
+        if (profile.document) setChurchDocument(profile.document);
+        if (profile.address) setChurchAddress(profile.address);
+        if (profile.billingEmail && !currentUser.tenant?.email) {
+          setChurchEmail(profile.billingEmail);
+        }
+        if (profile.phone && !currentUser.tenant?.telefone) {
+          setChurchPhone(profile.phone);
+        }
+      })
+      .catch(() => {
+        // Perfil de faturamento opcional
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, currentUser, isAdmin]);
+
   const logoPreview = currentUser?.tenant?.logoUrl ?? null;
   const auditActionOptions = [
     { value: "", label: t("audit.filters.allOperations") },
@@ -1050,38 +1143,127 @@ export default function ConfiguracoesPage() {
           </section>
 
           <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-2xs space-y-4">
-            <div>
-              <h3 className="text-base font-bold text-gray-900">Informações da Igreja</h3>
-              <p className="text-sm text-gray-500">
-                Dados cadastrais e plano atual vinculados à organização.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Nome da igreja
-                </span>
-                <p className="mt-1 text-sm font-semibold text-gray-900 break-words">
-                  {currentUser.tenant?.nome || "—"}
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-base font-bold text-gray-900">Informações da Igreja</h3>
+                <p className="text-sm text-gray-500">
+                  Dados cadastrais, CNPJ/CPF, endereço e contatos da organização.
                 </p>
               </div>
-              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Identificador (slug)
-                </span>
-                <p className="mt-1 text-sm font-mono text-gray-800 break-all">
+              <div className="flex items-center gap-2 text-xs text-gray-500">
+                <span className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 font-mono">
                   {currentUser.tenant?.slug || "—"}
-                </p>
-              </div>
-              <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-3.5">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Plano atual
                 </span>
-                <p className="mt-1 text-sm font-semibold text-gray-900">
-                  {getPlanLabel(currentUser.tenant?.plano)}
-                </p>
+                <span className="rounded-lg border border-accent-soft-border bg-accent-soft px-2.5 py-1 font-semibold text-accent-ink">
+                  Plano {getPlanLabel(currentUser.tenant?.plano)}
+                </span>
               </div>
             </div>
+
+            <form onSubmit={handleSaveChurchProfile} className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    Nome da Igreja *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={churchNome}
+                    onChange={(e) => setChurchNome(e.target.value)}
+                    placeholder="Ex.: Igreja Batista Central"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    Tipo de Documento
+                  </label>
+                  <select
+                    value={churchDocumentType}
+                    onChange={(e) => setChurchDocumentType(e.target.value as "CNPJ" | "CPF")}
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  >
+                    <option value="CNPJ">CNPJ</option>
+                    <option value="CPF">CPF</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    {churchDocumentType}
+                  </label>
+                  <input
+                    type="text"
+                    value={churchDocument}
+                    onChange={(e) => setChurchDocument(e.target.value)}
+                    placeholder={churchDocumentType === "CNPJ" ? "00.000.000/0001-00" : "000.000.000-00"}
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    E-mail de Contato
+                  </label>
+                  <input
+                    type="email"
+                    value={churchEmail}
+                    onChange={(e) => setChurchEmail(e.target.value)}
+                    placeholder="contato@igreja.org"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    Telefone / WhatsApp
+                  </label>
+                  <input
+                    type="text"
+                    value={churchPhone}
+                    onChange={(e) => setChurchPhone(e.target.value)}
+                    placeholder="(11) 99999-9999"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    Endereço
+                  </label>
+                  <input
+                    type="text"
+                    value={churchAddress}
+                    onChange={(e) => setChurchAddress(e.target.value)}
+                    placeholder="Rua, número, bairro, cidade - UF"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {churchError && (
+                <p className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                  {churchError}
+                </p>
+              )}
+              {churchSuccess && (
+                <p className="rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                  {churchSuccess}
+                </p>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={churchSaving}
+                  className="inline-flex items-center justify-center rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-brand-foreground shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                >
+                  {churchSaving ? "Salvando..." : "Salvar dados da igreja"}
+                </button>
+              </div>
+            </form>
           </section>
         </div>
       )}
@@ -1233,12 +1415,6 @@ export default function ConfiguracoesPage() {
               </FilterSelect>
             </div>
           </FilterShell>
-        </div>
-      )}
-
-      {activeTab === "segmentos" && (
-        <div className="space-y-6">
-          <LiturgiaEscalasSettings mode="segmentos" />
         </div>
       )}
 

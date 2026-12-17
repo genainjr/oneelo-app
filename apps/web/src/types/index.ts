@@ -188,6 +188,8 @@ export interface AuthUser {
     nome: string;
     slug: string;
     plano: Plano;
+    email?: string | null;
+    telefone?: string | null;
     statusAssinatura?: string;
     limiteMembros: number;
     logoUrl?: string | null;
@@ -1127,6 +1129,8 @@ export interface SubscriptionSummary {
   subscription: {
     id: string;
     plano: Plano;
+    email?: string | null;
+    telefone?: string | null;
     billingCycle: BillingCycle;
     status: SubscriptionLifecycleStatus;
     currentPeriodEnd?: string | null;
@@ -1168,6 +1172,8 @@ export interface ContractDocumentPreview {
   };
   plan: {
     plano: Plano;
+    email?: string | null;
+    telefone?: string | null;
     planName: string;
     memberLimitLabel: string;
     billingCycle: BillingCycle | null;

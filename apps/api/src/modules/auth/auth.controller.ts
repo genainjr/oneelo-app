@@ -28,6 +28,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { UpdateMyProfileDto } from './dto/update-my-profile.dto';
 import { UpdateLoginPhoneDto } from './dto/update-login-phone.dto';
 import { UpdateTenantPwaSettingsDto } from './dto/update-tenant-pwa-settings.dto';
+import { UpdateTenantProfileDto } from './dto/update-tenant-profile.dto';
 import { UpdateTenantThemeDto } from './dto/update-tenant-theme.dto';
 import { UpdateGroupTerminologyDto } from './dto/update-group-terminology.dto';
 import { AuditLogsQueryDto } from './dto/audit-logs-query.dto';
@@ -517,6 +518,28 @@ export class AuthController {
       getClientIp(req),
     );
     if (res) {
+      syncTenantBrandCookie(res, req, updated);
+    }
+    return updated;
+  }
+
+  @Patch('tenant/profile')
+  @UseGuards(JwtAuthGuard)
+  @Roles(Role.ADMIN)
+  @ApiOperation({ summary: 'Atualiza os dados cadastrais básicos da igreja' })
+  async updateTenantProfile(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: UpdateTenantProfileDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const updated = await this.authService.updateTenantProfile(
+      user.tenantId!,
+      dto,
+      user.sub,
+      getClientIp(req),
+    );
+    if (updated) {
       syncTenantBrandCookie(res, req, updated);
     }
     return updated;
