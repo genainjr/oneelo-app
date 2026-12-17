@@ -2339,6 +2339,7 @@ export class AuthService {
       tenantId,
       userId: actorId,
       acao: AcaoAuditoria.ATUALIZAR,
+      category: 'CONFIG',
       entidade: 'Tenant',
       entidadeId: tenantId,
       description: 'Dados cadastrais da igreja atualizados',
