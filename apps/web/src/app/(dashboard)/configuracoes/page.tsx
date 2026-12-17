@@ -14,8 +14,6 @@ import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { UsuarioModal } from "@/components/app/usuario-modal";
 import { PlanUpgradeGate } from "@/components/app/plan-upgrade-gate";
 import { ImageUploadPanel } from "@/components/app/image-upload-panel";
-import { TenantPwaSettings } from "@/components/app/tenant-pwa-settings";
-import { TenantThemeSettings } from "@/components/app/tenant-theme-settings";
 import { JoinLinkCard } from "@/components/app/join-link-card";
 import { saveCachedTenantPwa } from "@/lib/pwa-branding";
 import { formatActivationExpiration, buildActivationWelcomeMessage } from "@/lib/activation-message";
@@ -935,15 +933,6 @@ export default function ConfiguracoesPage() {
           </p>
         )}
       </section>
-
-      <TenantPwaSettings tenant={currentUser.tenant!} onUpdated={updateTenantLogoState} />
-
-      {currentUser.tenant && (
-        <TenantThemeSettings
-          tenant={currentUser.tenant}
-          onUpdated={updateTenantLogoState}
-        />
-      )}
 
       <JoinLinkCard
         slug={currentUser?.tenant?.slug}
