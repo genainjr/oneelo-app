@@ -17,6 +17,7 @@ import { ImageUploadPanel } from "@/components/app/image-upload-panel";
 import { saveCachedTenantPwa } from "@/lib/pwa-branding";
 import { formatActivationExpiration, buildActivationWelcomeMessage } from "@/lib/activation-message";
 import { LiturgiaEscalasSettings } from "@/components/app/liturgia-escalas-settings";
+import { formatDocumentMask } from "@/lib/billing";
 import { useAuthUser } from "@/contexts/auth-user-context";
 import { api, buildQuery } from "@/lib/api";
 import { getPlanLabel, isPlanRestrictionError } from "@/lib/plans-catalog";
@@ -272,13 +273,13 @@ export default function ConfiguracoesPage() {
       .then((profile) => {
         if (cancelled || !profile) return;
         if (profile.documentType) setChurchDocumentType(profile.documentType);
-        if (profile.document) setChurchDocument(profile.document);
+        if (profile.document) setChurchDocument(formatDocumentMask(profile.document));
         if (profile.address) setChurchAddress(profile.address);
         if (profile.legalRepresentativeName) {
           setChurchLegalRepName(profile.legalRepresentativeName);
         }
         if (profile.legalRepresentativeCpf) {
-          setChurchLegalRepCpf(profile.legalRepresentativeCpf);
+          setChurchLegalRepCpf(formatDocumentMask(profile.legalRepresentativeCpf));
         }
         if (profile.billingEmail) {
           setChurchEmail((prev) => prev || profile.billingEmail || "");
@@ -1220,7 +1221,7 @@ export default function ConfiguracoesPage() {
                   <input
                     type="text"
                     value={churchDocument}
-                    onChange={(e) => setChurchDocument(e.target.value)}
+                    onChange={(e) => setChurchDocument(formatDocumentMask(e.target.value))}
                     placeholder={churchDocumentType === "CNPJ" ? "00.000.000/0001-00" : "000.000.000-00"}
                     className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
                   />
@@ -1285,7 +1286,7 @@ export default function ConfiguracoesPage() {
                   <input
                     type="text"
                     value={churchLegalRepCpf}
-                    onChange={(e) => setChurchLegalRepCpf(e.target.value)}
+                    onChange={(e) => setChurchLegalRepCpf(formatDocumentMask(e.target.value))}
                     placeholder="000.000.000-00"
                     className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
                   />
