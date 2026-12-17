@@ -12,6 +12,11 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
+import {
+  isValidCpf,
+  normalizeDocument,
+  validateAndDetectDocument,
+} from '../billing/billing-document.util';
 import { AdminLoginDto } from './dto/admin-login.dto';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
@@ -107,6 +112,18 @@ export class SuperAdminService {
         termsVersion: true,
         createdAt: true,
         _count: { select: { users: true } },
+        billingProfile: {
+          select: {
+            documentType: true,
+            document: true,
+            legalName: true,
+            billingEmail: true,
+            phone: true,
+            address: true,
+            legalRepresentativeName: true,
+            legalRepresentativeCpf: true,
+          },
+        },
         subscription: {
           select: {
             status: true,
@@ -243,6 +260,10 @@ export class SuperAdminService {
       newLimiteMembros = getDefaultStoredMemberLimit(dto.plano);
     }
 
+    if (dto.billingProfile) {
+      await this.upsertTenantBillingProfile(id, adminId, dto.billingProfile);
+    }
+
     const updated = await this.prisma.tenant.update({
       where: { id },
       data: {
@@ -274,6 +295,18 @@ export class SuperAdminService {
         termsAcceptedAt: true,
         termsVersion: true,
         createdAt: true,
+        billingProfile: {
+          select: {
+            documentType: true,
+            document: true,
+            legalName: true,
+            billingEmail: true,
+            phone: true,
+            address: true,
+            legalRepresentativeName: true,
+            legalRepresentativeCpf: true,
+          },
+        },
       },
     });
 
@@ -479,5 +512,105 @@ export class SuperAdminService {
       limit,
       totalPages: Math.max(1, Math.ceil(total / limit)),
     };
+  }
+
+  private async upsertTenantBillingProfile(
+    tenantId: string,
+    adminId: string,
+    dto: NonNullable<UpdateTenantDto['billingProfile']>,
+  ) {
+    const existing = await this.prisma.tenantBillingProfile.findUnique({
+      where: { tenantId },
+    });
+
+    const hasAnyValue = Object.values(dto).some(
+      (value) => value !== undefined && value !== null && String(value).trim() !== '',
+    );
+    if (!existing && !hasAnyValue) {
+      return;
+    }
+
+    let documentType = existing?.documentType;
+    let documentDigits = existing?.document;
+    if (dto.document !== undefined) {
+      const trimmedDoc = dto.document.trim();
+      if (trimmedDoc) {
+        const validated = validateAndDetectDocument(trimmedDoc);
+        documentType = validated.type;
+        documentDigits = validated.digits;
+
+        const duplicate = await this.prisma.tenantBillingProfile.findFirst({
+          where: {
+            document: documentDigits,
+            tenantId: { not: tenantId },
+          },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new ConflictException(
+            'Este CPF ou CNPJ já está vinculado a outra igreja cadastrada.',
+          );
+        }
+      }
+    }
+
+    const legalName =
+      dto.legalName !== undefined ? dto.legalName.trim() : existing?.legalName;
+    const billingEmail =
+      dto.billingEmail !== undefined
+        ? dto.billingEmail.trim().toLowerCase()
+        : existing?.billingEmail;
+
+    if (!existing && (!documentType || !documentDigits || !legalName || !billingEmail)) {
+      throw new BadRequestException(
+        'Para criar o perfil de cobrança, informe documento (CPF/CNPJ), razão social e e-mail de cobrança.',
+      );
+    }
+
+    let legalRepresentativeCpf = existing?.legalRepresentativeCpf ?? null;
+    if (dto.legalRepresentativeCpf !== undefined) {
+      const trimmedCpf = dto.legalRepresentativeCpf?.trim() ?? '';
+      if (!trimmedCpf) {
+        legalRepresentativeCpf = null;
+      } else {
+        const cpfDigits = normalizeDocument(trimmedCpf);
+        if (!isValidCpf(cpfDigits)) {
+          throw new BadRequestException('CPF do representante legal inválido.');
+        }
+        legalRepresentativeCpf = cpfDigits;
+      }
+    }
+
+    await this.prisma.tenantBillingProfile.upsert({
+      where: { tenantId },
+      create: {
+        tenantId,
+        documentType: documentType!,
+        document: documentDigits!,
+        legalName: legalName!,
+        billingEmail: billingEmail!,
+        phone: dto.phone?.trim() || null,
+        address: dto.address?.trim() || null,
+        legalRepresentativeName: dto.legalRepresentativeName?.trim() || null,
+        legalRepresentativeCpf,
+        updatedByUserId: adminId,
+      },
+      update: {
+        ...(documentType && documentDigits
+          ? { documentType, document: documentDigits }
+          : {}),
+        ...(dto.legalName !== undefined && legalName ? { legalName } : {}),
+        ...(dto.billingEmail !== undefined && billingEmail ? { billingEmail } : {}),
+        ...(dto.phone !== undefined ? { phone: dto.phone?.trim() || null } : {}),
+        ...(dto.address !== undefined ? { address: dto.address?.trim() || null } : {}),
+        ...(dto.legalRepresentativeName !== undefined
+          ? { legalRepresentativeName: dto.legalRepresentativeName?.trim() || null }
+          : {}),
+        ...(dto.legalRepresentativeCpf !== undefined
+          ? { legalRepresentativeCpf }
+          : {}),
+        updatedByUserId: adminId,
+      },
+    });
   }
 }

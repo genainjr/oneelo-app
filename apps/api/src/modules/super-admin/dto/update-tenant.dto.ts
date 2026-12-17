@@ -9,9 +9,42 @@ import {
   Min,
   Validate,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { Plano } from '@prisma/client';
 import { NotReservedSlugConstraint } from '../../../common/constants/reserved-slugs';
+
+export class UpdateTenantBillingProfileDto {
+  @IsOptional()
+  @IsString()
+  document?: string;
+
+  @IsOptional()
+  @IsString()
+  legalName?: string;
+
+  @IsOptional()
+  @ValidateIf((_, value) => value !== '' && value !== null && value !== undefined)
+  @IsEmail()
+  billingEmail?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string | null;
+
+  @IsOptional()
+  @IsString()
+  address?: string | null;
+
+  @IsOptional()
+  @IsString()
+  legalRepresentativeName?: string | null;
+
+  @IsOptional()
+  @IsString()
+  legalRepresentativeCpf?: string | null;
+}
 
 export class UpdateTenantDto {
   @IsOptional()
@@ -51,4 +84,9 @@ export class UpdateTenantDto {
   @IsOptional()
   @IsString()
   idioma?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateTenantBillingProfileDto)
+  billingProfile?: UpdateTenantBillingProfileDto;
 }

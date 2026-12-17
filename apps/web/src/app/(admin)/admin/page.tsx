@@ -369,6 +369,15 @@ function EditTenantModal({
     email: tenant.email ?? '',
     telefone: tenant.telefone ?? '',
     idioma: tenant.idioma ?? 'pt-BR',
+    billingProfile: {
+      document: tenant.billingProfile?.document ?? '',
+      legalName: tenant.billingProfile?.legalName ?? '',
+      billingEmail: tenant.billingProfile?.billingEmail ?? '',
+      phone: tenant.billingProfile?.phone ?? '',
+      address: tenant.billingProfile?.address ?? '',
+      legalRepresentativeName: tenant.billingProfile?.legalRepresentativeName ?? '',
+      legalRepresentativeCpf: tenant.billingProfile?.legalRepresentativeCpf ?? '',
+    },
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -390,6 +399,19 @@ function EditTenantModal({
 
   function set(key: keyof UpdateTenantPayload, value: unknown) {
     setForm((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function setBilling(
+    key: keyof NonNullable<UpdateTenantPayload['billingProfile']>,
+    value: string,
+  ) {
+    setForm((prev) => ({
+      ...prev,
+      billingProfile: {
+        ...prev.billingProfile,
+        [key]: value,
+      },
+    }));
   }
 
   function handlePlanChange(nextPlano: Plano) {
@@ -447,10 +469,29 @@ function EditTenantModal({
         setError(RESERVED_SLUG_ERROR_MESSAGE);
         return;
       }
+      const bp = form.billingProfile;
+      const hasBillingData =
+        Boolean(tenant.billingProfile) ||
+        Boolean(
+          bp &&
+            Object.values(bp).some((v) => typeof v === 'string' && v.trim() !== ''),
+        );
+
       const payload: UpdateTenantPayload = {
         ...form,
         email: form.email?.trim() || undefined,
         telefone: form.telefone?.trim() || undefined,
+        billingProfile: hasBillingData
+          ? {
+              document: bp?.document?.trim() || undefined,
+              legalName: bp?.legalName?.trim() || undefined,
+              billingEmail: bp?.billingEmail?.trim() || undefined,
+              phone: bp?.phone?.trim() || null,
+              address: bp?.address?.trim() || null,
+              legalRepresentativeName: bp?.legalRepresentativeName?.trim() || null,
+              legalRepresentativeCpf: bp?.legalRepresentativeCpf?.trim() || null,
+            }
+          : undefined,
       };
       await updateTenant(tenant.id, payload);
 
@@ -587,6 +628,68 @@ function EditTenantModal({
               value={form.telefone}
               onChange={(e) => set('telefone', e.target.value)}
             />
+          </div>
+
+          <div className="border-t border-gray-100 pt-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                Dados Cadastrais e de Cobrança
+              </h3>
+              {tenant.billingProfile?.documentType && (
+                <span className="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
+                  {tenant.billingProfile.documentType}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <InputField
+                label="Razão Social / Nome Completo"
+                value={form.billingProfile?.legalName ?? ''}
+                onChange={(e) => setBilling('legalName', e.target.value)}
+                placeholder="Nome jurídico ou completo"
+              />
+              <InputField
+                label="CPF ou CNPJ"
+                value={form.billingProfile?.document ?? ''}
+                onChange={(e) => setBilling('document', e.target.value)}
+                placeholder="00.000.000/0000-00"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <InputField
+                label="E-mail de cobrança"
+                type="email"
+                value={form.billingProfile?.billingEmail ?? ''}
+                onChange={(e) => setBilling('billingEmail', e.target.value)}
+                placeholder="financeiro@igreja.com"
+              />
+              <InputField
+                label="Telefone de cobrança"
+                value={form.billingProfile?.phone ?? ''}
+                onChange={(e) => setBilling('phone', e.target.value)}
+                placeholder="(11) 99999-9999"
+              />
+            </div>
+            <InputField
+              label="Endereço"
+              value={form.billingProfile?.address ?? ''}
+              onChange={(e) => setBilling('address', e.target.value)}
+              placeholder="Rua, número, bairro, cidade - UF"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <InputField
+                label="Representante Legal"
+                value={form.billingProfile?.legalRepresentativeName ?? ''}
+                onChange={(e) => setBilling('legalRepresentativeName', e.target.value)}
+                placeholder="Nome do responsável"
+              />
+              <InputField
+                label="CPF do Representante Legal"
+                value={form.billingProfile?.legalRepresentativeCpf ?? ''}
+                onChange={(e) => setBilling('legalRepresentativeCpf', e.target.value)}
+                placeholder="000.000.000-00"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-3">

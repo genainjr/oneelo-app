@@ -26,6 +26,16 @@ export interface CreateTenantPayload {
   adminSenha: string;
 }
 
+export interface UpdateTenantBillingProfilePayload {
+  document?: string;
+  legalName?: string;
+  billingEmail?: string;
+  phone?: string | null;
+  address?: string | null;
+  legalRepresentativeName?: string | null;
+  legalRepresentativeCpf?: string | null;
+}
+
 export interface UpdateTenantPayload {
   nome?: string;
   slug?: string;
@@ -35,6 +45,7 @@ export interface UpdateTenantPayload {
   email?: string;
   telefone?: string;
   idioma?: string;
+  billingProfile?: UpdateTenantBillingProfilePayload;
 }
 
 export interface CreateTenantUserPayload {

@@ -133,6 +133,17 @@ export type UserStatus = 'PENDING' | 'ACTIVE' | 'DISABLED';
 
 // ─── Tenant (Super Admin) ─────────────────────────────────────────────────────
 
+export interface TenantBillingProfile {
+  documentType: 'CPF' | 'CNPJ';
+  document: string;
+  legalName: string;
+  billingEmail: string;
+  phone?: string | null;
+  address?: string | null;
+  legalRepresentativeName?: string | null;
+  legalRepresentativeCpf?: string | null;
+}
+
 export interface Tenant {
   id: string;
   nome: string;
@@ -156,6 +167,7 @@ export interface Tenant {
   themePalette?: string | null;
   primaryColor?: string | null;
   billingManaged?: boolean;
+  billingProfile?: TenantBillingProfile | null;
   createdAt: string;
   _count?: { users: number };
 }
