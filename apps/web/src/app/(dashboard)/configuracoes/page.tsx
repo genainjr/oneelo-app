@@ -211,7 +211,7 @@ export default function ConfiguracoesPage() {
         ...(churchPhone.trim() ? { telefone: churchPhone.trim() } : {}),
       });
       if (churchDocument.trim()) {
-        await api.put("/billing/profile", {
+        await api.put("/api/billing/profile", {
           documentType: churchDocumentType,
           document: churchDocument.trim(),
           legalName: churchNome.trim(),
@@ -258,17 +258,17 @@ export default function ConfiguracoesPage() {
         address?: string | null;
         billingEmail?: string;
         phone?: string | null;
-      } | null>("/billing/profile")
+      } | null>("/api/billing/profile")
       .then((profile) => {
         if (cancelled || !profile) return;
         if (profile.documentType) setChurchDocumentType(profile.documentType);
         if (profile.document) setChurchDocument(profile.document);
         if (profile.address) setChurchAddress(profile.address);
-        if (profile.billingEmail && !currentUser.tenant?.email) {
-          setChurchEmail(profile.billingEmail);
+        if (profile.billingEmail) {
+          setChurchEmail((prev) => prev || profile.billingEmail || "");
         }
-        if (profile.phone && !currentUser.tenant?.telefone) {
-          setChurchPhone(profile.phone);
+        if (profile.phone) {
+          setChurchPhone((prev) => prev || profile.phone || "");
         }
       })
       .catch(() => {
