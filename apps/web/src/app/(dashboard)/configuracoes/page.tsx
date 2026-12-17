@@ -59,7 +59,7 @@ export default function ConfiguracoesPage() {
   const router = useRouter();
   const { formatDateTime } = useDateFormatter();
   const { user: currentUser, setUser: setShellUser } = useAuthUser();
-  const [activeTab, setActiveTab] = useState<"liturgia" | "usuarios" | "audit">("liturgia");
+  const [activeTab, setActiveTab] = useState<"igreja" | "liturgia" | "usuarios" | "audit">("igreja");
 
   const [users, setUsers] = useState<User[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -901,54 +901,45 @@ export default function ConfiguracoesPage() {
         </div>
       )}
 
-      <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-2xs">
-        <input
-          ref={logoInputRef}
-          type="file"
-          accept={IMAGE_UPLOAD_ACCEPT}
-          className="hidden"
-          onChange={(event) => handleLogoSelected(event.target.files?.[0])}
-        />
-        <ImageUploadPanel
-          title="Logo da igreja"
-          description="Imagem usada para identificar o tenant nas telas e impressoes."
-          imageUrl={logoPreview}
-          fallbackName={currentUser.tenant?.nome || "Igreja"}
-          alt={currentUser.tenant?.nome || "Logo da igreja"}
-          uploading={logoLoading}
-          removing={logoRemoving}
-          removeDisabled={!logoPreview}
-          onUploadClick={openLogoPicker}
-          onRemoveClick={handleRemoveLogo}
-          className="border-0 bg-transparent p-0 shadow-none"
-        />
-        {logoError && (
-          <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-            {logoError}
-          </p>
-        )}
-        {logoSuccess && (
-          <p className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-            {logoSuccess}
-          </p>
-        )}
-      </section>
-
-      <JoinLinkCard
-        slug={currentUser?.tenant?.slug}
-        tenantName={currentUser?.tenant?.nome}
-        canUseCustomDomain={canCustomDomain}
-      />
-
-      {/* Tabs */}
-      <div className="flex flex-col gap-3 border border-gray-100 bg-white rounded-t-2xl px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:px-5 sm:py-0">
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-8">
+      {/* Tabs (padrão /financeiro) */}
+      <div className="border-b border-gray-200">
+        <div className="flex gap-2 overflow-x-auto pb-2 sm:gap-6 sm:pb-0">
           <button
-            onClick={() => setActiveTab("liturgia")}
-            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-4 ${activeTab === "liturgia" ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink" : "text-gray-500 hover:text-gray-700 sm:border-transparent"}`}
+            type="button"
+            onClick={() => setActiveTab("igreja")}
+            className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === "igreja"
+                ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink"
+                : "text-gray-500 hover:text-gray-700 sm:border-transparent"
+            }`}
           >
             <svg
-              className="w-4 h-4 shrink-0"
+              className="h-4 w-4 shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+              />
+            </svg>
+            <span>Dados da Igreja</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("liturgia")}
+            className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === "liturgia"
+                ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink"
+                : "text-gray-500 hover:text-gray-700 sm:border-transparent"
+            }`}
+          >
+            <svg
+              className="h-4 w-4 shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -960,19 +951,23 @@ export default function ConfiguracoesPage() {
                 d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
               />
             </svg>
-            <span className="truncate">
-              {t("tabs.liturgia")}
-            </span>
+            <span>{t("tabs.liturgia")}</span>
           </button>
+
           <button
+            type="button"
             onClick={() => {
               setActiveTab("usuarios");
               setUserPage(1);
             }}
-            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-4 ${activeTab === "usuarios" ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink" : "text-gray-500 hover:text-gray-700 sm:border-transparent"}`}
+            className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === "usuarios"
+                ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink"
+                : "text-gray-500 hover:text-gray-700 sm:border-transparent"
+            }`}
           >
             <svg
-              className="w-4 h-4 shrink-0"
+              className="h-4 w-4 shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -984,19 +979,25 @@ export default function ConfiguracoesPage() {
                 d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
               />
             </svg>
-            <span className="truncate">
+            <span>
               {t("tabs.users")} ({users.length})
             </span>
           </button>
+
           <button
+            type="button"
             onClick={() => {
               setActiveTab("audit");
               setAuditPage(1);
             }}
-            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-4 ${activeTab === "audit" ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink" : "text-gray-500 hover:text-gray-700 sm:border-transparent"}`}
+            className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === "audit"
+                ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink"
+                : "text-gray-500 hover:text-gray-700 sm:border-transparent"
+            }`}
           >
             <svg
-              className="w-4 h-4 shrink-0"
+              className="h-4 w-4 shrink-0"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -1008,14 +1009,58 @@ export default function ConfiguracoesPage() {
                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
               />
             </svg>
-            <span className="truncate">
+            <span>
               {t("tabs.audit")} ({auditTotal})
             </span>
           </button>
         </div>
+      </div>
 
-        {activeTab === "usuarios" && (
-          <div className="flex flex-wrap items-center gap-3 sm:ml-auto">
+      {activeTab === "igreja" && (
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-2xs">
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept={IMAGE_UPLOAD_ACCEPT}
+              className="hidden"
+              onChange={(event) => handleLogoSelected(event.target.files?.[0])}
+            />
+            <ImageUploadPanel
+              title="Logo da igreja"
+              description="Imagem usada para identificar o tenant nas telas e impressoes."
+              imageUrl={logoPreview}
+              fallbackName={currentUser.tenant?.nome || "Igreja"}
+              alt={currentUser.tenant?.nome || "Logo da igreja"}
+              uploading={logoLoading}
+              removing={logoRemoving}
+              removeDisabled={!logoPreview}
+              onUploadClick={openLogoPicker}
+              onRemoveClick={handleRemoveLogo}
+              className="border-0 bg-transparent p-0 shadow-none"
+            />
+            {logoError && (
+              <p className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                {logoError}
+              </p>
+            )}
+            {logoSuccess && (
+              <p className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                {logoSuccess}
+              </p>
+            )}
+          </section>
+
+          <JoinLinkCard
+            slug={currentUser?.tenant?.slug}
+            tenantName={currentUser?.tenant?.nome}
+            canUseCustomDomain={canCustomDomain}
+          />
+        </div>
+      )}
+
+      {activeTab === "usuarios" && (
+        <div className="flex flex-wrap items-center justify-end gap-3">
             {maxAdminStaffUsers !== null && (
               <button
                 type="button"
@@ -1061,7 +1106,6 @@ export default function ConfiguracoesPage() {
             </button>
           </div>
         )}
-      </div>
 
       {activeTab === "usuarios" &&
         createdActivationLink &&
