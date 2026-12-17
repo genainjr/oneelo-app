@@ -22,6 +22,10 @@ export function BillingProfileForm({
   const email = profile?.billingEmail || defaultEmail || '—';
   const phone = profile?.phone || '—';
   const address = profile?.address || '—';
+  const legalRepresentativeName = profile?.legalRepresentativeName || '—';
+  const legalRepresentativeCpf = profile?.legalRepresentativeCpf
+    ? formatDocumentMask(profile.legalRepresentativeCpf)
+    : '—';
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm space-y-4">
@@ -92,6 +96,24 @@ export function BillingProfileForm({
           </span>
           <p className="mt-0.5 text-sm text-gray-900 break-words">
             {address}
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+            Representante legal
+          </span>
+          <p className="mt-0.5 text-sm text-gray-900 break-words">
+            {legalRepresentativeName}
+          </p>
+        </div>
+
+        <div className="rounded-lg border border-gray-100 bg-gray-50/70 p-3">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+            CPF do representante legal
+          </span>
+          <p className="mt-0.5 text-sm font-mono text-gray-900">
+            {legalRepresentativeCpf}
           </p>
         </div>
       </div>
