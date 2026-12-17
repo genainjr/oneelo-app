@@ -14,10 +14,8 @@ import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { UsuarioModal } from "@/components/app/usuario-modal";
 import { PlanUpgradeGate } from "@/components/app/plan-upgrade-gate";
 import { ImageUploadPanel } from "@/components/app/image-upload-panel";
-import { JoinLinkCard } from "@/components/app/join-link-card";
 import { saveCachedTenantPwa } from "@/lib/pwa-branding";
 import { formatActivationExpiration, buildActivationWelcomeMessage } from "@/lib/activation-message";
-import { LiturgiaEscalasSettings } from "@/components/app/liturgia-escalas-settings";
 import { useAuthUser } from "@/contexts/auth-user-context";
 import { api, buildQuery } from "@/lib/api";
 import { getPlanLabel, isPlanRestrictionError } from "@/lib/plans-catalog";
@@ -59,7 +57,7 @@ export default function ConfiguracoesPage() {
   const router = useRouter();
   const { formatDateTime } = useDateFormatter();
   const { user: currentUser, setUser: setShellUser } = useAuthUser();
-  const [activeTab, setActiveTab] = useState<"liturgia" | "usuarios" | "audit">("liturgia");
+  const [activeTab, setActiveTab] = useState<"usuarios" | "audit">("usuarios");
 
   const [users, setUsers] = useState<User[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
@@ -934,36 +932,9 @@ export default function ConfiguracoesPage() {
         )}
       </section>
 
-      <JoinLinkCard
-        slug={currentUser?.tenant?.slug}
-        tenantName={currentUser?.tenant?.nome}
-        canUseCustomDomain={canCustomDomain}
-      />
-
       {/* Tabs */}
       <div className="flex flex-col gap-3 border border-gray-100 bg-white rounded-t-2xl px-4 py-3 shadow-2xs sm:flex-row sm:items-center sm:px-5 sm:py-0">
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-8">
-          <button
-            onClick={() => setActiveTab("liturgia")}
-            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-4 ${activeTab === "liturgia" ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink" : "text-gray-500 hover:text-gray-700 sm:border-transparent"}`}
-          >
-            <svg
-              className="w-4 h-4 shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-              />
-            </svg>
-            <span className="truncate">
-              {t("tabs.liturgia")}
-            </span>
-          </button>
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-8">
           <button
             onClick={() => {
               setActiveTab("usuarios");
@@ -1208,11 +1179,7 @@ export default function ConfiguracoesPage() {
         </FilterShell>
       )}
 
-      {activeTab === "liturgia" ? (
-        <div className="space-y-6">
-          <LiturgiaEscalasSettings />
-        </div>
-      ) : activeTab === "usuarios" ? (
+      {activeTab === "usuarios" ? (
         <DataTable
           columns={userColumns}
           data={pagedUsers}

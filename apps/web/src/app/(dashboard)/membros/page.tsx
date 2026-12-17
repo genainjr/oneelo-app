@@ -11,6 +11,7 @@ import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
 import { MemberImportModal } from '@/components/app/member-import-modal';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SolicitacoesTriagemTab } from '@/components/app/solicitacoes-triagem-tab';
+import { JoinLinkCard } from '@/components/app/join-link-card';
 import { PromoteVisitanteModal } from '@/components/app/promote-visitante-modal';
 import { CreateMembroUserModal } from '@/components/app/create-membro-user-modal';
 import { WelcomeActivationModal } from '@/components/app/welcome-activation-modal';
@@ -59,7 +60,7 @@ export default function MembrosPage() {
   const t = useTranslations('members');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'membros' | 'fichas'>('membros');
+  const [activeTab, setActiveTab] = useState<'membros' | 'fichas' | 'auto-cadastro'>('membros');
   const [pendentesCount, setPendentesCount] = useState<number>(0);
 
   async function fetchPendentesCount() {
@@ -76,8 +77,9 @@ export default function MembrosPage() {
   }, []);
 
   useEffect(() => {
-    if (searchParams.get('tab') === 'fichas') {
-      setActiveTab('fichas');
+    const tab = searchParams.get('tab');
+    if (tab === 'fichas' || tab === 'auto-cadastro') {
+      setActiveTab(tab);
     }
   }, [searchParams]);
   const { user, loadingUser, setUser: setAuthUser } = useAuthUser();
@@ -777,10 +779,30 @@ export default function MembrosPage() {
             </span>
           )}
         </button>
+        {canCreateUser && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('auto-cadastro')}
+            className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
+              activeTab === 'auto-cadastro'
+                ? 'border-accent-ink text-accent-ink'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            <Link2 className="h-4 w-4" />
+            Link de Auto-Cadastro
+          </button>
+        )}
       </div>
 
       {activeTab === 'fichas' ? (
         <SolicitacoesTriagemTab onCountChanged={fetchPendentesCount} tenantName={user?.tenant?.nome} />
+      ) : activeTab === 'auto-cadastro' && canCreateUser ? (
+        <JoinLinkCard
+          slug={user?.tenant?.slug}
+          tenantName={user?.tenant?.nome}
+          canUseCustomDomain={planCaps?.customDomain ?? true}
+        />
       ) : (
         <>
           <div ref={membersListTopRef}>
