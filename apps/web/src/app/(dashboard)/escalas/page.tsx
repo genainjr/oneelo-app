@@ -29,6 +29,7 @@ import { WeekdaySelector } from '@/components/app/weekday-selector';
 import { CreationModeSelector } from '@/components/app/creation-mode-selector';
 import { StatusBadge } from '@/components/app/status-badge';
 import { EscalaGrid } from '@/components/app/escala-grid';
+import { LiturgiaEscalasSettings } from '@/components/app/liturgia-escalas-settings';
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -73,6 +74,7 @@ export default function EscalasPage() {
   });
 
   const { user: currentUser } = useAuthUser();
+  const [activeTab, setActiveTab] = useState<'escalas' | 'regras'>('escalas');
   const [ministerios, setMinisterios] = useState<Ministerio[]>([]);
   const [selectedEscala, setSelectedEscala] = useState<Escala | null>(null);
   const [detailedEscala, setDetailedEscala] = useState<Escala | null>(null);
@@ -524,6 +526,35 @@ export default function EscalasPage() {
         </div>
       </ModalShell>
 
+      <div className="flex items-center gap-2 border-b border-gray-200 mb-6">
+        <button
+          type="button"
+          onClick={() => setActiveTab('escalas')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
+            activeTab === 'escalas'
+              ? 'border-accent-ink text-accent-ink'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Escalas
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('regras')}
+          className={`flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-all ${
+            activeTab === 'regras'
+              ? 'border-accent-ink text-accent-ink'
+              : 'border-transparent text-gray-500 hover:text-gray-700'
+          }`}
+        >
+          Regras de Compatibilidade
+        </button>
+      </div>
+
+      {activeTab === 'regras' ? (
+        <LiturgiaEscalasSettings />
+      ) : (
+        <>
       <FilterShell
         className="mb-6"
         onSubmit={handleFilterSubmit}
@@ -1076,6 +1107,8 @@ export default function EscalasPage() {
         onConfirm={confirmWarningAllocation}
         onCancel={() => setPendingWarningConflict(null)}
       />
+        </>
+      )}
     </div>
   );
 }
