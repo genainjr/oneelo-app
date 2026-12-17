@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useState, useCallback, useRef } from 'react
 import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/app/sidebar';
 import { Header } from '@/components/app/header';
-import { ChatbotButton } from '@/components/app/chatbot-button';
 import { InstallAppPrompt } from '@/components/app/install-app-prompt';
 import { BillingStatusBanner } from '@/components/billing/billing-status-banner';
 import { api } from '@/lib/api';
@@ -186,7 +185,6 @@ export function DashboardShell({
             {children}
           </main>
         </div>
-        <ChatbotButton />
       </div>
     </AuthUserProvider>
   );
