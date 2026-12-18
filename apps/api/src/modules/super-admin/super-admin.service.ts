@@ -17,6 +17,7 @@ import {
   normalizeDocument,
   validateAndDetectDocument,
 } from '../billing/billing-document.util';
+import { AsaasBillingProvider } from '../billing/providers/asaas-billing.provider';
 import { AdminLoginDto } from './dto/admin-login.dto';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
@@ -53,6 +54,8 @@ export class SuperAdminService {
     private readonly tenantMediaService: TenantMediaService,
     @Optional()
     private readonly planEnforcement?: PlanEnforcementService,
+    @Optional()
+    private readonly asaasProvider?: AsaasBillingProvider,
   ) {}
 
   async login(dto: AdminLoginDto) {
@@ -326,6 +329,32 @@ export class SuperAdminService {
       shouldClearDelinquency &&
       typeof this.prisma.tenantSubscription?.updateMany === 'function'
     ) {
+      if (
+        this.asaasProvider &&
+        typeof this.prisma.tenantSubscription?.findMany === 'function'
+      ) {
+        const subsToCancel = await this.prisma.tenantSubscription.findMany({
+          where: {
+            tenantId: id,
+            status: {
+              in: [SubscriptionStatus.OVERDUE, SubscriptionStatus.SUSPENDED],
+            },
+            providerSubscriptionId: { not: null },
+          },
+          select: { providerSubscriptionId: true },
+        });
+        for (const sub of subsToCancel) {
+          if (!sub.providerSubscriptionId) continue;
+          try {
+            await this.asaasProvider.cancelSubscription(
+              sub.providerSubscriptionId,
+            );
+          } catch {
+            // Tolerate already-deleted (404) or transient Asaas errors on manual override
+          }
+        }
+      }
+
       await this.prisma.tenantSubscription.updateMany({
         where: {
           tenantId: id,
@@ -345,6 +374,30 @@ export class SuperAdminService {
       shouldClearDelinquency &&
       typeof this.prisma.billingInvoice?.updateMany === 'function'
     ) {
+      if (
+        this.asaasProvider &&
+        typeof this.prisma.billingInvoice?.findMany === 'function'
+      ) {
+        const invoicesToCancel = await this.prisma.billingInvoice.findMany({
+          where: {
+            tenantId: id,
+            status: {
+              in: [BillingInvoiceStatus.PENDING, BillingInvoiceStatus.OVERDUE],
+            },
+            providerPaymentId: { not: null },
+          },
+          select: { providerPaymentId: true },
+        });
+        for (const inv of invoicesToCancel) {
+          if (!inv.providerPaymentId) continue;
+          try {
+            await this.asaasProvider.cancelPayment(inv.providerPaymentId);
+          } catch {
+            // Tolerate already-deleted (404) or transient Asaas errors on manual override
+          }
+        }
+      }
+
       await this.prisma.billingInvoice.updateMany({
         where: {
           tenantId: id,

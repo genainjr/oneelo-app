@@ -233,6 +233,10 @@ export class AsaasBillingProvider implements BillingProvider {
     await this.request('DELETE', `/subscriptions/${subscriptionId}`);
   }
 
+  async cancelPayment(paymentId: string): Promise<void> {
+    await this.request('DELETE', `/payments/${paymentId}`);
+  }
+
   async listSubscriptionPayments(
     subscriptionId: string,
   ): Promise<ProviderPayment[]> {
