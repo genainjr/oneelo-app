@@ -5,7 +5,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { TenantMediaService } from '../../common/storage/tenant-media.service';
-import { Plano, Role, StatusAssinatura } from '@prisma/client';
+import { Plano, Role, StatusAssinatura, UserStatus } from '@prisma/client';
 import { DEFAULT_UNLIMITED_STORED_LIMIT } from '../../common/utils/tenant-plan';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import * as bcrypt from 'bcryptjs';
@@ -481,13 +481,71 @@ describe('SuperAdminService', () => {
           {
             nome: 'Terceiro Gestor',
             email: 'terceiro@igreja.com',
-            senha: 'password123',
             role: Role.STAFF,
           },
           adminId,
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('creates a PENDING user without password and returns activationLink', async () => {
+      const prisma = {
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'tenant-1', nome: 'Igreja Central' }),
+        },
+        user: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          count: jest.fn().mockResolvedValue(0),
+          create: jest.fn().mockResolvedValue({
+            id: 'user-pending-1',
+            nome: 'Maria Silva',
+            email: 'maria@igreja.com',
+            role: Role.ADMIN,
+            status: UserStatus.PENDING,
+            activationExpiresAt: new Date('2026-12-21T00:00:00.000Z'),
+            createdAt: new Date('2026-12-18T00:00:00.000Z'),
+          }),
+        },
+        auditLog: {
+          create: jest.fn().mockResolvedValue({ id: 'log-1' }),
+        },
+      };
+
+      const testService = new SuperAdminService(
+        prisma as unknown as PrismaService,
+        { signAsync: jest.fn() } as any,
+        { get: jest.fn((key: string) => (key === 'CORS_ORIGIN' ? 'https://app.oneelo.com.br' : undefined)) } as any,
+        { uploadTenantLogo: jest.fn(), removeTenantLogo: jest.fn() } as any,
+      );
+
+      const result = await testService.createTenantUser(
+        'tenant-1',
+        {
+          nome: 'Maria Silva',
+          email: 'Maria@Igreja.com',
+          role: Role.ADMIN,
+        },
+        adminId,
+      );
+
+      expect(prisma.user.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: 'tenant-1',
+            nome: 'Maria Silva',
+            email: 'maria@igreja.com',
+            senhaHash: null,
+            role: Role.ADMIN,
+            status: UserStatus.PENDING,
+            ativo: false,
+            activationTokenHash: expect.any(String),
+            activationExpiresAt: expect.any(Date),
+            activationCreatedAt: expect.any(Date),
+          }),
+        }),
+      );
+      expect(result.activationLink).toMatch(/^https:\/\/app\.oneelo\.com\.br\/activate\/[a-f0-9]{64}$/);
     });
   });
 });

@@ -38,7 +38,9 @@ import {
   RESERVED_SLUG_ERROR_MESSAGE,
 } from '../../common/constants/reserved-slugs';
 import * as bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'crypto';
 import type { Multer } from 'multer';
+import { buildActivationLink } from '../auth/activation-link';
 
 @Injectable()
 export class SuperAdminService {
@@ -383,8 +385,9 @@ export class SuperAdminService {
     });
     if (!tenant) throw new NotFoundException('Tenant não encontrado.');
 
+    const normalizedEmail = dto.email.trim().toLowerCase();
     const emailExists = await this.prisma.user.findFirst({
-      where: { email: dto.email },
+      where: { email: normalizedEmail },
     });
     if (emailExists) throw new ConflictException('E-mail já está em uso.');
 
@@ -397,23 +400,31 @@ export class SuperAdminService {
       }
     }
 
-    const senhaHash = await bcrypt.hash(dto.senha, 10);
+    const token = randomBytes(32).toString('hex');
+    const now = new Date();
+    const activationTokenHash = createHash('sha256').update(token).digest('hex');
+    const activationExpiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
+
     const newUser = await this.prisma.user.create({
       data: {
         tenantId,
-        nome: dto.nome,
-        email: dto.email,
-        senhaHash,
+        nome: dto.nome.trim(),
+        email: normalizedEmail,
+        senhaHash: null,
         role: targetRole,
-        status: UserStatus.ACTIVE,
-        ativo: true,
-        activatedAt: new Date(),
+        status: UserStatus.PENDING,
+        ativo: false,
+        activationTokenHash,
+        activationExpiresAt,
+        activationCreatedAt: now,
       },
       select: {
         id: true,
         nome: true,
         email: true,
         role: true,
+        status: true,
+        activationExpiresAt: true,
         createdAt: true,
       },
     });
@@ -426,11 +437,25 @@ export class SuperAdminService {
         entidadeId: newUser.id,
         acao: AcaoAuditoria.CRIAR,
         ipAddress: ip ?? null,
-        payloadAfter: { nome: dto.nome, email: dto.email, role: dto.role },
+        payloadAfter: {
+          nome: newUser.nome,
+          email: newUser.email,
+          role: newUser.role,
+          status: UserStatus.PENDING,
+        },
       },
     });
 
-    return newUser;
+    const activationLink = buildActivationLink(
+      token,
+      this.configService.get<string>('CORS_ORIGIN'),
+      this.configService.get<string>('NODE_ENV'),
+    );
+
+    return {
+      ...newUser,
+      activationLink,
+    };
   }
 
   async listAuditLogs(query: ListAdminLogsQueryDto) {
