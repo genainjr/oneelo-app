@@ -423,6 +423,73 @@ describe('SuperAdminService', () => {
       });
     });
 
+    it('deve limpar inadimplência, carência, assinatura atrasada e faturas pendentes ao ativar/atualizar plano manualmente', async () => {
+      prisma.tenant.findUnique.mockResolvedValue({
+        id: 't-delinquent',
+        nome: 'Igreja Atrasada',
+        slug: 'igreja-atrasada',
+        plano: Plano.BASICO,
+        limiteMembros: 100,
+        ativo: false,
+        statusAssinatura: StatusAssinatura.SUSPENSA,
+        gracePeriodEndsAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      prisma.tenant.update.mockResolvedValue({
+        id: 't-delinquent',
+        plano: Plano.PROFISSIONAL,
+        ativo: true,
+        statusAssinatura: StatusAssinatura.ATIVA,
+      });
+      prisma.tenantSubscription = {
+        findUnique: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+      prisma.billingInvoice = {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      };
+
+      await service.updateTenant(
+        't-delinquent',
+        { ativo: true, plano: Plano.PROFISSIONAL },
+        adminId,
+      );
+
+      expect(prisma.tenant.update).toHaveBeenCalledWith({
+        where: { id: 't-delinquent' },
+        data: expect.objectContaining({
+          ativo: true,
+          plano: Plano.PROFISSIONAL,
+          statusAssinatura: StatusAssinatura.ATIVA,
+          gracePeriodEndsAt: null,
+        }),
+        select: expect.any(Object),
+      });
+      expect(prisma.tenantSubscription.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: 't-delinquent',
+          status: {
+            in: ['OVERDUE', 'SUSPENDED'],
+          },
+        },
+        data: {
+          status: 'ENDED',
+          graceEndsAt: null,
+          overdueSince: null,
+        },
+      });
+      expect(prisma.billingInvoice.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: 't-delinquent',
+          status: {
+            in: ['PENDING', 'OVERDUE'],
+          },
+        },
+        data: {
+          status: 'CANCELED',
+        },
+      });
+    });
+
     it('deve definir statusAssinatura ATIVA quando criar tenant no plano GRATUITO', async () => {
       prisma.tenant.findUnique.mockResolvedValue(null);
       prisma.user.findFirst.mockResolvedValue(null);

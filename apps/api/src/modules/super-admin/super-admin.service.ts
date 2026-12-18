@@ -23,6 +23,7 @@ import { UpdateTenantDto } from './dto/update-tenant.dto';
 import { CreateTenantUserDto } from './dto/create-tenant-user.dto';
 import { ListAdminLogsQueryDto } from './dto/list-admin-logs-query.dto';
 import {
+  BillingInvoiceStatus,
   Role,
   AcaoAuditoria,
   FinanceRole,
@@ -267,6 +268,11 @@ export class SuperAdminService {
       await this.upsertTenantBillingProfile(id, adminId, dto.billingProfile);
     }
 
+    const shouldClearDelinquency =
+      dto.ativo === true ||
+      (dto.ativo === undefined && tenant.ativo) ||
+      dto.plano !== undefined;
+
     const updated = await this.prisma.tenant.update({
       where: { id },
       data: {
@@ -277,6 +283,10 @@ export class SuperAdminService {
           limiteMembros: newLimiteMembros,
         }),
         ...(dto.ativo !== undefined && { ativo: dto.ativo }),
+        ...(shouldClearDelinquency && {
+          statusAssinatura: StatusAssinatura.ATIVA,
+          gracePeriodEndsAt: null,
+        }),
         ...(dto.email !== undefined && { email: dto.email?.trim() || null }),
         ...(dto.telefone !== undefined && { telefone: dto.telefone?.trim() || null }),
         ...(dto.idioma !== undefined && { idioma: dto.idioma }),
@@ -312,6 +322,42 @@ export class SuperAdminService {
         },
       },
     });
+
+    if (
+      shouldClearDelinquency &&
+      typeof this.prisma.tenantSubscription?.updateMany === 'function'
+    ) {
+      await this.prisma.tenantSubscription.updateMany({
+        where: {
+          tenantId: id,
+          status: {
+            in: [SubscriptionStatus.OVERDUE, SubscriptionStatus.SUSPENDED],
+          },
+        },
+        data: {
+          status: SubscriptionStatus.ENDED,
+          graceEndsAt: null,
+          overdueSince: null,
+        },
+      });
+    }
+
+    if (
+      shouldClearDelinquency &&
+      typeof this.prisma.billingInvoice?.updateMany === 'function'
+    ) {
+      await this.prisma.billingInvoice.updateMany({
+        where: {
+          tenantId: id,
+          status: {
+            in: [BillingInvoiceStatus.PENDING, BillingInvoiceStatus.OVERDUE],
+          },
+        },
+        data: {
+          status: BillingInvoiceStatus.CANCELED,
+        },
+      });
+    }
 
     const managedSub =
       dto.plano !== undefined &&
