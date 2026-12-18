@@ -27,6 +27,7 @@ import {
   AcaoAuditoria,
   FinanceRole,
   StatusAssinatura,
+  StatusMembro,
   SubscriptionStatus,
   UserStatus,
   Plano,
@@ -405,45 +406,73 @@ export class SuperAdminService {
     const activationTokenHash = createHash('sha256').update(token).digest('hex');
     const activationExpiresAt = new Date(now.getTime() + 72 * 60 * 60 * 1000);
 
-    const newUser = await this.prisma.user.create({
-      data: {
-        tenantId,
-        nome: dto.nome.trim(),
-        email: normalizedEmail,
-        senhaHash: null,
-        role: targetRole,
-        status: UserStatus.PENDING,
-        ativo: false,
-        activationTokenHash,
-        activationExpiresAt,
-        activationCreatedAt: now,
-      },
-      select: {
-        id: true,
-        nome: true,
-        email: true,
-        role: true,
-        status: true,
-        activationExpiresAt: true,
-        createdAt: true,
-      },
-    });
-
-    await this.prisma.auditLog.create({
-      data: {
-        userId: adminId,
-        tenantId,
-        entidade: 'User',
-        entidadeId: newUser.id,
-        acao: AcaoAuditoria.CRIAR,
-        ipAddress: ip ?? null,
-        payloadAfter: {
-          nome: newUser.nome,
-          email: newUser.email,
-          role: newUser.role,
-          status: UserStatus.PENDING,
+    const newUser = await this.prisma.$transaction(async (tx) => {
+      let member = await tx.membro.findFirst({
+        where: {
+          tenantId,
+          email: normalizedEmail,
+          user: { is: null },
         },
-      },
+        select: { id: true },
+      });
+
+      if (!member) {
+        member = await tx.membro.create({
+          data: {
+            tenantId,
+            nome: dto.nome.trim(),
+            email: normalizedEmail,
+            status: StatusMembro.ATIVO,
+          },
+          select: { id: true },
+        });
+      }
+
+      const createdUser = await tx.user.create({
+        data: {
+          tenantId,
+          nome: dto.nome.trim(),
+          email: normalizedEmail,
+          senhaHash: null,
+          role: targetRole,
+          status: UserStatus.PENDING,
+          ativo: false,
+          memberId: member.id,
+          activationTokenHash,
+          activationExpiresAt,
+          activationCreatedAt: now,
+        },
+        select: {
+          id: true,
+          nome: true,
+          email: true,
+          role: true,
+          status: true,
+          memberId: true,
+          activationExpiresAt: true,
+          createdAt: true,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          userId: adminId,
+          tenantId,
+          entidade: 'User',
+          entidadeId: createdUser.id,
+          acao: AcaoAuditoria.CRIAR,
+          ipAddress: ip ?? null,
+          payloadAfter: {
+            nome: createdUser.nome,
+            email: createdUser.email,
+            role: createdUser.role,
+            status: UserStatus.PENDING,
+            memberId: createdUser.memberId,
+          },
+        },
+      });
+
+      return createdUser;
     });
 
     const activationLink = buildActivationLink(

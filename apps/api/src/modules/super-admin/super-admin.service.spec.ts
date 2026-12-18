@@ -489,20 +489,20 @@ describe('SuperAdminService', () => {
       expect(prisma.user.create).not.toHaveBeenCalled();
     });
 
-    it('creates a PENDING user without password and returns activationLink', async () => {
-      const prisma = {
-        tenant: {
-          findUnique: jest.fn().mockResolvedValue({ id: 'tenant-1', nome: 'Igreja Central' }),
+    it('creates a PENDING user without password, links a Membro, and returns activationLink', async () => {
+      const tx = {
+        membro: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'membro-1' }),
         },
         user: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          count: jest.fn().mockResolvedValue(0),
           create: jest.fn().mockResolvedValue({
             id: 'user-pending-1',
             nome: 'Maria Silva',
             email: 'maria@igreja.com',
             role: Role.ADMIN,
             status: UserStatus.PENDING,
+            memberId: 'membro-1',
             activationExpiresAt: new Date('2026-12-21T00:00:00.000Z'),
             createdAt: new Date('2026-12-18T00:00:00.000Z'),
           }),
@@ -510,6 +510,17 @@ describe('SuperAdminService', () => {
         auditLog: {
           create: jest.fn().mockResolvedValue({ id: 'log-1' }),
         },
+      };
+
+      const prisma = {
+        tenant: {
+          findUnique: jest.fn().mockResolvedValue({ id: 'tenant-1', nome: 'Igreja Central' }),
+        },
+        user: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          count: jest.fn().mockResolvedValue(0),
+        },
+        $transaction: jest.fn((cb: (client: typeof tx) => unknown) => cb(tx)),
       };
 
       const testService = new SuperAdminService(
@@ -529,7 +540,16 @@ describe('SuperAdminService', () => {
         adminId,
       );
 
-      expect(prisma.user.create).toHaveBeenCalledWith(
+      expect(tx.membro.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            tenantId: 'tenant-1',
+            nome: 'Maria Silva',
+            email: 'maria@igreja.com',
+          }),
+        }),
+      );
+      expect(tx.user.create).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
             tenantId: 'tenant-1',
@@ -539,12 +559,14 @@ describe('SuperAdminService', () => {
             role: Role.ADMIN,
             status: UserStatus.PENDING,
             ativo: false,
+            memberId: 'membro-1',
             activationTokenHash: expect.any(String),
             activationExpiresAt: expect.any(Date),
             activationCreatedAt: expect.any(Date),
           }),
         }),
       );
+      expect(result.memberId).toBe('membro-1');
       expect(result.activationLink).toMatch(/^https:\/\/app\.oneelo\.com\.br\/activate\/[a-f0-9]{64}$/);
     });
   });
