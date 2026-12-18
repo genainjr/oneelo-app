@@ -9,6 +9,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import {
   deleteGrupoEncontro,
   getGrupoEncontros,
@@ -68,6 +69,11 @@ export function GrupoHistoryModal({
     }
   }, [open, grupoId, loadEncontros]);
 
+  const [pendingDeleteEncontro, setPendingDeleteEncontro] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+
   if (!open || !grupoId) return null;
 
   async function handleDelete(encontroId: string) {
@@ -78,6 +84,7 @@ export function GrupoHistoryModal({
       await deleteGrupoEncontro(grupoId, encontroId);
       await loadEncontros();
       onChanged();
+      setPendingDeleteEncontro(null);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Erro ao excluir encontro.',
@@ -183,7 +190,12 @@ export function GrupoHistoryModal({
                       <button
                         type="button"
                         disabled={deletingId === enc.id}
-                        onClick={() => void handleDelete(enc.id)}
+                        onClick={() =>
+                          setPendingDeleteEncontro({
+                            id: enc.id,
+                            label: formatDateBr(enc.dataEncontro),
+                          })
+                        }
                         title="Excluir"
                         aria-label="Excluir encontro"
                         className="p-2 border border-gray-200 hover:border-red-200 rounded-xl bg-white hover:bg-red-50 text-red-500 transition-all flex items-center justify-center disabled:opacity-50"
@@ -225,6 +237,30 @@ export function GrupoHistoryModal({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={!!pendingDeleteEncontro}
+        title="Excluir encontro"
+        description={
+          pendingDeleteEncontro ? (
+            <>
+              Tem certeza que deseja excluir o encontro de{' '}
+              <strong>{pendingDeleteEncontro.label}</strong>?
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Excluir"
+        variant="danger"
+        loading={!!pendingDeleteEncontro && deletingId === pendingDeleteEncontro.id}
+        onConfirm={() => {
+          if (pendingDeleteEncontro) {
+            void handleDelete(pendingDeleteEncontro.id);
+          }
+        }}
+        onCancel={() => setPendingDeleteEncontro(null)}
+      />
     </div>
   );
 }

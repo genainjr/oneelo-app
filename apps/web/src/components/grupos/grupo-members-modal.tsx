@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { Home, Loader2, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import {
   getMembroPrintName,
   type MembroOption,
@@ -170,14 +171,24 @@ export function GrupoMembersModal({
     }
   }
 
+  const [pendingRemoveMember, setPendingRemoveMember] = useState<{
+    membroId: string;
+    nome: string;
+  } | null>(null);
+  const [removingMember, setRemovingMember] = useState(false);
+
   async function handleRemoveMember(membroId: string) {
     if (!grupoId) return;
+    setRemovingMember(true);
     try {
       await removeGrupoMembro(grupoId, membroId);
       await loadData();
       onUpdated();
+      setPendingRemoveMember(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao remover membro.');
+    } finally {
+      setRemovingMember(false);
     }
   }
 
@@ -410,7 +421,12 @@ export function GrupoMembersModal({
 
                     <button
                       type="button"
-                      onClick={() => void handleRemoveMember(gm.membroId)}
+                      onClick={() =>
+                        setPendingRemoveMember({
+                          membroId: gm.membroId,
+                          nome: getMembroPrintName(gm.membro),
+                        })
+                      }
                       title="Remover do grupo"
                       className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
                     >
@@ -423,6 +439,29 @@ export function GrupoMembersModal({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={!!pendingRemoveMember}
+        title="Remover membro do grupo"
+        description={
+          pendingRemoveMember ? (
+            <>
+              Tem certeza que deseja remover <strong>{pendingRemoveMember.nome}</strong> deste grupo?
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Remover"
+        variant="danger"
+        loading={removingMember}
+        onConfirm={() => {
+          if (pendingRemoveMember) {
+            void handleRemoveMember(pendingRemoveMember.membroId);
+          }
+        }}
+        onCancel={() => setPendingRemoveMember(null)}
+      />
     </div>
   );
 }

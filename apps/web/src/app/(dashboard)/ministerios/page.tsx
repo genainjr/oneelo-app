@@ -140,6 +140,8 @@ export default function MinisteriosPage() {
   const [savingConfiguringFuncao, setSavingConfiguringFuncao] = useState(false);
   const [pendingDeleteFuncao, setPendingDeleteFuncao] = useState<string | null>(null);
   const [deletingFuncaoLoading, setDeletingFuncaoLoading] = useState(false);
+  const [pendingRemoveMembro, setPendingRemoveMembro] = useState<{ membroId: string; nome: string } | null>(null);
+  const [removingMembroLoading, setRemovingMembroLoading] = useState(false);
 
   const loadedTenantMembrosRef = useRef(false);
   const loadedSegmentsRef = useRef(false);
@@ -426,6 +428,7 @@ export default function MinisteriosPage() {
     if (!selectedMinisterio) return;
     const removedItem = detailedInfo?.membros?.find((m) => m.membroId === membroId);
     setFeedback(null);
+    setRemovingMembroLoading(true);
     try {
       await removeMembro(selectedMinisterio.id, membroId, { refetch: false });
       await refreshMinisterioDetails(selectedMinisterio.id);
@@ -441,8 +444,11 @@ export default function MinisteriosPage() {
       if (membroId === currentUser?.membro?.id) {
         void refreshUser();
       }
+      setPendingRemoveMembro(null);
     } catch (err: unknown) {
       setFeedback({ type: 'error', message: getErrorMessage(err) });
+    } finally {
+      setRemovingMembroLoading(false);
     }
   }
 
@@ -1063,7 +1069,12 @@ export default function MinisteriosPage() {
                               )}
                               <button
                                 type="button"
-                                onClick={() => handleRemoveMembro(item.membroId)}
+                                onClick={() =>
+                                  setPendingRemoveMembro({
+                                    membroId: item.membroId,
+                                    nome: item.membro?.nome ?? 'este membro',
+                                  })
+                                }
                                 className="rounded-lg p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
                                 title="Remover"
                               >
@@ -1351,6 +1362,29 @@ export default function MinisteriosPage() {
           </form>
         )}
       </ModalShell>
+
+      <ConfirmDialog
+        isOpen={!!pendingRemoveMembro}
+        title="Remover membro do ministério"
+        description={
+          pendingRemoveMembro ? (
+            <>
+              Tem certeza que deseja remover <strong>{pendingRemoveMembro.nome}</strong> deste ministério?
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Remover"
+        variant="danger"
+        loading={removingMembroLoading}
+        onConfirm={() => {
+          if (pendingRemoveMembro) {
+            void handleRemoveMembro(pendingRemoveMembro.membroId);
+          }
+        }}
+        onCancel={() => setPendingRemoveMembro(null)}
+      />
 
       <ConfirmDialog
         isOpen={!!pendingDeleteFuncao}
