@@ -13,6 +13,7 @@ import { StatusBadge } from '@/components/app/status-badge';
 import { ImageUploadPanel } from '@/components/app/image-upload-panel';
 import { ProfileNotificationSettings } from '@/components/app/profile-notification-settings';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { Lock } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -307,11 +308,16 @@ export default function MeuPerfilPage() {
     }
   }
 
-  async function handleUnlinkProvider(provider: ConnectedAuthProvider['provider']) {
-    const label = AUTH_PROVIDER_LABEL[provider] || provider;
-    const confirmed = window.confirm(`Deseja desvincular sua conta ${label} do One Elo?`);
+  const [pendingUnlinkProvider, setPendingUnlinkProvider] = useState<ConnectedAuthProvider['provider'] | null>(null);
 
-    if (!confirmed) return;
+  function handleUnlinkProvider(provider: ConnectedAuthProvider['provider']) {
+    setPendingUnlinkProvider(provider);
+  }
+
+  async function confirmUnlinkProvider() {
+    if (!pendingUnlinkProvider) return;
+    const provider = pendingUnlinkProvider;
+    const label = AUTH_PROVIDER_LABEL[provider] || provider;
 
     setAuthProviderError('');
     setAuthProviderSuccess('');
@@ -321,6 +327,7 @@ export default function MeuPerfilPage() {
       await api.delete(`/api/auth/me/auth-providers/${provider}`);
       setAuthProviders((current) => current.filter((item) => item.provider !== provider));
       setAuthProviderSuccess(`Conta ${label} desvinculada com sucesso.`);
+      setPendingUnlinkProvider(null);
     } catch (err: any) {
       setAuthProviderError(err?.message || `Nao foi possivel desvincular a conta ${label}.`);
     } finally {
@@ -919,6 +926,27 @@ export default function MeuPerfilPage() {
           />
         </>
       )}
+
+      <ConfirmDialog
+        isOpen={!!pendingUnlinkProvider}
+        title="Desvincular conta"
+        description={
+          pendingUnlinkProvider ? (
+            <>
+              Deseja desvincular sua conta{' '}
+              <strong>{AUTH_PROVIDER_LABEL[pendingUnlinkProvider] || pendingUnlinkProvider}</strong>{' '}
+              do One Elo?
+            </>
+          ) : (
+            ''
+          )
+        }
+        confirmLabel="Desvincular"
+        variant="danger"
+        loading={!!pendingUnlinkProvider && unlinkingProvider === pendingUnlinkProvider}
+        onConfirm={() => void confirmUnlinkProvider()}
+        onCancel={() => setPendingUnlinkProvider(null)}
+      />
     </div>
   );
 }
