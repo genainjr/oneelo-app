@@ -1,4 +1,4 @@
-import { IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsEnum, IsOptional, IsString } from 'class-validator';
 import { Role } from '@prisma/client';
 
 export class CreateTenantUserDto {
@@ -7,10 +7,6 @@ export class CreateTenantUserDto {
 
   @IsEmail()
   email: string;
-
-  @IsString()
-  @MinLength(6)
-  senha: string;
 
   @IsOptional()
   @IsEnum(Role)
