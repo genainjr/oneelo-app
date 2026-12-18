@@ -442,17 +442,31 @@ describe('SuperAdminService', () => {
       });
       prisma.tenantSubscription = {
         findUnique: jest.fn().mockResolvedValue(null),
+        findMany: jest.fn().mockResolvedValue([
+          { providerSubscriptionId: 'sub_asaas_1' },
+        ]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       };
       prisma.billingInvoice = {
+        findMany: jest.fn().mockResolvedValue([
+          { providerPaymentId: 'pay_asaas_1' },
+        ]),
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       };
+      const mockAsaas = {
+        cancelSubscription: jest.fn().mockResolvedValue(undefined),
+        cancelPayment: jest.fn().mockResolvedValue(undefined),
+      };
+      (service as any).asaasProvider = mockAsaas;
 
       await service.updateTenant(
         't-delinquent',
         { ativo: true, plano: Plano.PROFISSIONAL },
         adminId,
       );
+
+      expect(mockAsaas.cancelSubscription).toHaveBeenCalledWith('sub_asaas_1');
+      expect(mockAsaas.cancelPayment).toHaveBeenCalledWith('pay_asaas_1');
 
       expect(prisma.tenant.update).toHaveBeenCalledWith({
         where: { id: 't-delinquent' },

@@ -39,6 +39,7 @@ import { BillingWebhookController } from './billing-webhook.controller';
     BillingLifecycleService,
   ],
   exports: [
+    AsaasBillingProvider,
     BillingService,
     BillingWebhookService,
     BillingLifecycleService,
