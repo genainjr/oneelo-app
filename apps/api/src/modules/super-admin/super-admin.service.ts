@@ -285,7 +285,6 @@ export class SuperAdminService {
         ...(dto.ativo !== undefined && { ativo: dto.ativo }),
         ...(shouldClearDelinquency && {
           statusAssinatura: StatusAssinatura.ATIVA,
-          gracePeriodEndsAt: null,
         }),
         ...(dto.email !== undefined && { email: dto.email?.trim() || null }),
         ...(dto.telefone !== undefined && { telefone: dto.telefone?.trim() || null }),
