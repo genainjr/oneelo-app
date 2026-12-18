@@ -460,7 +460,6 @@ describe('SuperAdminService', () => {
           ativo: true,
           plano: Plano.PROFISSIONAL,
           statusAssinatura: StatusAssinatura.ATIVA,
-          gracePeriodEndsAt: null,
         }),
         select: expect.any(Object),
       });
