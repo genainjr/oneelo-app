@@ -51,8 +51,18 @@ export interface UpdateTenantPayload {
 export interface CreateTenantUserPayload {
   nome: string;
   email: string;
-  senha: string;
   role?: Role;
+}
+
+export interface CreateTenantUserResponse {
+  id: string;
+  nome: string;
+  email: string;
+  role: Role;
+  status: string;
+  activationExpiresAt?: string | null;
+  createdAt: string;
+  activationLink: string;
 }
 
 export interface UpdatePlatformConfigPayload {
@@ -118,7 +128,10 @@ export function useAdmin() {
     return api.delete(`/api/admin/tenants/${id}/logo`);
   }
 
-  async function createTenantUser(tenantId: string, data: CreateTenantUserPayload) {
+  async function createTenantUser(
+    tenantId: string,
+    data: CreateTenantUserPayload,
+  ): Promise<CreateTenantUserResponse> {
     return api.post(`/api/admin/tenants/${tenantId}/usuarios`, data);
   }
 

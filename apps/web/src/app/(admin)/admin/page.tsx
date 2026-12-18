@@ -16,8 +16,10 @@ import {
   useAdmin,
   type CreateTenantPayload,
   type CreateTenantUserPayload,
+  type CreateTenantUserResponse,
   type UpdateTenantPayload,
 } from '@/hooks/use-admin';
+import { WelcomeActivationModal } from '@/components/app/welcome-activation-modal';
 import type {
   AdminLeadsResponse,
   AdminPlatformConfig,
@@ -719,13 +721,12 @@ function CreateUserModal({
 }: {
   tenant: Tenant;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (created: CreateTenantUserResponse) => void;
 }) {
   const { createTenantUser } = useAdmin();
   const [form, setForm] = useState<CreateTenantUserPayload>({
     nome: '',
     email: '',
-    senha: '',
     role: 'ADMIN',
   });
   const [error, setError] = useState('');
@@ -740,8 +741,8 @@ function CreateUserModal({
     setError('');
     setLoading(true);
     try {
-      await createTenantUser(tenant.id, form);
-      onSuccess();
+      const created = await createTenantUser(tenant.id, form);
+      onSuccess(created);
       onClose();
     } catch (err) {
       setError(err instanceof HttpError ? err.message : 'Erro ao criar usuário.');
@@ -771,24 +772,14 @@ function CreateUserModal({
             onChange={(e) => set('nome', e.target.value)}
             placeholder="João da Silva"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <InputField
-              label="E-mail"
-              type="email"
-              required
-              value={form.email}
-              onChange={(e) => set('email', e.target.value)}
-              placeholder="joao@igreja.com"
-            />
-            <PasswordField
-              label="Senha"
-              required
-              minLength={6}
-              value={form.senha}
-              onChange={(e) => set('senha', e.target.value)}
-              placeholder="••••••••"
-            />
-          </div>
+          <InputField
+            label="E-mail"
+            type="email"
+            required
+            value={form.email}
+            onChange={(e) => set('email', e.target.value)}
+            placeholder="joao@igreja.com"
+          />
           <SelectField
             label="Perfil"
             value={form.role}
@@ -1256,6 +1247,10 @@ export default function AdminTenantsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [editTarget, setEditTarget] = useState<Tenant | null>(null);
   const [userTarget, setUserTarget] = useState<Tenant | null>(null);
+  const [createdUserActivation, setCreatedUserActivation] = useState<{
+    tenantName: string;
+    user: CreateTenantUserResponse;
+  } | null>(null);
 
   const filteredTenants = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -1560,7 +1555,27 @@ export default function AdminTenantsPage() {
         <CreateUserModal
           tenant={userTarget}
           onClose={() => setUserTarget(null)}
-          onSuccess={fetchTenants}
+          onSuccess={(created) => {
+            const tenantName = userTarget.nome;
+            fetchTenants();
+            setCreatedUserActivation({ tenantName, user: created });
+          }}
+        />
+      )}
+      {createdUserActivation && (
+        <WelcomeActivationModal
+          isOpen
+          onClose={() => setCreatedUserActivation(null)}
+          title="Usuário Criado com Sucesso!"
+          badgeTitle={`${createdUserActivation.user.nome} foi cadastrado(a) como pendente!`}
+          description="Envie o link abaixo para que o usuário defina sua senha ou entre com Google."
+          membro={{
+            nome: createdUserActivation.user.nome,
+            email: createdUserActivation.user.email,
+          }}
+          user={createdUserActivation.user}
+          activationLink={createdUserActivation.user.activationLink}
+          tenantName={createdUserActivation.tenantName}
         />
       )}
     </div>
