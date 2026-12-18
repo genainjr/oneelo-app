@@ -384,7 +384,6 @@ export class SuperAdminService {
             status: {
               in: [BillingInvoiceStatus.PENDING, BillingInvoiceStatus.OVERDUE],
             },
-            providerPaymentId: { not: null },
           },
           select: { providerPaymentId: true },
         });
