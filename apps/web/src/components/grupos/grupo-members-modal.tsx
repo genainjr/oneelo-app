@@ -58,6 +58,11 @@ export function GrupoMembersModal({
   const [selectedIsHost, setSelectedIsHost] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingRemoveMember, setPendingRemoveMember] = useState<{
+    membroId: string;
+    nome: string;
+  } | null>(null);
+  const [removingMember, setRemovingMember] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!grupoId) return;
@@ -170,12 +175,6 @@ export function GrupoMembersModal({
       setError(err instanceof Error ? err.message : 'Erro ao atualizar anfitrião.');
     }
   }
-
-  const [pendingRemoveMember, setPendingRemoveMember] = useState<{
-    membroId: string;
-    nome: string;
-  } | null>(null);
-  const [removingMember, setRemovingMember] = useState(false);
 
   async function handleRemoveMember(membroId: string) {
     if (!grupoId) return;
