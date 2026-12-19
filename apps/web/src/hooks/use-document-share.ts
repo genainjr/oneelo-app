@@ -169,10 +169,11 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
     setExportDialogStep('week');
   }
 
-  async function downloadAllFiles(filesToDownload: PreparedFile[] = preparedFiles) {
-    for (let i = 0; i < filesToDownload.length; i += 1) {
-      downloadFile(filesToDownload[i].blob, filesToDownload[i].fileName);
-      if (i < filesToDownload.length - 1) {
+  async function downloadAllFiles(filesToDownload?: PreparedFile[]) {
+    const targetFiles = Array.isArray(filesToDownload) ? filesToDownload : preparedFiles;
+    for (let i = 0; i < targetFiles.length; i += 1) {
+      downloadFile(targetFiles[i].blob, targetFiles[i].fileName);
+      if (i < targetFiles.length - 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 350));
       }
     }
@@ -181,19 +182,20 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
   }
 
   async function handleSharePreparedFiles(
-    filesToShare: PreparedFile[] = preparedFiles,
+    filesToShare?: PreparedFile[],
     options?: { silent?: boolean },
   ): Promise<'shared' | 'cancelled' | 'failed'> {
-    if (filesToShare.length === 0) return 'failed';
+    const targetFiles = Array.isArray(filesToShare) ? filesToShare : preparedFiles;
+    if (targetFiles.length === 0) return 'failed';
 
     if (typeof navigator.share !== 'function') {
       if (!options?.silent) {
-        downloadAllFiles(filesToShare);
+        downloadAllFiles(targetFiles);
       }
       return 'failed';
     }
 
-    const files = filesToShare.map(
+    const files = targetFiles.map(
       (file) =>
         new File([file.blob], file.fileName, {
           type: file.fileName.toLowerCase().endsWith('.pdf')
@@ -204,7 +206,7 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
 
     if (typeof navigator.canShare === 'function' && !navigator.canShare({ files })) {
       if (!options?.silent) {
-        downloadAllFiles(filesToShare);
+        downloadAllFiles(targetFiles);
       }
       return 'failed';
     }
@@ -217,7 +219,7 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
       if (!options?.silent) {
-        downloadAllFiles(filesToShare);
+        downloadAllFiles(targetFiles);
       }
       return 'failed';
     }

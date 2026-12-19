@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeft, Check, Download, FileText, ImageDown, Share2, X } from 'lucide-react';
+import { ModalShell } from '@/components/app/modal-shell';
 import type { PngWeekSelection, WeeklyExportOption } from '@/lib/export-calendar-weeks';
 import type { PreparedFile } from '@/hooks/use-document-share';
 
@@ -177,36 +178,55 @@ export interface ExportSharePreparedBannerProps {
   preparedFiles: PreparedFile[];
   onShare: () => void;
   onDownload: () => void;
+  onClose?: () => void;
 }
 
 export function ExportSharePreparedBanner({
   preparedFiles,
   onShare,
   onDownload,
+  onClose,
 }: ExportSharePreparedBannerProps) {
   if (preparedFiles.length === 0) return null;
 
   return (
-    <div className="mb-4 rounded-lg border border-accent-soft-border bg-accent-soft p-4 text-sm text-slate-900">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={onShare}
-          className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-sm font-bold text-brand-foreground hover:bg-brand-hover"
-        >
-          <Share2 className="h-4 w-4" />
-          Compartilhar
-        </button>
-        <button
-          type="button"
-          onClick={onDownload}
-          className="inline-flex items-center gap-2 rounded-lg border border-accent-soft-border bg-white px-3 py-2 text-sm font-bold text-accent-ink hover:bg-accent-soft"
-        >
-          <Download className="h-4 w-4" />
-          Baixar
-        </button>
+    <ModalShell
+      isOpen={preparedFiles.length > 0}
+      onClose={onClose ?? (() => {})}
+      size="sm"
+      title="Arquivo pronto"
+      description="Escolha como deseja baixar ou compartilhar:"
+      icon={<FileText className="h-5 w-5 text-brand" />}
+    >
+      <div className="space-y-4">
+        <ul className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-700">
+          {preparedFiles.map((file) => (
+            <li key={file.fileName} className="truncate">
+              {file.fileName}
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={onDownload}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
+          >
+            <Download className="h-4 w-4" />
+            Baixar
+          </button>
+          <button
+            type="button"
+            onClick={onShare}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-brand-foreground hover:bg-brand-hover"
+          >
+            <Share2 className="h-4 w-4" />
+            Compartilhar
+          </button>
+        </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
