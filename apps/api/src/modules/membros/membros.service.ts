@@ -440,9 +440,6 @@ export class MembrosService {
       tenantId,
       organizationName: tenant?.nome ?? 'Igreja',
       logoUrl: tenant?.logoUrl ?? null,
-      cidade: tenant?.cidade ?? null,
-      estado: tenant?.estado ?? null,
-      periodLabel: '',
       issuedAt: new Date(),
       isAdminOrStaff,
       filters: {

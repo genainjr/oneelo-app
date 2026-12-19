@@ -19,7 +19,7 @@ import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { MembroVisualizacao, Ministerio } from '@/types';
 import { useDocumentShare } from '@/hooks/use-document-share';
 import { ExportSharePreparedBanner } from '@/components/app/export-share-dialog';
-import { Briefcase, Calendar, FileDown, PhoneOff, Users } from 'lucide-react';
+import { Briefcase, Calendar, LoaderCircle, PhoneOff, Share2, Users } from 'lucide-react';
 
 const MESES = [
   { value: '', label: 'Todos' },
@@ -256,11 +256,16 @@ export default function MembrosVisualizacaoPage() {
           <button
             type="button"
             onClick={() => void handleExportPdf()}
-            disabled={exporting !== null || loading}
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={loading || sortedMembros.length === 0 || exporting !== null}
+            aria-label="Compartilhar"
+            title="Compartilhar"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-brand-foreground hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <FileDown className="h-4 w-4" />
-            {exporting === 'pdf' ? 'Gerando PDF...' : 'Exportar PDF'}
+            {exporting ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <Share2 className="h-4 w-4" />
+            )}
           </button>
         }
       />

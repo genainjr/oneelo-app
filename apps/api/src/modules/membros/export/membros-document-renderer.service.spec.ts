@@ -7,9 +7,6 @@ describe('MembrosDocumentRendererService', () => {
     tenantId: 'tenant-1',
     organizationName: 'Igreja Batista Central',
     logoUrl: null,
-    cidade: 'São Paulo',
-    estado: 'SP',
-    periodLabel: '',
     issuedAt: new Date('2026-12-19T10:00:00.000Z'),
     isAdminOrStaff: true,
     filters: {
