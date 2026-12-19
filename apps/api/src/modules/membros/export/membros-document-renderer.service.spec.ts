@@ -1,5 +1,8 @@
 import { StatusMembro } from '@prisma/client';
-import { renderMembrosPdfHtml } from './membros-document-renderer.service';
+import {
+  MembrosDocumentRendererService,
+  renderMembrosPdfHtml,
+} from './membros-document-renderer.service';
 import type { MembrosDocumentInput } from './membros-document.types';
 
 describe('MembrosDocumentRendererService', () => {
@@ -64,5 +67,46 @@ describe('MembrosDocumentRendererService', () => {
     });
 
     expect(html).toContain('Nenhum membro encontrado para os filtros aplicados.');
+  });
+
+  it('renderPdf generates PDF buffer and caches result', async () => {
+    const mockPage = {
+      setContent: jest.fn().mockResolvedValue(undefined),
+      pdf: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4\n/Type /Page\n%%EOF')),
+      close: jest.fn().mockResolvedValue(undefined),
+    };
+    const mockBrowser = {
+      newPage: jest.fn().mockResolvedValue(mockPage),
+    };
+    const chromiumRenderer = {
+      runSerialRender: jest.fn((_opts, fn) => fn(mockBrowser, () => 10)),
+      waitForImages: jest.fn().mockResolvedValue(undefined),
+      logRenderMetrics: jest.fn(),
+      logCacheHitMetrics: jest.fn(),
+    } as any;
+    const documentCache = {
+      get: jest.fn().mockReturnValue(undefined),
+      set: jest.fn(),
+      isNotModified: jest.fn().mockReturnValue(false),
+    } as any;
+    const tenantLogo = {
+      resolveTenantLogoDataUri: jest.fn().mockResolvedValue(null),
+      getLookupLabsLogoDataUri: jest.fn().mockReturnValue(null),
+    } as any;
+
+    const service = new MembrosDocumentRendererService(
+      chromiumRenderer,
+      documentCache,
+      tenantLogo,
+    );
+
+    const result = await service.renderPdf(baseInput);
+    expect(result.kind).toBe('single');
+    if (result.kind === 'single') {
+      expect(result.mimeType).toBe('application/pdf');
+      expect(result.fileName).toMatch(/^membros-\d{4}-\d{2}-\d{2}\.pdf$/);
+      expect(result.buffer).toBeInstanceOf(Buffer);
+    }
+    expect(documentCache.set).toHaveBeenCalled();
   });
 });
