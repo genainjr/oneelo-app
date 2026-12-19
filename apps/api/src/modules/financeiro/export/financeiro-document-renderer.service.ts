@@ -32,6 +32,7 @@ import type {
   FinanceiroDocumentItem,
   FinanceiroExportResult,
   FinanceiroRenderOptions,
+  MemberAnnualReceiptDocumentInput,
 } from './financeiro-document.types';
 import type { RenderedDocument } from '../../../common/export';
 
@@ -730,6 +731,295 @@ export class FinanceiroDocumentRendererService {
 
           this.chromiumRenderer.logRenderMetrics({
             eventName: 'financeiro_export',
+            format: 'pdf',
+            page: 1,
+            pageCount: pdfPageCount,
+            queryMs: options?.queryMs ?? 0,
+            launchMs,
+            renderMs,
+            totalMs: Math.round(performance.now() - startedAt),
+            bufferBytes: buffer.byteLength,
+            rssBeforeMiB,
+          });
+
+          return result;
+        } finally {
+          await page.close().catch(() => undefined);
+        }
+      },
+    );
+  }
+
+  async renderMemberAnnualReceiptPdf(
+    input: MemberAnnualReceiptDocumentInput,
+    options?: FinanceiroRenderOptions,
+  ): Promise<FinanceiroExportResult> {
+    const startedAt = performance.now();
+    const rssBeforeMiB = toMiB(process.memoryUsage().rss);
+    const etag = this.documentCache.computeEtag({
+      kind: 'member_annual_receipt',
+      ...input,
+    });
+    const cached = this.documentCache.get(etag);
+
+    if (this.documentCache.isNotModified(options?.ifNoneMatch, etag)) {
+      const pageCount = cached?.pageCount ?? 1;
+      const totalMs = Math.round(performance.now() - startedAt);
+      this.chromiumRenderer.logCacheHitMetrics({
+        eventName: 'member_annual_receipt_export',
+        format: 'pdf',
+        page: 1,
+        pageCount,
+        queryMs: options?.queryMs ?? 0,
+        totalMs,
+        bufferBytes: 0,
+        rssBeforeMiB,
+        cache: 'etag',
+      });
+      return {
+        kind: 'not-modified',
+        etag,
+        pageCount,
+        notModified: true,
+      };
+    }
+
+    if (cached && cached.kind !== 'batch') {
+      const totalMs = Math.round(performance.now() - startedAt);
+      this.chromiumRenderer.logCacheHitMetrics({
+        eventName: 'member_annual_receipt_export',
+        format: 'pdf',
+        page: 1,
+        pageCount: cached.pageCount,
+        queryMs: options?.queryMs ?? 0,
+        totalMs,
+        bufferBytes: cached.buffer.byteLength,
+        rssBeforeMiB,
+        cache: 'hit',
+      });
+      return cached;
+    }
+
+    return this.chromiumRenderer.runSerialRender(
+      {
+        eventName: 'member_annual_receipt_export',
+        format: 'pdf',
+        pageSelection: 1,
+        queryMs: options?.queryMs ?? 0,
+      },
+      async (browser: Browser, markLaunchMs: () => number) => {
+        const cachedAfterQueue = this.documentCache.get(etag);
+        if (cachedAfterQueue && cachedAfterQueue.kind !== 'batch') {
+          return cachedAfterQueue;
+        }
+
+        const resolvedLogoDataUri = await this.tenantLogo.resolveTenantLogoDataUri(input.logoUrl);
+        const lookupLabsLogoDataUri = this.tenantLogo.getLookupLabsLogoDataUri();
+        const shouldCacheResult = !input.logoUrl?.trim() || resolvedLogoDataUri !== null;
+        const resolvedInput: MemberAnnualReceiptDocumentInput = {
+          ...input,
+          logoUrl: resolvedLogoDataUri,
+        };
+
+        const launchMs = markLaunchMs();
+        const renderStart = performance.now();
+        const page = await browser.newPage({
+          viewport: { width: 794, height: 1123 },
+          deviceScaleFactor: 1,
+        });
+
+        try {
+          const baseStyles = renderBaseDocumentStyles();
+          const receiptStyles = `
+            <style>
+              @page { size: A4 portrait; margin: 10mm 10mm 14mm 10mm; }
+              .receipt-meta-box {
+                display: flex;
+                justify-content: space-between;
+                gap: 16px;
+                padding: 10px 12px;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                background: #f8fafc;
+                margin-bottom: 14px;
+              }
+              .receipt-meta-item {
+                display: flex;
+                flex-direction: column;
+                gap: 2px;
+              }
+              .receipt-meta-label {
+                font-size: 9px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: #64748b;
+              }
+              .receipt-meta-value {
+                font-size: 12px;
+                font-weight: 600;
+                color: #0f172a;
+              }
+              .receipt-summary {
+                margin-top: 14px;
+                display: flex;
+                justify-content: flex-end;
+              }
+              .receipt-summary-box {
+                min-width: 260px;
+                border: 1px solid #cbd5e1;
+                border-radius: 8px;
+                padding: 10px 14px;
+                background: #f8fafc;
+              }
+              .receipt-summary-row {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-size: 11px;
+                color: #475569;
+                margin-bottom: 4px;
+              }
+              .receipt-summary-total {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-size: 13px;
+                font-weight: 700;
+                color: #0f172a;
+                border-top: 1px solid #cbd5e1;
+                padding-top: 6px;
+                margin-top: 6px;
+              }
+              .receipt-empty {
+                padding: 24px 16px;
+                text-align: center;
+                border: 1px dashed #cbd5e1;
+                border-radius: 8px;
+                color: #64748b;
+                font-size: 12px;
+              }
+              .text-right { text-align: right; }
+            </style>
+          `;
+          const head = `<meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';" />${baseStyles}${receiptStyles}`;
+
+          const rowsHtml = resolvedInput.items
+            .map((item) => {
+              const paymentLabel = item.paymentMethod
+                ? (FINANCEIRO_PAYMENT_METHOD_LABELS[item.paymentMethod] ?? item.paymentMethod)
+                : '—';
+              return `
+                <tr>
+                  <td>${escapeHtml(formatFinanceiroDateUtc(item.date))}</td>
+                  <td>${escapeHtml(item.categoryName)}</td>
+                  <td>${escapeHtml(item.description?.trim() || '—')}</td>
+                  <td>${escapeHtml(paymentLabel)}</td>
+                  <td class="text-right">${escapeHtml(formatFinanceiroCurrency(item.amount))}</td>
+                </tr>
+              `;
+            })
+            .join('');
+
+          const tableOrEmptyHtml =
+            resolvedInput.items.length > 0
+              ? `
+                <table>
+                  <thead>
+                    <tr>
+                      <th style="width: 14%;">Data</th>
+                      <th style="width: 24%;">Categoria</th>
+                      <th style="width: 32%;">Descrição</th>
+                      <th style="width: 15%;">Pagamento</th>
+                      <th class="text-right" style="width: 15%;">Valor</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${rowsHtml}
+                  </tbody>
+                </table>
+              `
+              : `<div class="receipt-empty">Nenhuma contribuição confirmada registrada para o ano de ${resolvedInput.year}.</div>`;
+
+          const body = `
+            <div class="doc-container">
+              ${renderDocumentHeader(
+                'COMPROVANTE ANUAL DE CONTRIBUIÇÕES',
+                `Exercício ${resolvedInput.year} · Lançamentos Confirmados`,
+                resolvedInput,
+                lookupLabsLogoDataUri,
+              )}
+              <div class="receipt-meta-box">
+                <div class="receipt-meta-item">
+                  <span class="receipt-meta-label">Contribuinte</span>
+                  <span class="receipt-meta-value">${escapeHtml(resolvedInput.member.name)}</span>
+                </div>
+                ${
+                  resolvedInput.member.email
+                    ? `<div class="receipt-meta-item">
+                        <span class="receipt-meta-label">E-mail</span>
+                        <span class="receipt-meta-value">${escapeHtml(resolvedInput.member.email)}</span>
+                      </div>`
+                    : ''
+                }
+                <div class="receipt-meta-item">
+                  <span class="receipt-meta-label">Ano-Calendário</span>
+                  <span class="receipt-meta-value">${resolvedInput.year}</span>
+                </div>
+              </div>
+              ${tableOrEmptyHtml}
+              <div class="receipt-summary">
+                <div class="receipt-summary-box">
+                  <div class="receipt-summary-row">
+                    <span>Contribuições confirmadas</span>
+                    <span>${resolvedInput.confirmedCount}</span>
+                  </div>
+                  <div class="receipt-summary-total">
+                    <span>Total Confirmado no Ano</span>
+                    <span>${escapeHtml(formatFinanceiroCurrency(resolvedInput.totalAmount))}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+
+          await page.setContent(
+            `<!doctype html><html lang="pt-BR"><head>${head}</head><body>${body}</body></html>`,
+            { waitUntil: 'domcontentloaded' },
+          );
+          await this.chromiumRenderer.waitForImages(page);
+
+          const buffer = await page.pdf({
+            format: 'A4',
+            landscape: false,
+            printBackground: true,
+            preferCSSPageSize: true,
+            displayHeaderFooter: true,
+            headerTemplate: '<div></div>',
+            footerTemplate: renderPdfFooterTemplate(lookupLabsLogoDataUri, {
+              showPageNumbers: true,
+            }),
+            margin: { top: '10mm', right: '10mm', bottom: '14mm', left: '10mm' },
+          });
+
+          const pdfPageCount = countPdfPagesFromBuffer(buffer);
+          const renderMs = Math.round(performance.now() - renderStart);
+          const responseEtag = shouldCacheResult ? etag : undefined;
+          const result: RenderedDocument = {
+            kind: 'single',
+            buffer,
+            mimeType: 'application/pdf',
+            fileName: `comprovante-anual-contribuicoes-${resolvedInput.year}.pdf`,
+            pageCount: pdfPageCount,
+            etag: responseEtag,
+          };
+
+          if (shouldCacheResult) {
+            this.documentCache.set(etag, result, buffer.byteLength);
+          }
+
+          this.chromiumRenderer.logRenderMetrics({
+            eventName: 'member_annual_receipt_export',
             format: 'pdf',
             page: 1,
             pageCount: pdfPageCount,

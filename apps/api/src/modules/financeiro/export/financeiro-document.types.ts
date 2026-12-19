@@ -89,3 +89,28 @@ export type FinanceiroRenderOptions = DocumentRenderOptions;
 export type FinanceiroExportResult =
   | RenderedDocument
   | RenderedNotModifiedDocument;
+
+export interface MemberAnnualReceiptItem {
+  id: string;
+  date: Date | string;
+  categoryName: string;
+  description?: string | null;
+  paymentMethod?: FinancialPaymentMethod | null;
+  amount: number;
+}
+
+export interface MemberAnnualReceiptDocumentInput extends DocumentHeaderInput {
+  tenantId: string;
+  organizationName: string;
+  logoUrl?: string | null;
+  issuedAt?: Date | string | null;
+  year: number;
+  member: {
+    id: string;
+    name: string;
+    email?: string | null;
+  };
+  items: MemberAnnualReceiptItem[];
+  totalAmount: number;
+  confirmedCount: number;
+}

@@ -31,6 +31,7 @@ import { PrimaryActionButton } from "@/components/app/primary-action-button";
 import { Skeleton } from "@/components/app/skeleton";
 import { StatCard } from "@/components/app/stat-card";
 import { useAuthUser } from "@/contexts/auth-user-context";
+import { useDocumentShare } from "@/hooks/use-document-share";
 import { api } from "@/lib/api";
 import {
   PIX_KEY_TYPE_LABELS,
@@ -138,6 +139,17 @@ export default function MinhasContribuicoesPage() {
   const hasLinkedMember = Boolean(user?.membro?.id);
 
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
+  const {
+    exporting,
+    exportError,
+    handleExportPdf,
+  } = useDocumentShare({
+    endpoint: "/api/minhas-contribuicoes/exportacao",
+    filter: { ano: selectedYear },
+    documentTitle: `Comprovante Anual de Contribuições ${selectedYear}`,
+    defaultPdfFileName: `comprovante-anual-contribuicoes-${selectedYear}.pdf`,
+    resetDependencies: [selectedYear],
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
@@ -609,22 +621,39 @@ export default function MinhasContribuicoesPage() {
                     : "Visualização privada das contribuições registradas pela tesouraria em seu nome."}
                 </p>
               </div>
-              <div className="w-full sm:w-40">
-                <SelectField
-                  id="contributions-year"
-                  label="Ano"
-                  hideLabel
-                  value={String(selectedYear)}
-                  onChange={(event) => setSelectedYear(Number(event.target.value))}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="w-full sm:w-40">
+                  <SelectField
+                    id="contributions-year"
+                    label="Ano"
+                    hideLabel
+                    value={String(selectedYear)}
+                    onChange={(event) => setSelectedYear(Number(event.target.value))}
+                  >
+                    {(history?.availableYears ?? [selectedYear]).map((year) => (
+                      <option key={year} value={year}>
+                        Ano {year}
+                      </option>
+                    ))}
+                  </SelectField>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleExportPdf()}
+                  disabled={exporting === "pdf"}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-xs transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {(history?.availableYears ?? [selectedYear]).map((year) => (
-                    <option key={year} value={year}>
-                      Ano {year}
-                    </option>
-                  ))}
-                </SelectField>
+                  <FileText className="h-4 w-4 text-gray-500" />
+                  {exporting === "pdf" ? "Gerando PDF..." : "Comprovante Anual (PDF)"}
+                </button>
               </div>
             </div>
+
+            {exportError ? (
+              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+                {exportError}
+              </div>
+            ) : null}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <StatCard

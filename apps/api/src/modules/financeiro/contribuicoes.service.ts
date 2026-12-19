@@ -37,6 +37,7 @@ import { SupabaseStorageService } from '../../common/storage/supabase-storage.se
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service';
 import { CreateMemberContributionDto } from './dto/create-member-contribution.dto';
+import type { MemberAnnualReceiptDocumentInput } from './export/financeiro-document.types';
 import { generatePixBrCode } from './pix-brcode.util';
 
 const FINANCIAL_RECEIPTS_BUCKET = 'financial-receipts';
@@ -657,6 +658,77 @@ export class ContribuicoesService {
       year: 'numeric',
     }).format(new Date());
     return Number(yearStr) || new Date().getUTCFullYear();
+  }
+
+  async prepareAnnualReceiptExportData(
+    tenantId: string,
+    user: JwtPayload,
+    rawYear?: string,
+  ): Promise<MemberAnnualReceiptDocumentInput> {
+    const member = await this.resolveLinkedMemberOrThrow(tenantId, user, {
+      requireActive: false,
+    });
+
+    const currentYear = this.getCurrentSaoPauloYear();
+    const year = this.parseYear(rawYear, currentYear);
+    const startOfYear = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+    const endOfYear = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+
+    const [tenant, rows] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: {
+          nome: true,
+          logoUrl: true,
+        },
+      }),
+      this.prisma.financialTransaction.findMany({
+        where: {
+          ...this.buildMemberVisibilityWhere(tenantId, member.id),
+          status: FinancialTransactionStatus.CONFIRMED,
+          date: { gte: startOfYear, lte: endOfYear },
+        },
+        orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+        select: {
+          id: true,
+          date: true,
+          amount: true,
+          description: true,
+          paymentMethod: true,
+          category: { select: { name: true } },
+        },
+      }),
+    ]);
+
+    let totalCents = 0;
+    const items = rows.map((row) => {
+      const amount = this.toAmountNumber(row.amount);
+      totalCents += Math.round(amount * 100);
+      return {
+        id: row.id,
+        date: row.date,
+        categoryName: row.category?.name ?? 'Contribuição',
+        description: row.description,
+        paymentMethod: row.paymentMethod,
+        amount,
+      };
+    });
+
+    return {
+      tenantId,
+      organizationName: tenant?.nome ?? 'Igreja',
+      logoUrl: tenant?.logoUrl ?? null,
+      issuedAt: new Date(),
+      year,
+      member: {
+        id: member.id,
+        name: member.nome,
+        email: null,
+      },
+      items,
+      totalAmount: totalCents / 100,
+      confirmedCount: items.length,
+    };
   }
 
   private parseYear(rawYear: string | undefined, fallbackYear: number): number {
