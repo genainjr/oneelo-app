@@ -110,6 +110,7 @@ export default function MembrosVisualizacaoPage() {
     handleExportPdf,
     handleFallbackShare,
     downloadAllFiles,
+    clearPreparedFiles,
   } = useDocumentShare({
     endpoint: '/api/membros/exportacao',
     filter: {
@@ -268,6 +269,7 @@ export default function MembrosVisualizacaoPage() {
         preparedFiles={preparedFiles}
         onShare={handleFallbackShare}
         onDownload={() => void downloadAllFiles()}
+        onClose={clearPreparedFiles}
       />
 
       {exportError && (

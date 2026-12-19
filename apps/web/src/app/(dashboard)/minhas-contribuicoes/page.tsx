@@ -147,6 +147,7 @@ export default function MinhasContribuicoesPage() {
     handleExportPdf,
     handleFallbackShare,
     downloadAllFiles,
+    clearPreparedFiles,
   } = useDocumentShare({
     endpoint: "/api/minhas-contribuicoes/exportacao",
     filter: { ano: selectedYear },
@@ -657,6 +658,7 @@ export default function MinhasContribuicoesPage() {
               preparedFiles={preparedFiles}
               onShare={handleFallbackShare}
               onDownload={() => void downloadAllFiles()}
+              onClose={clearPreparedFiles}
             />
 
             {exportError ? (
