@@ -1,7 +1,6 @@
 'use client';
 
 import { ArrowLeft, Check, Download, FileText, ImageDown, Share2, X } from 'lucide-react';
-import { ModalShell } from '@/components/app/modal-shell';
 import type { PngWeekSelection, WeeklyExportOption } from '@/lib/export-calendar-weeks';
 import type { PreparedFile } from '@/hooks/use-document-share';
 
@@ -190,16 +189,41 @@ export function ExportSharePreparedBanner({
   if (preparedFiles.length === 0) return null;
 
   return (
-    <ModalShell
-      isOpen={preparedFiles.length > 0}
-      onClose={onClose ?? (() => {})}
-      size="sm"
-      title="Arquivo pronto"
-      description="Escolha como deseja baixar ou compartilhar:"
-      icon={<FileText className="h-5 w-5 text-brand" />}
-    >
-      <div className="space-y-4">
-        <ul className="max-h-40 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-700">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-3 sm:items-center sm:p-6">
+      <button
+        type="button"
+        aria-label="Fechar opções de arquivo"
+        className="absolute inset-0 cursor-default"
+        onClick={onClose}
+      />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-prepared-title"
+        className="relative z-10 w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+      >
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 id="export-prepared-title" className="text-lg font-black text-slate-900">
+              Arquivo pronto
+            </h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Escolha como deseja baixar ou compartilhar:
+            </p>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fechar"
+              className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          )}
+        </div>
+
+        <ul className="mb-5 max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-medium text-slate-700">
           {preparedFiles.map((file) => (
             <li key={file.fileName} className="truncate">
               {file.fileName}
@@ -207,26 +231,26 @@ export function ExportSharePreparedBanner({
           ))}
         </ul>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
             onClick={onDownload}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50"
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-900 transition-colors hover:border-brand hover:bg-accent-soft"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-4 w-4 text-brand" />
             Baixar
           </button>
           <button
             type="button"
             onClick={onShare}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-brand-foreground hover:bg-brand-hover"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-brand-foreground transition-colors hover:bg-brand-hover"
           >
             <Share2 className="h-4 w-4" />
             Compartilhar
           </button>
         </div>
-      </div>
-    </ModalShell>
+      </section>
+    </div>
   );
 }
 

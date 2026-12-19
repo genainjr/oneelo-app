@@ -212,6 +212,7 @@ export default function AgendaVisualizacaoPage() {
     handleExportImages,
     handleFallbackShare,
     downloadAllFiles,
+    clearPreparedFiles,
   } = useDocumentShare({
     endpoint: '/api/eventos/exportacao',
     filter,
@@ -319,6 +320,7 @@ export default function AgendaVisualizacaoPage() {
           preparedFiles={preparedFiles}
           onShare={handleFallbackShare}
           onDownload={downloadAllFiles}
+          onClose={clearPreparedFiles}
         />
 
         <ExportShareErrorBanner error={exportError} />

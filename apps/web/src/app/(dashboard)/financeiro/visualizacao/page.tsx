@@ -214,6 +214,7 @@ export default function FinanceiroVisualizacaoPage() {
     handleExportPdf,
     handleFallbackShare,
     downloadAllFiles,
+    clearPreparedFiles,
   } = useDocumentShare({
     endpoint: "/api/financeiro/exportacao",
     filter: exportFilter,
@@ -317,6 +318,7 @@ export default function FinanceiroVisualizacaoPage() {
         preparedFiles={preparedFiles}
         onShare={handleFallbackShare}
         onDownload={downloadAllFiles}
+        onClose={clearPreparedFiles}
       />
 
       <ExportShareErrorBanner error={exportError} />

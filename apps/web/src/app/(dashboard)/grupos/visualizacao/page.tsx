@@ -177,6 +177,7 @@ export default function GruposVisualizacaoPage() {
     handleExportPdf,
     handleFallbackShare,
     downloadAllFiles,
+    clearPreparedFiles,
   } = useDocumentShare({
     endpoint: '/api/grupos/exportacao',
     filter: exportFilter,
@@ -315,6 +316,7 @@ export default function GruposVisualizacaoPage() {
         preparedFiles={preparedFiles}
         onShare={handleFallbackShare}
         onDownload={downloadAllFiles}
+        onClose={clearPreparedFiles}
       />
 
       <ExportShareErrorBanner error={exportError} />
