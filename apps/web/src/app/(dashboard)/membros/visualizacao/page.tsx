@@ -17,7 +17,8 @@ import { api } from '@/lib/api';
 import { formatDate, formatPhone, MINISTRY_ROLE_LABEL, STATUS_MEMBRO_COLOR, STATUS_MEMBRO_LABEL } from '@/lib/utils';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { MembroVisualizacao, Ministerio } from '@/types';
-import { Briefcase, Calendar, PhoneOff, Users } from 'lucide-react';
+import { useDocumentShare } from '@/hooks/use-document-share';
+import { Briefcase, Calendar, FileDown, PhoneOff, Users } from 'lucide-react';
 
 const MESES = [
   { value: '', label: 'Todos' },
@@ -100,6 +101,24 @@ export default function MembrosVisualizacaoPage() {
       .then((data) => setMinisterios(Array.isArray(data) ? data : []))
       .catch(() => setMinisterios([]));
   }, []);
+
+  const {
+    exporting,
+    exportError,
+    handleExportPdf,
+  } = useDocumentShare({
+    endpoint: '/api/membros/exportacao',
+    filter: {
+      nome: filterState.nome || undefined,
+      status: filterState.status || undefined,
+      ministerioId: filterState.ministerioId || undefined,
+      aniversarioMes: filterState.aniversarioMes || undefined,
+      semTelefone: filterState.semTelefone ? 'true' : undefined,
+      ordenacao: filterState.ordenacao,
+    },
+    documentTitle: 'Listagem Oficial de Membros',
+    defaultPdfFileName: 'membros.pdf',
+  });
 
   const sortedMembros = useMemo(() => {
     const arr = [...membros];
@@ -228,7 +247,24 @@ export default function MembrosVisualizacaoPage() {
       <PageHeader
         title="Membros"
         description="Consulte membros, contatos, aniversarios e participacao em ministerios sem abrir o modo de edicao."
+        action={
+          <button
+            type="button"
+            onClick={() => void handleExportPdf()}
+            disabled={exporting !== null || loading}
+            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <FileDown className="h-4 w-4" />
+            {exporting === 'pdf' ? 'Gerando PDF...' : 'Exportar PDF'}
+          </button>
+        }
       />
+
+      {exportError && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {exportError}
+        </div>
+      )}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Ativos" value={stats.ativos} icon={<Users className="w-5 h-5" />} color="emerald" />
