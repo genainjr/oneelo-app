@@ -18,6 +18,7 @@ import { formatDate, formatPhone, MINISTRY_ROLE_LABEL, STATUS_MEMBRO_COLOR, STAT
 import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { MembroVisualizacao, Ministerio } from '@/types';
 import { useDocumentShare } from '@/hooks/use-document-share';
+import { ExportSharePreparedBanner } from '@/components/app/export-share-dialog';
 import { Briefcase, Calendar, FileDown, PhoneOff, Users } from 'lucide-react';
 
 const MESES = [
@@ -105,7 +106,10 @@ export default function MembrosVisualizacaoPage() {
   const {
     exporting,
     exportError,
+    preparedFiles,
     handleExportPdf,
+    handleFallbackShare,
+    downloadAllFiles,
   } = useDocumentShare({
     endpoint: '/api/membros/exportacao',
     filter: {
@@ -258,6 +262,12 @@ export default function MembrosVisualizacaoPage() {
             {exporting === 'pdf' ? 'Gerando PDF...' : 'Exportar PDF'}
           </button>
         }
+      />
+
+      <ExportSharePreparedBanner
+        preparedFiles={preparedFiles}
+        onShare={handleFallbackShare}
+        onDownload={() => void downloadAllFiles()}
       />
 
       {exportError && (

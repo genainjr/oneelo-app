@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { ModalShell } from '@/components/app/modal-shell';
 import { Copy, Check, QrCode, Download, ExternalLink, Sparkles, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
+import { downloadFile } from '@/hooks/use-document-share';
 import type { AdminWebsiteConfigResponse } from '@/lib/api-website';
 
 interface JoinLinkCardProps {
@@ -94,14 +95,22 @@ export function JoinLinkCard({
     }
   }
 
-  function handleDownloadQr() {
+  async function handleDownloadQr() {
     if (!qrDataUrl) return;
-    const a = document.createElement('a');
-    a.href = qrDataUrl;
-    a.download = `qrcode-recepcao-${slug || 'igreja'}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    try {
+      const response = await fetch(qrDataUrl);
+      const blob = await response.blob();
+      downloadFile(blob, `qrcode-recepcao-${slug || 'igreja'}.png`);
+    } catch {
+      const a = document.createElement('a');
+      a.href = qrDataUrl;
+      a.download = `qrcode-recepcao-${slug || 'igreja'}.png`;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
   }
 
   if (!slug) return null;
