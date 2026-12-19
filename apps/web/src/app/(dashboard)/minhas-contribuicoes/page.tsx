@@ -32,6 +32,7 @@ import { Skeleton } from "@/components/app/skeleton";
 import { StatCard } from "@/components/app/stat-card";
 import { useAuthUser } from "@/contexts/auth-user-context";
 import { useDocumentShare } from "@/hooks/use-document-share";
+import { ExportSharePreparedBanner } from "@/components/app/export-share-dialog";
 import { api } from "@/lib/api";
 import {
   PIX_KEY_TYPE_LABELS,
@@ -142,7 +143,10 @@ export default function MinhasContribuicoesPage() {
   const {
     exporting,
     exportError,
+    preparedFiles,
     handleExportPdf,
+    handleFallbackShare,
+    downloadAllFiles,
   } = useDocumentShare({
     endpoint: "/api/minhas-contribuicoes/exportacao",
     filter: { ano: selectedYear },
@@ -648,6 +652,12 @@ export default function MinhasContribuicoesPage() {
                 </button>
               </div>
             </div>
+
+            <ExportSharePreparedBanner
+              preparedFiles={preparedFiles}
+              onShare={handleFallbackShare}
+              onDownload={() => void downloadAllFiles()}
+            />
 
             {exportError ? (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
