@@ -192,6 +192,7 @@ export default function EscalasVisualizacaoPage() {
     handleExportImages,
     handleFallbackShare,
     downloadAllFiles,
+    clearPreparedFiles,
   } = useDocumentShare({
     endpoint: '/api/escalas/exportacao',
     filter,
@@ -270,6 +271,7 @@ export default function EscalasVisualizacaoPage() {
         preparedFiles={preparedFiles}
         onShare={handleFallbackShare}
         onDownload={downloadAllFiles}
+        onClose={clearPreparedFiles}
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
