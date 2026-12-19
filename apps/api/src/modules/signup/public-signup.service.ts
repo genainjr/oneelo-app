@@ -372,6 +372,15 @@ export class PublicSignupService {
       ip,
     );
 
+    void this.authService
+      .sendWelcomeEmail({
+        to: created.adminUser.email,
+        nome: created.adminUser.nome,
+        role: 'ADMIN',
+        tenant: created.tenant,
+      })
+      .catch(() => undefined);
+
     return {
       message: 'Igreja criada com sucesso! Bem-vindo à One Elo.',
       ...session,
