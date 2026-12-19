@@ -27,6 +27,12 @@ import { buildMemberImportTemplateBuffer } from './import/member-template.builde
 import { CreateMembroDto } from './dto/create-membro.dto';
 import { UpdateMembroDto } from './dto/update-membro.dto';
 import { FilterMembrosDto } from './dto/filter-membros.dto';
+import { performance } from 'node:perf_hooks';
+import { ExportMembrosDto } from './dto/export-membros.dto';
+import {
+  ExportServiceUnavailableException,
+  MembrosDocumentRendererService,
+} from './export/membros-document-renderer.service';
 import { FilterMembrosVisualizacaoDto } from './dto/filter-membros-visualizacao.dto';
 import { BulkTagMembrosDto } from './dto/bulk-tag-membros.dto';
 import { ConfirmImportDto } from './dto/import-membros.dto';
@@ -45,6 +51,8 @@ export class MembrosController {
     private readonly memberImportService: MemberImportService,
     @Optional()
     private readonly planEnforcement?: PlanEnforcementService,
+    @Optional()
+    private readonly documentRenderer?: MembrosDocumentRendererService,
   ) {}
 
   @Post()
@@ -75,6 +83,58 @@ export class MembrosController {
     const tenantId = req['tenantId'] as string;
     const user = req['user'] as JwtPayload;
     return this.membrosService.findAniversariantes(tenantId, query, user);
+  }
+
+  @Get('exportacao')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  async exportPdf(
+    @Query() query: ExportMembrosDto,
+    @CurrentUser() user: JwtPayload,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const tenantId = req['tenantId'] as string;
+
+    if (!this.documentRenderer) {
+      throw new BadRequestException('Serviço de exportação PDF indisponível.');
+    }
+
+    const rawIfNoneMatch = req.headers['if-none-match'];
+    const ifNoneMatch = Array.isArray(rawIfNoneMatch)
+      ? rawIfNoneMatch.join(', ')
+      : rawIfNoneMatch;
+
+    try {
+      const queryStart = performance.now();
+      const input = await this.membrosService.preparePdfExportData(tenantId, user, query);
+      const queryMs = Math.round(performance.now() - queryStart);
+      const document = await this.documentRenderer.renderPdf(input, {
+        ifNoneMatch,
+        queryMs,
+      });
+
+      res.setHeader('X-Document-Page-Count', String(document.pageCount));
+      if (document.etag) {
+        res.setHeader('ETag', document.etag);
+        res.setHeader('Cache-Control', 'private, max-age=0, must-revalidate');
+      }
+
+      if (document.notModified) {
+        return res.status(304).end();
+      }
+
+      res.setHeader('Content-Type', document.mimeType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${document.fileName}"`,
+      );
+      return res.send(document.buffer);
+    } catch (error) {
+      if (error instanceof ExportServiceUnavailableException) {
+        res.setHeader('Retry-After', String(error.retryAfterSeconds));
+      }
+      throw error;
+    }
   }
 
   @Post('bulk-tag')

@@ -15,6 +15,8 @@ import { CreateMembroDto } from './dto/create-membro.dto';
 import { UpdateMembroDto } from './dto/update-membro.dto';
 import { FilterMembrosDto } from './dto/filter-membros.dto';
 import { FilterMembrosVisualizacaoDto } from './dto/filter-membros-visualizacao.dto';
+import { ExportMembrosDto } from './dto/export-membros.dto';
+import type { MembrosDocumentInput } from './export/membros-document.types';
 import { BulkTagMembrosDto } from './dto/bulk-tag-membros.dto';
 import { PromoteVisitanteDto } from './dto/promote-visitante.dto';
 import { CreateMembroUserDto } from './dto/create-membro-user.dto';
@@ -409,6 +411,74 @@ export class MembrosService {
       membros.filter((membro) => membro.dataNascimento),
       'dataNascimento',
     );
+  }
+
+  async preparePdfExportData(
+    tenantId: string,
+    user: JwtPayload,
+    query: ExportMembrosDto,
+  ): Promise<MembrosDocumentInput> {
+    const [membros, tenant, ministerio] = await Promise.all([
+      this.findVisualizacao(tenantId, query, user),
+      this.prisma.client.tenant.findUnique({
+        where: { id: tenantId },
+        select: { nome: true, logoUrl: true, cidade: true, estado: true },
+      }),
+      query.ministerioId
+        ? this.prisma.client.ministerio.findFirst({
+            where: { id: query.ministerioId, tenantId },
+            select: { nome: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const currentMonth = new Date().getUTCMonth() + 1;
+    const isAdminOrStaff = user.role === Role.ADMIN || user.role === Role.STAFF;
+    const rows = membros as any[];
+
+    return {
+      tenantId,
+      organizationName: tenant?.nome ?? 'Igreja',
+      logoUrl: tenant?.logoUrl ?? null,
+      cidade: tenant?.cidade ?? null,
+      estado: tenant?.estado ?? null,
+      periodLabel: '',
+      issuedAt: new Date(),
+      isAdminOrStaff,
+      filters: {
+        nome: query.nome,
+        status: query.status,
+        ministerioNome: ministerio?.nome ?? undefined,
+        aniversarioMes: query.aniversarioMes,
+        semTelefone: query.semTelefone === 'true',
+        tags: query.tags,
+        ordenacao: query.ordenacao,
+      },
+      summary: {
+        total: rows.length,
+        ativos: rows.filter((m) => m.status === StatusMembro.ATIVO).length,
+        comMinisterio: rows.filter((m) => (m.ministerios?.length ?? 0) > 0).length,
+        aniversariantes: rows.filter(
+          (m) => m.dataNascimento && new Date(m.dataNascimento).getUTCMonth() + 1 === currentMonth,
+        ).length,
+        semTelefone: rows.filter((m) => !m.whatsapp).length,
+      },
+      membros: rows.map((m) => ({
+        id: m.id,
+        nome: m.nome,
+        status: m.status,
+        whatsapp: m.whatsapp ?? null,
+        email: m.email ?? null,
+        dataNascimento: m.dataNascimento ?? null,
+        tags: (m.tags ?? [])
+          .map((t: any) => t?.tag?.nome)
+          .filter((name: unknown): name is string => typeof name === 'string' && name.length > 0),
+        ministerios: (m.ministerios ?? []).map((min: any) => ({
+          nome: min?.ministerio?.nome ?? '',
+          role: min?.role ?? 'MEMBRO',
+        })),
+      })),
+    };
   }
 
   async update(
