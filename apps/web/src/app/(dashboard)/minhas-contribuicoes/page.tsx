@@ -13,6 +13,7 @@ import {
   FileText,
   HeartHandshake,
   Info,
+  LoaderCircle,
   QrCode,
   RotateCcw,
   Trash2,
@@ -646,10 +647,14 @@ export default function MinhasContribuicoesPage() {
                   type="button"
                   onClick={() => void handleExportPdf()}
                   disabled={exporting === "pdf"}
-                  className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 text-sm font-semibold text-gray-700 shadow-xs transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground shadow-xs transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <FileText className="h-4 w-4 text-gray-500" />
-                  {exporting === "pdf" ? "Gerando PDF..." : "Comprovante Anual (PDF)"}
+                  {exporting === "pdf" ? (
+                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileText className="h-4 w-4" />
+                  )}
+                  <span>{exporting === "pdf" ? "Gerando PDF..." : "Comprovante Anual (PDF)"}</span>
                 </button>
               </div>
             </div>
