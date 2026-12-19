@@ -830,6 +830,7 @@ export class FinanceiroDocumentRendererService {
 
         try {
           const baseStyles = renderBaseDocumentStyles();
+          const financeiroStyles = renderFinanceiroStyles();
           const receiptStyles = `
             <style>
               @page { size: A4 portrait; margin: 10mm 10mm 14mm 10mm; }
@@ -902,7 +903,7 @@ export class FinanceiroDocumentRendererService {
               .text-right { text-align: right; }
             </style>
           `;
-          const head = `<meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';" />${baseStyles}${receiptStyles}`;
+          const head = `<meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline';" />${baseStyles}${financeiroStyles}${receiptStyles}`;
 
           const rowsHtml = resolvedInput.items
             .map((item) => {
@@ -924,14 +925,21 @@ export class FinanceiroDocumentRendererService {
           const tableOrEmptyHtml =
             resolvedInput.items.length > 0
               ? `
-                <table>
+                <table class="fin-table">
+                  <colgroup>
+                    <col style="width:14%" />
+                    <col style="width:24%" />
+                    <col style="width:32%" />
+                    <col style="width:15%" />
+                    <col style="width:15%" />
+                  </colgroup>
                   <thead>
                     <tr>
-                      <th style="width: 14%;">Data</th>
-                      <th style="width: 24%;">Categoria</th>
-                      <th style="width: 32%;">Descrição</th>
-                      <th style="width: 15%;">Pagamento</th>
-                      <th class="text-right" style="width: 15%;">Valor</th>
+                      <th>Data</th>
+                      <th>Categoria</th>
+                      <th>Descrição</th>
+                      <th>Pagamento</th>
+                      <th class="text-right">Valor</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -942,13 +950,16 @@ export class FinanceiroDocumentRendererService {
               : `<div class="receipt-empty">Nenhuma contribuição confirmada registrada para o ano de ${resolvedInput.year}.</div>`;
 
           const body = `
-            <div class="doc-container">
+            <div class="financeiro-pdf-document">
               ${renderDocumentHeader(
-                'COMPROVANTE ANUAL DE CONTRIBUIÇÕES',
-                `Exercício ${resolvedInput.year} · Lançamentos Confirmados`,
+                'Comprovante Anual de Contribuições',
+                '',
                 resolvedInput,
                 lookupLabsLogoDataUri,
-                { includeBrand: false },
+                {
+                  includeBrand: false,
+                  issuedAt: resolvedInput.issuedAt,
+                },
               )}
               <div class="receipt-meta-box">
                 <div class="receipt-meta-item">
