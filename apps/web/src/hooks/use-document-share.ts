@@ -43,10 +43,12 @@ export function downloadFile(blob: Blob, fileName: string) {
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
+  link.rel = 'noopener';
+  link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export function formatExportErrorMessage(err: unknown, fallbackMessage: string): string {
@@ -236,9 +238,7 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
     try {
       const prepared = await fetchPdfExport();
       setExporting(null);
-      if ((await handleSharePreparedFiles(prepared, { silent: true })) === 'failed') {
-        setPreparedFiles(prepared);
-      }
+      await handleSharePreparedFiles(prepared);
     } catch (err) {
       setExportError(formatExportErrorMessage(err, 'Não foi possível exportar o PDF.'));
     } finally {
@@ -254,9 +254,7 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
     try {
       const prepared = await fetchPngExport(selection);
       setExporting(null);
-      if ((await handleSharePreparedFiles(prepared, { silent: true })) === 'failed') {
-        setPreparedFiles(prepared);
-      }
+      await handleSharePreparedFiles(prepared);
     } catch (err) {
       setExportError(formatExportErrorMessage(err, 'Não foi possível exportar as imagens.'));
     } finally {

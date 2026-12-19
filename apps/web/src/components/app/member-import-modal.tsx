@@ -113,10 +113,12 @@ export function MemberImportModal({ isOpen, onClose, onSuccess }: MemberImportMo
       const a = document.createElement('a');
       a.href = blobUrl;
       a.download = res.fileName || 'modelo-importacao-membros-oneelo.xlsx';
+      a.rel = 'noopener';
+      a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
     } catch (err: any) {
       setError(err?.message || 'Falha ao baixar planilha modelo.');
     } finally {
