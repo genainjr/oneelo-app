@@ -238,7 +238,7 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
     try {
       const prepared = await fetchPdfExport();
       setExporting(null);
-      await handleSharePreparedFiles(prepared);
+      setPreparedFiles(prepared);
     } catch (err) {
       setExportError(formatExportErrorMessage(err, 'Não foi possível exportar o PDF.'));
     } finally {
@@ -254,7 +254,7 @@ export function useDocumentShare<TFilter extends Record<string, any>>({
     try {
       const prepared = await fetchPngExport(selection);
       setExporting(null);
-      await handleSharePreparedFiles(prepared);
+      setPreparedFiles(prepared);
     } catch (err) {
       setExportError(formatExportErrorMessage(err, 'Não foi possível exportar as imagens.'));
     } finally {
