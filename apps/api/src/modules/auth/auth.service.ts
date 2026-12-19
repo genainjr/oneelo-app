@@ -34,6 +34,7 @@ import { ResetPasswordDto } from './dto/reset-password.dto';
 import { AdminPasswordRecoveryDto } from './dto/admin-password-recovery.dto';
 import {
   buildPasswordResetLink,
+  buildTenantAccessLink,
   type PasswordResetLinkTenant,
 } from './password-reset-link';
 import { resolveNormalizedTenantTheme } from './tenant-theme.constants';
@@ -560,6 +561,13 @@ export class AuthService {
         ipAddress: ip,
       },
     });
+
+    void this.sendWelcomeEmail({
+      to: activatedUser.email,
+      nome: activatedUser.nome,
+      role: 'MEMBER',
+      tenant: activatedUser.tenant,
+    }).catch(() => undefined);
 
     return this.createSessionForUser(activatedUser, ip);
   }
@@ -2469,12 +2477,17 @@ export class AuthService {
     );
   }
 
-  private async sendPasswordResetEmail(params: {
+  private async sendResendEmail(params: {
     to: string;
     nome: string;
-    resetLink: string;
+    subject: string;
+    bodyHtml: string;
+    ctaLabel: string;
+    ctaUrl: string;
+    footerNoteHtml?: string;
     tenantNome?: string | null;
     logoUrl?: string | null;
+    devLogContext: string;
   }): Promise<boolean> {
     const resendApiKey = this.configService.get<string>('RESEND_API_KEY')?.trim();
     const fromEmail =
@@ -2489,7 +2502,7 @@ export class AuthService {
 
     if (!resendApiKey) {
       this.passwordResetLogger.log(
-        `[DEV/NO-PROVIDER] Link de redefinição para ${params.to} (${churchLabel}): ${params.resetLink}`,
+        `[DEV/NO-PROVIDER] ${params.devLogContext} para ${params.to} (${churchLabel}): ${params.ctaUrl}`,
       );
       return false;
     }
@@ -2504,21 +2517,20 @@ export class AuthService {
         body: JSON.stringify({
           from: fromEmail,
           to: [params.to],
-          subject: `Redefinição de senha · ${churchLabel}`,
+          subject: params.subject,
           html: `
             <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; color: #0f172a;">
               <div style="padding-bottom: 16px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; text-align: left;">
                 <img src="${headerLogoUrl}" alt="${churchLabel}" style="max-height: 56px; max-width: 180px; border-radius: 10px; object-fit: contain;" />
               </div>
               <h2>Olá, ${params.nome}!</h2>
-              <p>Recebemos uma solicitação para redefinir sua senha de acesso em <strong>${churchLabel}</strong>.</p>
-              <p>Clique no botão abaixo para criar uma nova senha. Este link expira em <strong>30 minutos</strong>.</p>
+              ${params.bodyHtml}
               <p style="margin: 24px 0;">
-                <a href="${params.resetLink}" style="background-color: #1d4ed8; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">
-                  Redefinir minha senha
+                <a href="${params.ctaUrl}" style="background-color: #1d4ed8; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: 600;">
+                  ${params.ctaLabel}
                 </a>
               </p>
-              <p style="font-size: 13px; color: #64748b;">Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.</p>
+              ${params.footerNoteHtml ?? ''}
               <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 24px 0 12px;" />
               <p style="font-size: 12px; color: #94a3b8; text-align: center; margin: 0;">
                 Enviado por One Elo • Sistema de Gestão para Igrejas
@@ -2530,7 +2542,7 @@ export class AuthService {
 
       if (!response.ok) {
         this.passwordResetLogger.warn(
-          `Falha ao enviar e-mail de redefinição para ${params.to}: HTTP ${response.status}`,
+          `Falha ao enviar ${params.devLogContext} para ${params.to}: HTTP ${response.status}`,
         );
         return false;
       }
@@ -2538,10 +2550,98 @@ export class AuthService {
       return true;
     } catch (error) {
       this.passwordResetLogger.warn(
-        `Erro ao enviar e-mail de redefinição para ${params.to}: ${error instanceof Error ? error.message : String(error)}`,
+        `Erro ao enviar ${params.devLogContext} para ${params.to}: ${error instanceof Error ? error.message : String(error)}`,
       );
       return false;
     }
+  }
+
+  async sendWelcomeEmail(params: {
+    to?: string | null;
+    nome: string;
+    role: 'ADMIN' | 'MEMBER';
+    tenant?: {
+      nome?: string | null;
+      logoUrl?: string | null;
+      slug?: string | null;
+      customDomain?: string | null;
+      customDomainVerifiedAt?: Date | null;
+    } | null;
+  }): Promise<boolean> {
+    const to = params.to?.trim();
+    if (!to) {
+      return false;
+    }
+
+    const churchLabel = params.tenant?.nome?.trim() || 'One Elo';
+    const accessLink = buildTenantAccessLink(
+      params.role === 'ADMIN' ? '/' : '/membro',
+      this.configService.get<string>('CORS_ORIGINS'),
+      this.configService.get<string>('NODE_ENV'),
+      params.tenant,
+    );
+
+    if (params.role === 'ADMIN') {
+      return this.sendResendEmail({
+        to,
+        nome: params.nome,
+        subject: `Bem-vindo à One Elo · ${churchLabel}`,
+        bodyHtml: `
+          <p>Sua igreja <strong>${churchLabel}</strong> foi cadastrada com sucesso na One Elo!</p>
+          <p>Seu painel administrativo já está pronto para configurar membros, ministérios, escalas, eventos e muito mais.</p>
+        `,
+        ctaLabel: 'Acessar painel da igreja',
+        ctaUrl: accessLink,
+        footerNoteHtml:
+          '<p style="font-size: 13px; color: #64748b;">Guarde este link para acessar o painel da sua igreja sempre que precisar.</p>',
+        tenantNome: params.tenant?.nome,
+        logoUrl: params.tenant?.logoUrl,
+        devLogContext: 'e-mail de boas-vindas (admin)',
+      });
+    }
+
+    return this.sendResendEmail({
+      to,
+      nome: params.nome,
+      subject: `Bem-vindo(a) à ${churchLabel}!`,
+      bodyHtml: `
+        <p>Sua conta em <strong>${churchLabel}</strong> foi ativada com sucesso.</p>
+        <p>Agora você já pode acessar a Área de Membros para acompanhar avisos, eventos, escalas e sua jornada na igreja.</p>
+      `,
+      ctaLabel: 'Acessar Área de Membros',
+      ctaUrl: accessLink,
+      footerNoteHtml:
+        '<p style="font-size: 13px; color: #64748b;">Se você tiver qualquer dúvida, procure a secretaria ou liderança da sua igreja.</p>',
+      tenantNome: params.tenant?.nome,
+      logoUrl: params.tenant?.logoUrl,
+      devLogContext: 'e-mail de boas-vindas (membro)',
+    });
+  }
+
+  private async sendPasswordResetEmail(params: {
+    to: string;
+    nome: string;
+    resetLink: string;
+    tenantNome?: string | null;
+    logoUrl?: string | null;
+  }): Promise<boolean> {
+    const churchLabel = params.tenantNome?.trim() || 'One Elo';
+    return this.sendResendEmail({
+      to: params.to,
+      nome: params.nome,
+      subject: `Redefinição de senha · ${churchLabel}`,
+      bodyHtml: `
+        <p>Recebemos uma solicitação para redefinir sua senha de acesso em <strong>${churchLabel}</strong>.</p>
+        <p>Clique no botão abaixo para criar uma nova senha. Este link expira em <strong>30 minutos</strong>.</p>
+      `,
+      ctaLabel: 'Redefinir minha senha',
+      ctaUrl: params.resetLink,
+      footerNoteHtml:
+        '<p style="font-size: 13px; color: #64748b;">Se você não solicitou esta alteração, pode ignorar este e-mail com segurança.</p>',
+      tenantNome: params.tenantNome,
+      logoUrl: params.logoUrl,
+      devLogContext: 'Link de redefinição',
+    });
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {

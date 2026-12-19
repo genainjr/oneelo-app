@@ -7,18 +7,19 @@ export type PasswordResetLinkTenant = {
   customDomainVerifiedAt?: Date | null;
 };
 
-export function buildPasswordResetLink(
-  token: string,
+export function buildTenantAccessLink(
+  path: string,
   configuredOrigins?: string,
   nodeEnv?: string,
   tenant?: PasswordResetLinkTenant | null,
 ) {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const customDomain = tenant?.customDomain?.trim();
   if (customDomain && tenant?.customDomainVerifiedAt) {
     const normalizedDomain = customDomain
       .replace(/^https?:\/\//i, '')
       .replace(/\/+$/, '');
-    return `https://${normalizedDomain}/reset-password/${token}`;
+    return `https://${normalizedDomain}${normalizedPath}`;
   }
 
   const configuredFrontendUrl = configuredOrigins
@@ -34,8 +35,22 @@ export function buildPasswordResetLink(
 
   const slug = tenant?.slug?.trim();
   if (slug) {
-    return `${frontendUrl}/reset-password/${token}?igreja=${encodeURIComponent(slug)}`;
+    return `${frontendUrl}${normalizedPath}?igreja=${encodeURIComponent(slug)}`;
   }
 
-  return `${frontendUrl}/reset-password/${token}`;
+  return `${frontendUrl}${normalizedPath}`;
+}
+
+export function buildPasswordResetLink(
+  token: string,
+  configuredOrigins?: string,
+  nodeEnv?: string,
+  tenant?: PasswordResetLinkTenant | null,
+) {
+  return buildTenantAccessLink(
+    `/reset-password/${token}`,
+    configuredOrigins,
+    nodeEnv,
+    tenant,
+  );
 }
