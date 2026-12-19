@@ -948,6 +948,7 @@ export class FinanceiroDocumentRendererService {
                 `Exercício ${resolvedInput.year} · Lançamentos Confirmados`,
                 resolvedInput,
                 lookupLabsLogoDataUri,
+                { includeBrand: false },
               )}
               <div class="receipt-meta-box">
                 <div class="receipt-meta-item">
