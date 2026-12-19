@@ -234,19 +234,19 @@ export function ExportSharePreparedBanner({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={onDownload}
-            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-900 transition-colors hover:border-brand hover:bg-accent-soft"
-          >
-            <Download className="h-4 w-4 text-brand" />
-            Baixar
-          </button>
-          <button
-            type="button"
             onClick={onShare}
             className="flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-brand-foreground transition-colors hover:bg-brand-hover"
           >
             <Share2 className="h-4 w-4" />
             Compartilhar
+          </button>
+          <button
+            type="button"
+            onClick={onDownload}
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-900 transition-colors hover:border-brand hover:bg-accent-soft"
+          >
+            <Download className="h-4 w-4 text-brand" />
+            Baixar
           </button>
         </div>
       </section>
