@@ -422,7 +422,7 @@ export class MembrosService {
       this.findVisualizacao(tenantId, query, user),
       this.prisma.client.tenant.findUnique({
         where: { id: tenantId },
-        select: { nome: true, logoUrl: true, cidade: true, estado: true },
+        select: { nome: true, logoUrl: true },
       }),
       query.ministerioId
         ? this.prisma.client.ministerio.findFirst({
