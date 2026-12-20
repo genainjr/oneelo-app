@@ -116,9 +116,9 @@ describe('MembrosController Export Integration (GET /membros/exportacao)', () =>
     await app?.close();
   });
 
-  it('returns 200 OK with application/pdf for GET /membros/exportacao?formato=pdf&_t=123', async () => {
+  it('returns 200 OK with application/pdf for GET /membros/exportacao?ordenacao=nome&formato=pdf&_t=1797738831827', async () => {
     const res = await request(app.getHttpServer())
-      .get('/membros/exportacao?formato=pdf&_t=123')
+      .get('/membros/exportacao?ordenacao=nome&formato=pdf&_t=1797738831827')
       .expect(200);
 
     expect(res.headers['content-type']).toContain('application/pdf');
