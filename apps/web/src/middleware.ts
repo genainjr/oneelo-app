@@ -67,7 +67,6 @@ async function resolveSlugForCustomDomain(hostname: string): Promise<string | nu
 
 const PUBLIC_PATHS = [
   '/',
-  '/prototipo-app',
   '/signup',
   '/terms',
   '/privacy',
