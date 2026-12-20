@@ -536,7 +536,7 @@ export class SolicitacoesCadastroService {
     ip?: string,
   ) {
     // Executa atomicamente em transação com claim da ficha pendente
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const solicitacao = await tx.solicitacaoCadastroMembro.findFirst({
         where: { id, tenantId },
       });
@@ -1040,5 +1040,26 @@ export class SolicitacoesCadastroService {
         userAccessOutcome: 'CREATED' as UserAccessOutcome,
       };
     });
+
+    if (
+      result.activationLink &&
+      result.user?.email &&
+      this.authService?.sendActivationEmail
+    ) {
+      const tenant = await this.prisma.tenant?.findUnique({
+        where: { id: tenantId },
+        select: { nome: true, logoUrl: true },
+      });
+      void this.authService
+        .sendActivationEmail({
+          to: result.user.email,
+          nome: result.user.nome,
+          activationLink: result.activationLink,
+          tenant,
+        })
+        .catch(() => undefined);
+    }
+
+    return result;
   }
 }
