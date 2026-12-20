@@ -50,10 +50,6 @@ interface EscalaGridProps {
   canManage: boolean;
   onAddMembro: (diaId: string, membroId: string, funcaoId: string) => Promise<void>;
   onRemoveMembro: (itemId: string) => Promise<void>;
-  onUpdateItemStatus?: (
-    itemId: string,
-    statusConfirmacao: 'PENDENTE' | 'CONFIRMADO' | 'RECUSADO',
-  ) => Promise<void>;
   onAddDia: (data: string, titulo?: string) => Promise<void>;
   onUpdateDiaEvento: (diaId: string, eventoId: string | null) => Promise<void>;
   getEventosElegiveis: (params: {
@@ -150,7 +146,6 @@ export function EscalaGrid({
   canManage,
   onAddMembro,
   onRemoveMembro,
-  onUpdateItemStatus,
   onAddDia,
   onUpdateDiaEvento,
   getEventosElegiveis,
@@ -655,42 +650,16 @@ export function EscalaGrid({
                                   {item.membro?.nome || '-'}
                                 </span>
                                 {canManage && (
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    {item.statusConfirmacao === 'RECUSADO' && onUpdateItemStatus && (
-                                      <>
-                                        <button
-                                          type="button"
-                                          disabled={removingItemIds.has(item.id)}
-                                          onClick={() => onUpdateItemStatus(item.id, 'CONFIRMADO')}
-                                          title="Reverter recusa para Confirmado"
-                                          aria-label="Reverter recusa para Confirmado"
-                                          className="inline-flex h-6 px-1.5 items-center justify-center rounded-md border border-emerald-200 bg-white text-[10px] font-bold text-emerald-700 transition-all hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                        >
-                                          Confirmar
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={removingItemIds.has(item.id)}
-                                          onClick={() => onUpdateItemStatus(item.id, 'PENDENTE')}
-                                          title="Reverter recusa para Pendente"
-                                          aria-label="Reverter recusa para Pendente"
-                                          className="inline-flex h-6 px-1.5 items-center justify-center rounded-md border border-amber-200 bg-white text-[10px] font-bold text-amber-700 transition-all hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"
-                                        >
-                                          Pendente
-                                        </button>
-                                      </>
-                                    )}
-                                    <button
-                                      type="button"
-                                      disabled={removingItemIds.has(item.id)}
-                                      onClick={() => handleRemoveMembroClick(item.id)}
-                                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-red-100 bg-white text-red-300 opacity-70 transition-all hover:bg-red-50 hover:text-red-600 hover:opacity-100 group-hover/item:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-40"
-                                    >
-                                      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                      </svg>
-                                    </button>
-                                  </div>
+                                  <button
+                                    type="button"
+                                    disabled={removingItemIds.has(item.id)}
+                                    onClick={() => handleRemoveMembroClick(item.id)}
+                                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-red-100 bg-white text-red-300 opacity-70 transition-all hover:bg-red-50 hover:text-red-600 hover:opacity-100 group-hover/item:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 disabled:cursor-not-allowed disabled:opacity-40"
+                                  >
+                                    <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  </button>
                                 )}
                               </div>
                             ))}
