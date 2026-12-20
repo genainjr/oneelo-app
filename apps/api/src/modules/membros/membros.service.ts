@@ -687,7 +687,7 @@ export class MembrosService {
   ) {
     const criarAcesso = dto.criarAcesso !== false;
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const tenant = await tx.tenant.findUnique({
         where: { id: tenantId },
       });
@@ -827,6 +827,23 @@ export class MembrosService {
         activationLink: userResult.activationLink,
       };
     });
+
+    if (result.activationLink && result.user?.email && this.authService?.sendActivationEmail) {
+      const tenant = await this.prisma.tenant?.findUnique({
+        where: { id: tenantId },
+        select: { nome: true, logoUrl: true },
+      });
+      void this.authService
+        .sendActivationEmail({
+          to: result.user.email,
+          nome: result.user.nome,
+          activationLink: result.activationLink,
+          tenant,
+        })
+        .catch(() => undefined);
+    }
+
+    return result;
   }
 
   async createUserForMember(
@@ -836,7 +853,7 @@ export class MembrosService {
     actorId?: string,
     ip?: string,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const membro = await tx.membro.findFirst({
         where: { id, tenantId, deletedAt: null },
         include: {
@@ -943,6 +960,23 @@ export class MembrosService {
         activationLink: userResult.activationLink,
       };
     });
+
+    if (result.activationLink && result.user?.email && this.authService?.sendActivationEmail) {
+      const tenant = await this.prisma.tenant?.findUnique({
+        where: { id: tenantId },
+        select: { nome: true, logoUrl: true },
+      });
+      void this.authService
+        .sendActivationEmail({
+          to: result.user.email,
+          nome: result.user.nome,
+          activationLink: result.activationLink,
+          tenant,
+        })
+        .catch(() => undefined);
+    }
+
+    return result;
   }
 
   /**

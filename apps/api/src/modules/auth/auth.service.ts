@@ -2618,6 +2618,39 @@ export class AuthService {
     });
   }
 
+  async sendActivationEmail(params: {
+    to?: string | null;
+    nome: string;
+    activationLink: string;
+    tenant?: {
+      nome?: string | null;
+      logoUrl?: string | null;
+    } | null;
+  }): Promise<boolean> {
+    const to = params.to?.trim();
+    if (!to) {
+      return false;
+    }
+
+    const churchLabel = params.tenant?.nome?.trim() || 'One Elo';
+    return this.sendResendEmail({
+      to,
+      nome: params.nome,
+      subject: `Ative sua conta · ${churchLabel}`,
+      bodyHtml: `
+        <p>Você recebeu um convite para acessar o sistema de <strong>${churchLabel}</strong>.</p>
+        <p>Clique no botão abaixo para definir sua senha e ativar sua conta.</p>
+      `,
+      ctaLabel: 'Ativar minha conta',
+      ctaUrl: params.activationLink,
+      footerNoteHtml:
+        '<p style="font-size: 13px; color: #64748b;">Se você não esperava este convite, pode ignorar este e-mail com segurança.</p>',
+      tenantNome: params.tenant?.nome,
+      logoUrl: params.tenant?.logoUrl,
+      devLogContext: 'e-mail de ativação de conta',
+    });
+  }
+
   private async sendPasswordResetEmail(params: {
     to: string;
     nome: string;
