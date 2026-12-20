@@ -17,7 +17,9 @@ import { api } from '@/lib/api';
 import { formatDate, formatPhone, MINISTRY_ROLE_LABEL, STATUS_MEMBRO_COLOR, STATUS_MEMBRO_LABEL } from '@/lib/utils';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
 import { MembroVisualizacao, Ministerio } from '@/types';
-import { Briefcase, Calendar, PhoneOff, Users } from 'lucide-react';
+import { useDocumentShare } from '@/hooks/use-document-share';
+import { ExportSharePreparedBanner } from '@/components/app/export-share-dialog';
+import { Briefcase, Calendar, LoaderCircle, PhoneOff, Share2, Users } from 'lucide-react';
 
 const MESES = [
   { value: '', label: 'Todos' },
@@ -100,6 +102,28 @@ export default function MembrosVisualizacaoPage() {
       .then((data) => setMinisterios(Array.isArray(data) ? data : []))
       .catch(() => setMinisterios([]));
   }, []);
+
+  const {
+    exporting,
+    exportError,
+    preparedFiles,
+    handleExportPdf,
+    handleFallbackShare,
+    downloadAllFiles,
+    clearPreparedFiles,
+  } = useDocumentShare({
+    endpoint: '/api/membros/exportacao',
+    filter: {
+      nome: filterState.nome || undefined,
+      status: filterState.status || undefined,
+      ministerioId: filterState.ministerioId || undefined,
+      aniversarioMes: filterState.aniversarioMes || undefined,
+      semTelefone: filterState.semTelefone ? 'true' : undefined,
+      ordenacao: filterState.ordenacao,
+    },
+    documentTitle: 'Listagem Oficial de Membros',
+    defaultPdfFileName: 'membros.pdf',
+  });
 
   const sortedMembros = useMemo(() => {
     const arr = [...membros];
@@ -228,7 +252,36 @@ export default function MembrosVisualizacaoPage() {
       <PageHeader
         title="Membros"
         description="Consulte membros, contatos, aniversarios e participacao em ministerios sem abrir o modo de edicao."
+        action={
+          <button
+            type="button"
+            onClick={() => void handleExportPdf()}
+            disabled={loading || sortedMembros.length === 0 || exporting !== null}
+            aria-label="Compartilhar"
+            title="Compartilhar"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand text-brand-foreground hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {exporting ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <Share2 className="h-4 w-4" />
+            )}
+          </button>
+        }
       />
+
+      <ExportSharePreparedBanner
+        preparedFiles={preparedFiles}
+        onShare={handleFallbackShare}
+        onDownload={() => void downloadAllFiles()}
+        onClose={clearPreparedFiles}
+      />
+
+      {exportError && (
+        <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+          {exportError}
+        </div>
+      )}
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Ativos" value={stats.ativos} icon={<Users className="w-5 h-5" />} color="emerald" />

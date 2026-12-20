@@ -1921,6 +1921,34 @@ export class EscalasService {
       );
     }
 
+    if (
+      dto.statusConfirmacao !== StatusConfirmacao.CONFIRMADO &&
+      dto.statusConfirmacao !== StatusConfirmacao.RECUSADO
+    ) {
+      throw new BadRequestException(
+        'Status de confirmação inválido para autoatendimento.',
+      );
+    }
+
+    if (
+      item.statusConfirmacao === StatusConfirmacao.RECUSADO &&
+      dto.statusConfirmacao === StatusConfirmacao.CONFIRMADO
+    ) {
+      const eventDateKey = item.escalaDia.data.toISOString().slice(0, 10);
+      const todayDateKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+
+      if (eventDateKey < todayDateKey) {
+        throw new BadRequestException(
+          'Não é possível reconfirmar uma escala cuja data já passou.',
+        );
+      }
+    }
+
     const shouldNotifyLeadership =
       item.statusConfirmacao !== dto.statusConfirmacao &&
       (dto.statusConfirmacao === StatusConfirmacao.CONFIRMADO ||
@@ -1999,16 +2027,44 @@ export class EscalasService {
 
     const escala = item.escalaDia.escala;
 
+    if (escala.tenantId !== tenantId) throw new ForbiddenException();
+
     if (user.role === Role.BASIC) {
       await this.checkMinistryAccess(escala.ministerioId, user.memberId);
     }
 
-    return this.prisma.escalaItem.update({
+    const previousStatus = item.statusConfirmacao;
+
+    const updated = await this.prisma.escalaItem.update({
       where: { id: itemId },
       data: {
         statusConfirmacao: dto.statusConfirmacao,
-        observacoes: dto.observacoes,
+        observacoes:
+          dto.observacoes !== undefined ? dto.observacoes : item.observacoes,
       },
     });
+
+    if (previousStatus !== dto.statusConfirmacao) {
+      try {
+        await this.prisma.auditLog.create({
+          data: {
+            tenantId,
+            userId: user.sub,
+            entidade: 'escalas',
+            entidadeId: item.id,
+            acao: AcaoAuditoria.ATUALIZAR,
+            payloadAfter: {
+              tipo: 'REVERSAO_STATUS_CONFIRMACAO',
+              statusAnterior: previousStatus,
+              statusNovo: dto.statusConfirmacao,
+            },
+          },
+        });
+      } catch (err) {
+        // auditoria nunca quebra a operação principal
+      }
+    }
+
+    return updated;
   }
 }

@@ -67,6 +67,7 @@ export default function EscalasPage() {
     reorderDias,
     addMembroItem,
     removeMembroItem,
+    updateMembroItemStatus,
     toggleCelula,
   } = useEscalas({
     mes: String(hoje.getMonth() + 1),
@@ -766,6 +767,15 @@ export default function EscalasPage() {
                   } catch (err: unknown) {
                     showToast(getErrorMessage(err, 'Erro ao remover membro da escala.'), 'error');
                     throw err;
+                  }
+                }}
+                onUpdateItemStatus={async (itemId, statusConfirmacao) => {
+                  try {
+                    await updateMembroItemStatus(itemId, statusConfirmacao);
+                    await refreshDetail();
+                    showToast('Status de confirmação atualizado.');
+                  } catch (err: unknown) {
+                    showToast(getErrorMessage(err, 'Erro ao atualizar status de confirmação.'), 'error');
                   }
                 }}
                 onAddDia={async (data, titulo) => {

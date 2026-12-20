@@ -102,10 +102,16 @@ export default function MinhasEscalasPage() {
       await api.patch(`/api/escalas/itens/${itemId}/confirmar`, { statusConfirmacao });
       if (statusConfirmacao === 'RECUSADO') {
         setDeclineCalendarNotice(true);
+      } else {
+        setDeclineCalendarNotice(false);
       }
       await refetch();
-    } catch {
-      setActionError('Nao foi possivel atualizar sua confirmacao.');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Nao foi possivel atualizar sua confirmacao.';
+      setActionError(msg);
     } finally {
       setUpdatingItemId(null);
     }
@@ -145,20 +151,32 @@ export default function MinhasEscalasPage() {
 
         {canConfirm && showActions && (
           <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              onClick={() => updateConfirmacao(item.id, 'CONFIRMADO')}
-              disabled={updatingItemId === item.id}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-            >
-              Confirmar
-            </button>
-            <button
-              onClick={() => updateConfirmacao(item.id, 'RECUSADO')}
-              disabled={updatingItemId === item.id}
-              className="rounded-lg border border-red-100 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
-            >
-              Recusar
-            </button>
+            {item.statusConfirmacao === 'RECUSADO' ? (
+              <button
+                onClick={() => updateConfirmacao(item.id, 'CONFIRMADO')}
+                disabled={updatingItemId === item.id}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+              >
+                Reconfirmar
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => updateConfirmacao(item.id, 'CONFIRMADO')}
+                  disabled={updatingItemId === item.id || item.statusConfirmacao === 'CONFIRMADO'}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+                >
+                  Confirmar
+                </button>
+                <button
+                  onClick={() => updateConfirmacao(item.id, 'RECUSADO')}
+                  disabled={updatingItemId === item.id}
+                  className="rounded-lg border border-red-100 px-4 py-2 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                >
+                  Recusar
+                </button>
+              </>
+            )}
           </div>
         )}
 

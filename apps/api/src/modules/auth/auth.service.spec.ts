@@ -1285,3 +1285,48 @@ describe('AuthService reactivateDisabledUserInTx', () => {
     expect((proMe as any).tenant.groupTerminology).toBe('CELULAS');
   });
 });
+
+describe('buildTenantAccessLink (IMP-023 welcome email)', () => {
+  const { buildTenantAccessLink } = require('./password-reset-link');
+
+  it('usa o domínio próprio verificado quando customDomainVerifiedAt está preenchido', () => {
+    const url = buildTenantAccessLink(
+      '/login',
+      'https://oneelo.com.br',
+      'production',
+      {
+        slug: 'igreja-vida',
+        customDomain: 'app.igrejavida.org.br',
+        customDomainVerifiedAt: new Date('2026-01-01T00:00:00Z'),
+      },
+    );
+
+    expect(url).toBe('https://app.igrejavida.org.br/login');
+  });
+
+  it('usa /login?igreja=<slug> quando o tenant não tem domínio próprio verificado', () => {
+    const withoutDomain = buildTenantAccessLink(
+      '/login',
+      'https://oneelo.com.br',
+      'production',
+      {
+        slug: 'igreja-vida',
+        customDomain: null,
+        customDomainVerifiedAt: null,
+      },
+    );
+    expect(withoutDomain).toBe('https://oneelo.com.br/login?igreja=igreja-vida');
+
+    const unverifiedDomain = buildTenantAccessLink(
+      '/login',
+      'https://oneelo.com.br',
+      'production',
+      {
+        slug: 'igreja-vida',
+        customDomain: 'app.igrejavida.org.br',
+        customDomainVerifiedAt: null,
+      },
+    );
+    expect(unverifiedDomain).toBe('https://oneelo.com.br/login?igreja=igreja-vida');
+  });
+});
