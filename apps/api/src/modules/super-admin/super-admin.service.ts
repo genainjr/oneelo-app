@@ -44,6 +44,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import type { Multer } from 'multer';
 import { buildActivationLink } from '../auth/activation-link';
+import { AuthService } from '../auth/auth.service';
 
 @Injectable()
 export class SuperAdminService {
@@ -56,6 +57,8 @@ export class SuperAdminService {
     private readonly planEnforcement?: PlanEnforcementService,
     @Optional()
     private readonly asaasProvider?: AsaasBillingProvider,
+    @Optional()
+    private readonly authService?: AuthService,
   ) {}
 
   async login(dto: AdminLoginDto) {
@@ -577,6 +580,21 @@ export class SuperAdminService {
       this.configService.get<string>('CORS_ORIGIN'),
       this.configService.get<string>('NODE_ENV'),
     );
+
+    if (newUser.email && this.authService) {
+      const tenant = await this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { nome: true, logoUrl: true },
+      });
+      void this.authService
+        .sendActivationEmail({
+          to: newUser.email,
+          nome: newUser.nome,
+          activationLink,
+          tenant,
+        })
+        .catch(() => undefined);
+    }
 
     return {
       ...newUser,
