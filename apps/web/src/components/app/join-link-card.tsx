@@ -5,7 +5,8 @@ import QRCode from 'qrcode';
 import { ModalShell } from '@/components/app/modal-shell';
 import { Copy, Check, QrCode, Download, ExternalLink, Sparkles, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
-import { downloadFile } from '@/hooks/use-document-share';
+import { downloadFile, type PreparedFile } from '@/hooks/use-document-share';
+import { ExportSharePreparedBanner } from '@/components/app/export-share-dialog';
 import type { AdminWebsiteConfigResponse } from '@/lib/api-website';
 
 interface JoinLinkCardProps {
@@ -24,6 +25,7 @@ export function JoinLinkCard({
   const [copied, setCopied] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [preparedQrFiles, setPreparedQrFiles] = useState<PreparedFile[]>([]);
   const [fetchedDomain, setFetchedDomain] = useState<string | null>(null);
 
   useEffect(() => {
@@ -97,20 +99,50 @@ export function JoinLinkCard({
 
   async function handleDownloadQr() {
     if (!qrDataUrl) return;
+    const fileName = `qrcode-recepcao-${slug || 'igreja'}.png`;
     try {
       const response = await fetch(qrDataUrl);
       const blob = await response.blob();
-      downloadFile(blob, `qrcode-recepcao-${slug || 'igreja'}.png`);
+      setPreparedQrFiles([{ blob, fileName }]);
     } catch {
       const a = document.createElement('a');
       a.href = qrDataUrl;
-      a.download = `qrcode-recepcao-${slug || 'igreja'}.png`;
+      a.download = fileName;
       a.rel = 'noopener';
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
     }
+  }
+
+  async function handleShareQr() {
+    if (preparedQrFiles.length === 0) return;
+    const target = preparedQrFiles[0];
+    if (typeof navigator.share === 'function') {
+      const file = new File([target.blob], target.fileName, { type: 'image/png' });
+      if (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: `QR Code de Recepção - ${churchName}`,
+          });
+          setPreparedQrFiles([]);
+          return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        }
+      }
+    }
+    downloadFile(target.blob, target.fileName);
+    setPreparedQrFiles([]);
+  }
+
+  function handleSaveQr() {
+    if (preparedQrFiles.length === 0) return;
+    const target = preparedQrFiles[0];
+    downloadFile(target.blob, target.fileName);
+    setPreparedQrFiles([]);
   }
 
   if (!slug) return null;
@@ -249,6 +281,13 @@ export function JoinLinkCard({
           </div>
         </ModalShell>
       )}
+
+      <ExportSharePreparedBanner
+        preparedFiles={preparedQrFiles}
+        onShare={handleShareQr}
+        onDownload={handleSaveQr}
+        onClose={() => setPreparedQrFiles([])}
+      />
     </>
   );
 }
