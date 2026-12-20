@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import QRCode from 'qrcode';
 import { ModalShell } from '@/components/app/modal-shell';
-import { Copy, Check, QrCode, Download, ExternalLink, Sparkles, Smartphone } from 'lucide-react';
+import { Copy, Check, QrCode, Share2, ExternalLink, Sparkles, Smartphone } from 'lucide-react';
 import { api } from '@/lib/api';
 import { downloadFile, type PreparedFile } from '@/hooks/use-document-share';
 import { ExportSharePreparedBanner } from '@/components/app/export-share-dialog';
@@ -274,8 +274,8 @@ export function JoinLinkCard({
                 disabled={!qrDataUrl}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-xs hover:bg-brand-hover disabled:opacity-50"
               >
-                <Download className="h-4 w-4" />
-                Baixar Imagem PNG
+                <Share2 className="h-4 w-4" />
+                Compartilhar QR Code
               </button>
             </div>
           </div>
