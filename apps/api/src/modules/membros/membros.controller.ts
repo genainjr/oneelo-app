@@ -14,6 +14,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -46,6 +47,8 @@ import { MAX_IMAGE_SIZE } from '../../common/storage/image-upload';
 
 @Controller('membros')
 export class MembrosController {
+  private readonly logger = new Logger(MembrosController.name);
+
   constructor(
     private readonly membrosService: MembrosService,
     private readonly memberImportService: MemberImportService,
@@ -132,6 +135,11 @@ export class MembrosController {
     } catch (error) {
       if (error instanceof ExportServiceUnavailableException) {
         res.setHeader('Retry-After', String(error.retryAfterSeconds));
+      } else {
+        this.logger.error(
+          `Erro ao exportar PDF de membros (tenant=${tenantId}): ${error instanceof Error ? error.message : String(error)}`,
+          error instanceof Error ? error.stack : undefined,
+        );
       }
       throw error;
     }
