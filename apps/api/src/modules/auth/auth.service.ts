@@ -2576,7 +2576,8 @@ export class AuthService {
     const churchLabel = params.tenant?.nome?.trim() || 'One Elo';
     const accessLink = buildTenantAccessLink(
       '/login',
-      this.configService.get<string>('CORS_ORIGINS'),
+      this.configService.get<string>('CORS_ORIGIN') ||
+        this.configService.get<string>('CORS_ORIGINS'),
       this.configService.get<string>('NODE_ENV'),
       params.tenant,
     );
