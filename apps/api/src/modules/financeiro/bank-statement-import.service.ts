@@ -352,7 +352,7 @@ export class BankStatementImportService {
           userId: user.sub,
           entidade: 'bank_statement_imports',
           entidadeId: importRecord.id,
-          acao: AcaoAuditoria.CREATE,
+          acao: AcaoAuditoria.CRIAR,
           payloadAfter: {
             fileName: dto.fileName,
             fileFormat: dto.fileFormat,
