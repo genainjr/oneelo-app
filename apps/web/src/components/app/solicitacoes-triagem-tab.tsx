@@ -858,7 +858,11 @@ export function SolicitacoesTriagemTab({
               </button>
               <button
                 type="button"
-                onClick={() => handleAprovar(homonymConfirmItem, true)}
+                onClick={() => {
+                  const target = homonymConfirmItem;
+                  setHomonymConfirmItem(null);
+                  openApproveModal(target, true);
+                }}
                 disabled={actionLoadingId === homonymConfirmItem.id}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-brand-hover disabled:opacity-60"
               >
