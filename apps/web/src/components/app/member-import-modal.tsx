@@ -66,12 +66,13 @@ interface MemberImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  mode?: 'modal' | 'inline';
 }
 
 type Step = 'upload' | 'preview' | 'success';
 type FilterTab = 'TODOS' | 'VALIDO' | 'DUPLICADO' | 'ERRO';
 
-export function MemberImportModal({ isOpen, onClose, onSuccess }: MemberImportModalProps) {
+export function MemberImportModal({ isOpen, onClose, onSuccess, mode = 'modal' }: MemberImportModalProps) {
   const [step, setStep] = useState<Step>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -187,22 +188,8 @@ export function MemberImportModal({ isOpen, onClose, onSuccess }: MemberImportMo
     return l.statusLinha === activeFilterTab;
   });
 
-  return (
-    <ModalShell
-      isOpen={isOpen}
-      onClose={handleClose}
-      size="xl"
-      contentClassName="border border-gray-200 shadow-2xl"
-      bodyClassName="p-4 sm:p-6"
-      title={
-        <div className="flex items-center gap-2">
-          <FileSpreadsheet className="h-5 w-5 text-accent-ink" />
-          <span>Importar Membros via Planilha</span>
-        </div>
-      }
-      description="Cadastre dezenas ou centenas de membros rapidamente importando arquivos Excel (.xlsx) ou CSV."
-    >
-      <div className="space-y-5">
+  const content = (
+    <div className="space-y-5">
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800 flex items-start gap-2.5">
             <XCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
@@ -615,6 +602,41 @@ export function MemberImportModal({ isOpen, onClose, onSuccess }: MemberImportMo
           </div>
         )}
       </div>
+  );
+
+  if (mode === 'inline') {
+    return (
+      <div className="rounded-2xl border border-gray-200 bg-white p-4 sm:p-6 shadow-2xs space-y-5">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-base font-bold text-gray-900">
+            <FileSpreadsheet className="h-5 w-5 text-accent-ink shrink-0" />
+            <span>Importar Membros via Planilha</span>
+          </div>
+          <p className="text-sm text-gray-500">
+            Cadastre dezenas ou centenas de membros rapidamente importando arquivos Excel (.xlsx) ou CSV.
+          </p>
+        </div>
+        {content}
+      </div>
+    );
+  }
+
+  return (
+    <ModalShell
+      isOpen={isOpen}
+      onClose={handleClose}
+      size="xl"
+      contentClassName="border border-gray-200 shadow-2xl"
+      bodyClassName="p-4 sm:p-6"
+      title={
+        <div className="flex items-center gap-2">
+          <FileSpreadsheet className="h-5 w-5 text-accent-ink" />
+          <span>Importar Membros via Planilha</span>
+        </div>
+      }
+      description="Cadastre dezenas ou centenas de membros rapidamente importando arquivos Excel (.xlsx) ou CSV."
+    >
+      {content}
     </ModalShell>
   );
 }
