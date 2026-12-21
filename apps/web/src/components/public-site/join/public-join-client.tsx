@@ -398,7 +398,7 @@ export function PublicJoinClient({
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 transition-colors hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Voltar / Trocar tipo de cadastro</span>
+                <span>Voltar</span>
               </button>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-3 py-1 text-xs font-semibold text-white">
                 {tab === 'VISITANTE' ? (
