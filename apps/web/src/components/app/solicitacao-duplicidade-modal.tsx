@@ -44,6 +44,7 @@ export interface SolicitacaoExistingMemberSnapshot {
   nome: string;
   whatsapp: string | null;
   email: string | null;
+  emailEmUsoPorNome?: string | null;
   cpf: string | null;
   dataNascimento: string | null;
   sexo: SexoMembro | null;
@@ -85,6 +86,7 @@ export interface SolicitacaoItem {
   telefone: string;
   cpf: string | null;
   email: string | null;
+  emailEmUsoPorNome?: string | null;
   dataNascimento: string | null;
   sexo: SexoMembro | null;
   estadoCivil: EstadoCivil | null;

@@ -30,10 +30,11 @@ export class SubmitMemberRegistrationDto {
   @IsNotEmpty({ message: 'Telefone / WhatsApp é obrigatório.' })
   telefone: string;
 
-  // E-mail obrigatório se tipo for MEMBRO
+  // E-mail obrigatório se tipo for MEMBRO (exceto dependente sem celular próprio)
   @ValidateIf(
     (o: SubmitMemberRegistrationDto) =>
-      o.tipo === TipoSolicitacaoCadastro.MEMBRO || Boolean(o.email),
+      (o.tipo === TipoSolicitacaoCadastro.MEMBRO && !o.isDependente) ||
+      Boolean(o.email),
   )
   @IsEmail({}, { message: 'Informe um e-mail válido.' })
   @IsNotEmpty({ message: 'E-mail é obrigatório para cadastro de membro.' })

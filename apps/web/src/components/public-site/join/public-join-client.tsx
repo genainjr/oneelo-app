@@ -129,7 +129,7 @@ export function PublicJoinClient({
       return;
     }
 
-    if (tab === 'MEMBRO' && (!email || !email.trim())) {
+    if (tab === 'MEMBRO' && !isDependente && (!email || !email.trim())) {
       setError('E-mail é obrigatório para cadastro de membro.');
       return;
     }
@@ -470,20 +470,22 @@ export function PublicJoinClient({
                   <InputField
                     id="join-email"
                     name="email"
-                    label="E-mail"
+                    label={isDependente ? 'E-mail (opcional — do dependente ou responsável)' : 'E-mail'}
                     type="email"
                     autoComplete="email"
                     spellCheck={false}
-                    required={tab === 'MEMBRO'}
+                    required={tab === 'MEMBRO' && !isDependente}
                     placeholder="seu.email@exemplo.com"
                     value={email}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     className={SITE_INPUT_CLASS}
                   />
                   <p className="mt-1 text-xs text-stone-500">
-                    {tab === 'MEMBRO'
-                      ? 'Necessário para acessar o sistema da igreja.'
-                      : 'Opcional. Para receber novidades e informativos.'}
+                    {isDependente
+                      ? 'Opcional. Caso informado, pode ser o e-mail do dependente ou do responsável.'
+                      : tab === 'MEMBRO'
+                        ? 'Necessário para acessar o sistema da igreja.'
+                        : 'Opcional. Para receber novidades e informativos.'}
                   </p>
                 </div>
 

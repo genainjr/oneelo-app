@@ -35,6 +35,10 @@ export class AprovarSolicitacaoDto {
 
   @IsOptional()
   @IsBoolean()
+  criarUsuario?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   criarOuRegenerarAcesso?: boolean;
 
   @IsOptional()
