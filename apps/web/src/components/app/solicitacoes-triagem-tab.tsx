@@ -693,11 +693,22 @@ export function SolicitacoesTriagemTab({
                             type="button"
                             onClick={() => setHomonymConfirmItem(item)}
                             disabled={actionLoadingId === item.id}
-                            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-95 transition-all"
+                            className={
+                              Boolean(item.observacoes?.includes('[Dependente')) &&
+                              item.duplicidade.motivoDuplicidade === 'TELEFONE' &&
+                              !isPendingSheetDuplicate
+                                ? 'inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-2xs hover:bg-brand-hover active:scale-95 transition-all'
+                                : 'rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-95 transition-all'
+                            }
                           >
                             Pessoa Diferente / Familiar
                           </button>
                         )}
+                        {!(
+                          Boolean(item.observacoes?.includes('[Dependente')) &&
+                          item.duplicidade.motivoDuplicidade === 'TELEFONE' &&
+                          !isPendingSheetDuplicate
+                        ) && (
                         <button
                           type="button"
                           onClick={() => openReviewModal(item)}
@@ -713,6 +724,7 @@ export function SolicitacoesTriagemTab({
                                 : 'Revisar e Atualizar Cadastro'}
                           </span>
                         </button>
+                        )}
                       </>
                     ) : (
                       <button
