@@ -129,7 +129,7 @@ export function PublicJoinClient({
       return;
     }
 
-    if (tab === 'MEMBRO' && (!email || !email.trim())) {
+    if (tab === 'MEMBRO' && !isDependente && (!email || !email.trim())) {
       setError('E-mail é obrigatório para cadastro de membro.');
       return;
     }
@@ -152,7 +152,7 @@ export function PublicJoinClient({
         tipo: tab,
         nome: nome.trim(),
         telefone: telefone.trim(),
-        email: email.trim() ? email.trim() : undefined,
+        email: !isDependente && email.trim() ? email.trim() : undefined,
         cpf: cpf ? cpf.replace(/\D/g, '') : undefined,
         dataNascimento: parsedBirthDate,
         sexo: sexo ? sexo : undefined,
@@ -425,10 +425,10 @@ export function PublicJoinClient({
                   />
                   <span>
                     <span className="block font-semibold text-zinc-900">
-                      É criança / dependente sem celular próprio
+                      Cadastro sem acesso próprio (criança, idoso ou dependente)
                     </span>
                     <span className="mt-0.5 block text-stone-500">
-                      Informe o nome do responsável e utilize o WhatsApp dele para contato da igreja.
+                      Informe os dados do responsável para contato da igreja.
                     </span>
                   </span>
                 </label>
@@ -465,27 +465,29 @@ export function PublicJoinClient({
                   )}
                 </div>
 
-                {/* E-mail (Obrigatório para membro, opcional para visitante) */}
-                <div>
-                  <InputField
-                    id="join-email"
-                    name="email"
-                    label="E-mail"
-                    type="email"
-                    autoComplete="email"
-                    spellCheck={false}
-                    required={tab === 'MEMBRO'}
-                    placeholder="seu.email@exemplo.com"
-                    value={email}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
-                    className={SITE_INPUT_CLASS}
-                  />
-                  <p className="mt-1 text-xs text-stone-500">
-                    {tab === 'MEMBRO'
-                      ? 'Necessário para acessar o sistema da igreja.'
-                      : 'Opcional. Para receber novidades e informativos.'}
-                  </p>
-                </div>
+                {/* E-mail (Obrigatório para membro, opcional para visitante, oculto para dependente) */}
+                {!isDependente && (
+                  <div>
+                    <InputField
+                      id="join-email"
+                      name="email"
+                      label="E-mail"
+                      type="email"
+                      autoComplete="email"
+                      spellCheck={false}
+                      required={tab === 'MEMBRO'}
+                      placeholder="seu.email@exemplo.com"
+                      value={email}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
+                      className={SITE_INPUT_CLASS}
+                    />
+                    <p className="mt-1 text-xs text-stone-500">
+                      {tab === 'MEMBRO'
+                        ? 'Necessário para acessar o sistema da igreja.'
+                        : 'Opcional. Para receber novidades e informativos.'}
+                    </p>
+                  </div>
+                )}
 
                 {/* Data de Nascimento e CPF */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

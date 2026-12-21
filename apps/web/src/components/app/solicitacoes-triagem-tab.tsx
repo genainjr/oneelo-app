@@ -180,6 +180,11 @@ export function SolicitacoesTriagemTab({
 
   // Modal de revisão/mesclagem de duplicidade
   const [reviewModalItem, setReviewModalItem] = useState<SolicitacaoItem | null>(null);
+  const [approveModal, setApproveModal] = useState<{
+    item: SolicitacaoItem;
+    criarUsuario: boolean;
+    permitirCriarNovoMesmoDuplicado: boolean;
+  } | null>(null);
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
 
@@ -267,20 +272,45 @@ export function SolicitacoesTriagemTab({
     );
   }
 
+  function openApproveModal(
+    item: SolicitacaoItem,
+    permitirCriarNovoMesmoDuplicado = false,
+  ) {
+    if (item.tipo === 'VISITANTE') {
+      void handleAprovar(item, permitirCriarNovoMesmoDuplicado, false);
+      return;
+    }
+    const isDependente = Boolean(item.observacoes?.includes('[Dependente'));
+    const hasEmail = Boolean(item.email?.trim());
+    const emailInUse = Boolean(item.emailEmUsoPorNome);
+    setApproveModal({
+      item,
+      criarUsuario: !isDependente && hasEmail && !emailInUse,
+      permitirCriarNovoMesmoDuplicado,
+    });
+  }
+
   async function handleAprovar(
     item: SolicitacaoItem,
     permitirCriarNovoMesmoDuplicado = false,
+    criarUsuario?: boolean,
   ) {
     try {
       setActionLoadingId(item.id);
       setActionError(null);
+      const body: Record<string, unknown> = {};
+      if (permitirCriarNovoMesmoDuplicado) {
+        body.permitirCriarNovoMesmoDuplicado = true;
+      }
+      if (criarUsuario !== undefined) {
+        body.criarUsuario = criarUsuario;
+      }
       const res = await api.post<AprovarSolicitacaoResponse>(
         `/api/membros/solicitacoes/${item.id}/aprovar`,
-        permitirCriarNovoMesmoDuplicado
-          ? { permitirCriarNovoMesmoDuplicado: true }
-          : {},
+        body,
       );
       setHomonymConfirmItem(null);
+      setApproveModal(null);
       await applyApprovalSuccess(res, item, false);
     } catch (err: any) {
       setActionError(err?.message || 'Erro ao aprovar ficha.');
@@ -583,12 +613,19 @@ export function SolicitacoesTriagemTab({
                 </div>
 
                 {/* Bloco de Duplicidade Inteligente */}
-                {item.duplicidade.isDuplicate && isPending && (
+                {item.duplicidade.isDuplicate && isPending && (() => {
+                  const isDependentPhoneMatch =
+                    Boolean(item.observacoes?.includes('[Dependente')) &&
+                    item.duplicidade.motivoDuplicidade === 'TELEFONE' &&
+                    !isPendingSheetDuplicate;
+
+                  return (
                   <div
                     className={`rounded-xl p-3.5 text-sm border ${
                       isVisitorDuplicate ||
                       isPendingSheetDuplicate ||
-                      isFormerMemberDuplicate
+                      isFormerMemberDuplicate ||
+                      isDependentPhoneMatch
                         ? 'bg-amber-50/80 border-amber-200 text-amber-950'
                         : 'bg-rose-50/80 border-rose-200 text-rose-950'
                     }`}
@@ -598,7 +635,8 @@ export function SolicitacoesTriagemTab({
                         className={`h-4 w-4 shrink-0 mt-1 ${
                           isVisitorDuplicate ||
                           isPendingSheetDuplicate ||
-                          isFormerMemberDuplicate
+                          isFormerMemberDuplicate ||
+                          isDependentPhoneMatch
                             ? 'text-amber-600'
                             : 'text-rose-600'
                         }`}
@@ -607,21 +645,26 @@ export function SolicitacoesTriagemTab({
                         <p className="font-semibold">
                           {isPendingSheetDuplicate
                             ? `Outra ficha pendente similar: "${item.duplicidade.membroExistenteNome}"`
-                            : isVisitorDuplicate
-                              ? `Já cadastrado como Visitante: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
-                              : isFormerMemberDuplicate
-                                ? `Ex-membro encontrado (${item.duplicidade.membroExistenteStatus === 'TRANSFERIDO' ? 'Transferido' : 'Inativo'}): "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
-                                : `Cadastro ativo existente: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`}
+                            : isDependentPhoneMatch
+                              ? `Telefone pertence ao responsável: ${item.duplicidade.membroExistenteNome}`
+                              : isVisitorDuplicate
+                                ? `Já cadastrado como Visitante: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
+                                : isFormerMemberDuplicate
+                                  ? `Ex-membro encontrado (${item.duplicidade.membroExistenteStatus === 'TRANSFERIDO' ? 'Transferido' : 'Inativo'}): "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
+                                  : `Cadastro ativo existente: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`}
                         </p>
                         <p className="opacity-90 text-xs sm:text-sm mt-0.5 leading-relaxed">
                           {isPendingSheetDuplicate
                             ? 'Já existe outra solicitação aguardando aprovação com dados semelhantes. Ao aprovar uma delas, a outra passará a permitir revisão e atualização desse cadastro.'
-                            : getDuplicityAccessHint(item.duplicidade)}
+                            : isDependentPhoneMatch
+                              ? "Ficha enviada como dependente utilizando o telefone do responsável. Use 'Pessoa Diferente / Familiar' para aprovar como novo membro."
+                              : getDuplicityAccessHint(item.duplicidade)}
                         </p>
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Observações da Ficha */}
                 {item.observacoes && (
@@ -650,11 +693,22 @@ export function SolicitacoesTriagemTab({
                             type="button"
                             onClick={() => setHomonymConfirmItem(item)}
                             disabled={actionLoadingId === item.id}
-                            className="rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-95 transition-all"
+                            className={
+                              Boolean(item.observacoes?.includes('[Dependente')) &&
+                              item.duplicidade.motivoDuplicidade === 'TELEFONE' &&
+                              !isPendingSheetDuplicate
+                                ? 'inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-2xs hover:bg-brand-hover active:scale-95 transition-all'
+                                : 'rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 active:scale-95 transition-all'
+                            }
                           >
                             Pessoa Diferente / Familiar
                           </button>
                         )}
+                        {!(
+                          Boolean(item.observacoes?.includes('[Dependente')) &&
+                          item.duplicidade.motivoDuplicidade === 'TELEFONE' &&
+                          !isPendingSheetDuplicate
+                        ) && (
                         <button
                           type="button"
                           onClick={() => openReviewModal(item)}
@@ -670,11 +724,12 @@ export function SolicitacoesTriagemTab({
                                 : 'Revisar e Atualizar Cadastro'}
                           </span>
                         </button>
+                        )}
                       </>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => handleAprovar(item)}
+                        onClick={() => openApproveModal(item)}
                         disabled={actionLoadingId === item.id}
                         className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-2xs hover:bg-brand-hover active:scale-95 transition-all"
                       >
@@ -803,7 +858,11 @@ export function SolicitacoesTriagemTab({
               </button>
               <button
                 type="button"
-                onClick={() => handleAprovar(homonymConfirmItem, true)}
+                onClick={() => {
+                  const target = homonymConfirmItem;
+                  setHomonymConfirmItem(null);
+                  openApproveModal(target, true);
+                }}
                 disabled={actionLoadingId === homonymConfirmItem.id}
                 className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-brand-hover disabled:opacity-60"
               >
@@ -850,6 +909,115 @@ export function SolicitacoesTriagemTab({
           </div>
         </ModalShell>
       )}
+
+      {/* Modal de Aceite da Ficha de Auto-Cadastro */}
+      <ModalShell
+        isOpen={Boolean(approveModal)}
+        onClose={() => setApproveModal(null)}
+        title={`Aceitar ficha de ${approveModal?.item.nome || ''}`}
+        description="Confirme os dados de acesso antes de aprovar o cadastro como membro."
+      >
+        {approveModal && (() => {
+          const { item, criarUsuario, permitirCriarNovoMesmoDuplicado } = approveModal;
+          const hasEmail = Boolean(item.email?.trim());
+          const emailInUse = Boolean(item.emailEmUsoPorNome);
+          const isDependente = Boolean(item.observacoes?.includes('[Dependente'));
+          const checkboxDisabled = !hasEmail || emailInUse;
+
+          return (
+            <div className="p-6 space-y-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 space-y-1">
+                <p>
+                  <span className="font-semibold">Nome:</span> {item.nome}
+                </p>
+                {item.email && (
+                  <p>
+                    <span className="font-semibold">E-mail:</span> {item.email}
+                  </p>
+                )}
+                {isDependente && item.observacoes && (
+                  <p className="text-xs text-slate-600">{item.observacoes.split('\n')[0]}</p>
+                )}
+              </div>
+
+              {hasEmail && (
+                <label
+                  className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${
+                    emailInUse
+                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                      : 'border-slate-200 bg-white text-slate-800 cursor-pointer'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={criarUsuario}
+                    disabled={emailInUse}
+                    onChange={(e) =>
+                      setApproveModal({
+                        ...approveModal,
+                        criarUsuario: e.target.checked,
+                      })
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
+                  />
+                  <span>
+                    <span className="font-semibold block">Criar usuário de acesso ao portal</span>
+                    <span className="text-xs text-slate-500">
+                      {isDependente
+                        ? 'Ficha marcada como criança / dependente sem celular próprio (desmarcado por padrão).'
+                        : 'Envia convite de ativação para o membro acessar o portal.'}
+                    </span>
+                  </span>
+                </label>
+              )}
+
+              {emailInUse && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  <p className="font-semibold">
+                    E-mail já vinculado ao usuário de {item.emailEmUsoPorNome}.
+                  </p>
+                  <p className="mt-1">
+                    Aceitar sem criar usuário não dará login para esta nova ficha.
+                  </p>
+                </div>
+              )}
+
+              {!hasEmail && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                  Cadastro sem e-mail. Será criado apenas o registro de membro, sem usuário de acesso ao portal.
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setApproveModal(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleAprovar(item, permitirCriarNovoMesmoDuplicado, criarUsuario)
+                  }
+                  disabled={actionLoadingId === item.id}
+                  className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-brand-hover disabled:opacity-50"
+                >
+                  {actionLoadingId === item.id ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Aprovando...</span>
+                    </>
+                  ) : (
+                    <span>Confirmar Aceite</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </ModalShell>
 
       {/* Modal de Envio no WhatsApp pós-aprovação */}
       {welcomeModal.isOpen && welcomeModal.membro && (

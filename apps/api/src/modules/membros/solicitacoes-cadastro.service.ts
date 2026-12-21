@@ -69,6 +69,7 @@ export interface AprovarSolicitacaoOptions {
   reativarUsuarioDesativado?: boolean;
   promoverParaAtivo?: boolean;
   permitirCriarNovoMesmoDuplicado?: boolean;
+  criarUsuario?: boolean;
 }
 
 export interface SolicitacaoComDuplicidade {
@@ -80,6 +81,7 @@ export interface SolicitacaoComDuplicidade {
   telefone: string;
   cpf: string | null;
   email: string | null;
+  emailEmUsoPorNome?: string | null;
   dataNascimento: Date | null;
   sexo: string | null;
   estadoCivil: string | null;
@@ -212,9 +214,10 @@ export class SolicitacoesCadastroService {
       );
     }
 
-    // 4. Validação de e-mail obrigatório para MEMBRO
+    // 4. Validação de e-mail obrigatório para MEMBRO (exceto dependente sem celular próprio)
     if (
       dto.tipo === TipoSolicitacaoCadastro.MEMBRO &&
+      !dto.isDependente &&
       (!dto.email || !dto.email.trim())
     ) {
       throw new BadRequestException(
@@ -410,6 +413,34 @@ export class SolicitacoesCadastroService {
       preloadedPending,
     );
 
+    const emails = Array.from(
+      new Set(
+        list
+          .map((item) => item.email?.trim().toLowerCase())
+          .filter((e): e is string => Boolean(e)),
+      ),
+    );
+    const activeUsersByEmail = new Map<string, string>();
+    if (emails.length > 0) {
+      const users = await this.prisma.user.findMany({
+        where: {
+          email: { in: emails },
+          status: { in: [UserStatus.ACTIVE, UserStatus.PENDING] },
+        },
+        select: {
+          email: true,
+          nome: true,
+          membro: { select: { nome: true } },
+        },
+      });
+      for (const u of users) {
+        activeUsersByEmail.set(
+          u.email.toLowerCase(),
+          u.membro?.nome || u.nome,
+        );
+      }
+    }
+
     const enriched: SolicitacaoComDuplicidade[] = [];
     for (const item of list) {
       const duplicidade = await checkMemberDuplicity(
@@ -425,8 +456,12 @@ export class SolicitacoesCadastroService {
         duplicityContext,
       );
 
+      const emailNorm = item.email?.trim().toLowerCase();
       enriched.push({
         ...item,
+        emailEmUsoPorNome: emailNorm
+          ? (activeUsersByEmail.get(emailNorm) ?? null)
+          : null,
         duplicidade,
       });
     }
@@ -976,7 +1011,10 @@ export class SolicitacoesCadastroService {
       }
 
       const finalEmail = (solicitacao.email || '').trim().toLowerCase();
-      if (!finalEmail) {
+      const shouldCreateUser =
+        options.criarUsuario === true ||
+        (options.criarUsuario !== false && Boolean(finalEmail));
+      if (shouldCreateUser && !finalEmail) {
         throw new BadRequestException(
           'Informe um e-mail válido no cadastro para criar o usuário de acesso.',
         );
@@ -987,7 +1025,7 @@ export class SolicitacoesCadastroService {
           tenantId,
           nome: solicitacao.nome,
           whatsapp: solicitacao.telefone,
-          email: finalEmail,
+          email: finalEmail || null,
           cpf: solicitacao.cpf ?? null,
           dataNascimento: solicitacao.dataNascimento ?? null,
           sexo: solicitacao.sexo ?? null,
@@ -996,6 +1034,38 @@ export class SolicitacoesCadastroService {
           observacoes: notesBlock,
         },
       });
+
+      if (!shouldCreateUser) {
+        await tx.solicitacaoCadastroMembro.update({
+          where: { id },
+          data: {
+            status: StatusSolicitacaoCadastro.APROVADO,
+            membroId: membro.id,
+          },
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: actorId,
+            entidade: 'membros',
+            entidadeId: membro.id,
+            acao: AcaoAuditoria.CRIAR,
+            payloadAfter: {
+              origem: 'auto_cadastro_membro_sem_usuario',
+              membroId: membro.id,
+            },
+            ipAddress: ip,
+          },
+        });
+
+        return {
+          membro,
+          user: null,
+          activationLink: null,
+          userAccessOutcome: 'NONE' as UserAccessOutcome,
+        };
+      }
 
       const userResult = await this.authService.createPendingBasicUserInTx(tx, {
         tenantId,
