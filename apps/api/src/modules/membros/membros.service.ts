@@ -1222,10 +1222,14 @@ export class MembrosService {
           ativo: false,
           status: UserStatus.DISABLED,
           memberId: null,
+          email: `deleted+${linkedUser.id}@deleted.oneelo.local`,
           telefoneLogin: null,
           activationTokenHash: null,
           activationExpiresAt: null,
           activationCreatedAt: null,
+          passwordResetTokenHash: null,
+          passwordResetExpiresAt: null,
+          passwordResetCreatedAt: null,
         },
       });
 
@@ -1237,6 +1241,7 @@ export class MembrosService {
           entidadeId: linkedUser.id,
           acao: AcaoAuditoria.DELETAR,
           payloadBefore: {
+            email: linkedUser.email,
             status: linkedUser.status,
             ativo: linkedUser.ativo,
             membroId: member.id,
@@ -1245,6 +1250,7 @@ export class MembrosService {
             status: UserStatus.DISABLED,
             ativo: false,
             memberId: null,
+            emailLiberado: true,
             telefoneLoginLiberado: true,
             origem: options.origem,
           },
