@@ -1231,7 +1231,7 @@ export default function FinanceiroPage() {
         accounts={accounts}
         categories={categories}
         onSuccess={() => {
-          void loadAll();
+          void reloadData();
         }}
       />
       <AccountModal isOpen={modal?.type === "account"} account={modal?.type === "account" ? modal.item : null} loading={saving} error={formError} onClose={() => setModal(null)} onSubmit={saveAccount} />
