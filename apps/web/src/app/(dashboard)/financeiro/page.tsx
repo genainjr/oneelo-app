@@ -843,7 +843,7 @@ export default function FinanceiroPage() {
             }`}
           >
             <FileText className="h-4 w-4 shrink-0" />
-            <span>Importar Extrato</span>
+            <span>Conciliação Bancária</span>
           </button>
         </div>
       </div>
