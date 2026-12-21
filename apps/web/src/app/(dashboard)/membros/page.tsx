@@ -16,7 +16,7 @@ import { PromoteVisitanteModal } from '@/components/app/promote-visitante-modal'
 import { CreateMembroUserModal } from '@/components/app/create-membro-user-modal';
 import { WelcomeActivationModal } from '@/components/app/welcome-activation-modal';
 import { PasswordRecoveryModal } from '@/components/app/password-recovery-modal';
-import { Users, Inbox, UserCheck, UserPlus, Link2, Loader2, Lock, KeyRound } from 'lucide-react';
+import { Users, Inbox, UserCheck, UserPlus, Link2, Loader2, Lock, KeyRound, FileSpreadsheet } from 'lucide-react';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { FilterShell, FilterActions } from '@/components/app/filter-shell';
 import { FilterInput, FilterSelect } from '@/components/app/filter-field';
@@ -60,7 +60,7 @@ export default function MembrosPage() {
   const t = useTranslations('members');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'membros' | 'fichas' | 'auto-cadastro'>('membros');
+  const [activeTab, setActiveTab] = useState<'membros' | 'fichas' | 'auto-cadastro' | 'importar'>('membros');
   const [pendentesCount, setPendentesCount] = useState<number>(0);
 
   async function fetchPendentesCount() {
@@ -78,7 +78,7 @@ export default function MembrosPage() {
 
   useEffect(() => {
     const tab = searchParams.get('tab');
-    if (tab === 'fichas' || tab === 'auto-cadastro') {
+    if (tab === 'fichas' || tab === 'auto-cadastro' || tab === 'importar') {
       setActiveTab(tab);
     }
   }, [searchParams]);
@@ -124,7 +124,6 @@ export default function MembrosPage() {
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editingMembro, setEditingMembro] = useState<Membro | null>(null);
   const [carteirinhaMembro, setCarteirinhaMembro] = useState<Membro | null>(null);
   const [upgradeGateState, setUpgradeGateState] = useState<{
@@ -677,33 +676,6 @@ export default function MembrosPage() {
                 {batchLoading ? 'Solicitando...' : 'Emitir Carteirinhas (Lote)'}
               </button>
             )}
-            {(canImportSpreadsheet || isAdmin) && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!canImportSpreadsheet) {
-                    setUpgradeGateState({ feature: 'memberImportSpreadsheet' });
-                    return;
-                  }
-                  setIsImportModalOpen(true);
-                }}
-                className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 shadow-2xs transition-all hover:bg-gray-50"
-                title={
-                  canImportSpreadsheet
-                    ? 'Importar membros em lote via planilha Excel (.xlsx) ou CSV'
-                    : 'Disponível a partir do plano Essencial'
-                }
-              >
-                {canImportSpreadsheet ? (
-                  <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                  </svg>
-                ) : (
-                  <Lock className="w-4 h-4 text-slate-400" />
-                )}
-                Importar Planilha
-              </button>
-            )}
             <button
               onClick={() => {
                 setEditingMembro(null);
@@ -794,6 +766,35 @@ export default function MembrosPage() {
               <span>Link de Auto-Cadastro</span>
             </button>
           )}
+          {(canImportSpreadsheet || isAdmin) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!canImportSpreadsheet) {
+                  setUpgradeGateState({ feature: 'memberImportSpreadsheet' });
+                  return;
+                }
+                setActiveTab('importar');
+              }}
+              className={`min-h-11 shrink-0 whitespace-nowrap justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                activeTab === 'importar'
+                  ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                  : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+              }`}
+              title={
+                canImportSpreadsheet
+                  ? 'Importar membros em lote via planilha Excel (.xlsx) ou CSV'
+                  : 'Disponível a partir do plano Essencial'
+              }
+            >
+              {canImportSpreadsheet ? (
+                <FileSpreadsheet className="h-4 w-4 shrink-0" />
+              ) : (
+                <Lock className="h-4 w-4 shrink-0 text-slate-400" />
+              )}
+              <span>Importar Planilha</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -804,6 +805,20 @@ export default function MembrosPage() {
           slug={user?.tenant?.slug}
           tenantName={user?.tenant?.nome}
           canUseCustomDomain={planCaps?.customDomain ?? true}
+        />
+      ) : activeTab === 'importar' && canImportSpreadsheet ? (
+        <MemberImportModal
+          mode="inline"
+          isOpen={true}
+          onClose={() => setActiveTab('membros')}
+          onSuccess={() => {
+            refetch();
+            setActiveTab('membros');
+            setFeedback({
+              type: 'success',
+              message: 'Importação de membros concluída com sucesso! Os novos membros já estão visíveis na lista.',
+            });
+          }}
         />
       ) : (
         <>
@@ -1477,18 +1492,6 @@ export default function MembrosPage() {
         membro={carteirinhaMembro}
         churchName={user?.tenant?.nome}
         churchLogoUrl={user?.tenant?.logoUrl}
-      />
-
-      <MemberImportModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onSuccess={() => {
-          refetch();
-          setFeedback({
-            type: 'success',
-            message: 'Importação de membros concluída com sucesso! Os novos membros já estão visíveis na lista.',
-          });
-        }}
       />
 
       <PlanUpgradeGate
