@@ -2352,6 +2352,9 @@ export class AuthService {
         ...(dto.nome !== undefined ? { nome: dto.nome.trim() } : {}),
         ...(dto.email !== undefined ? { email: dto.email.trim() || null } : {}),
         ...(dto.telefone !== undefined ? { telefone: dto.telefone.trim() || null } : {}),
+        ...(dto.presidenteNome !== undefined
+          ? { presidenteNome: dto.presidenteNome?.trim() || null }
+          : {}),
       },
       select: {
         id: true,
@@ -2360,6 +2363,7 @@ export class AuthService {
         plano: true,
         email: true,
         telefone: true,
+        presidenteNome: true,
         logoUrl: true,
         pwaShortName: true,
         pwaIconUrl: true,

@@ -915,6 +915,7 @@ export default function MeuPerfilPage() {
             membro={user.membro as unknown as Membro}
             churchName={user.tenant?.nome}
             churchLogoUrl={user.tenant?.logoUrl}
+            presidenteNome={user.tenant?.presidenteNome}
           />
           <PlanUpgradeGate
             variant="modal"
