@@ -39,7 +39,7 @@ export function PublicJoinClient({
   const [tenant, setTenant] = useState<PublicTenantInfo | null>(initialTenant);
   const [tenantError, setTenantError] = useState<string | null>(null);
 
-  const [tab, setTab] = useState<'VISITANTE' | 'MEMBRO'>('VISITANTE');
+  const [tab, setTab] = useState<'VISITANTE' | 'MEMBRO' | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +60,17 @@ export function PublicJoinClient({
   const [honeypot, setHoneypot] = useState('');
   const [isDependente, setIsDependente] = useState(false);
   const [responsavelNome, setResponsavelNome] = useState('');
+
+  // Respeitar parâmetro explícito de tipo na URL (?tipo=visitante ou ?tipo=membro)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tipo = params.get('tipo')?.trim().toLowerCase();
+    if (tipo === 'visitante') {
+      setTab('VISITANTE');
+    } else if (tipo === 'membro') {
+      setTab('MEMBRO');
+    }
+  }, []);
 
   // Carregar dados públicos do tenant no client apenas se não vieram no SSR
   useEffect(() => {
@@ -182,6 +193,7 @@ export function PublicJoinClient({
 
   function handleReset() {
     setSubmitted(false);
+    setTab(null);
     setNome('');
     setTelefone('');
     setEmail('');
@@ -328,35 +340,79 @@ export function PublicJoinClient({
               )}
             </div>
           </div>
-        ) : (
-          /* Formulário Principal com Alternância */
-          <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-white text-zinc-900 shadow-2xl [color-scheme:light]">
-            {/* Seletor de Perfil (Tabs) */}
-            <div className="grid grid-cols-2 gap-1.5 border-b border-stone-200/80 bg-[#f4f2ed] p-1.5">
+        ) : tab === null ? (
+          /* Tela de Escolha Inicial (Visitante vs Membro) */
+          <div className="space-y-4">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => { setTab('VISITANTE'); setError(null); }}
-                className={`flex min-h-11 items-center justify-center gap-2 rounded-2xl py-2.5 text-sm font-semibold transition-all ${
-                  tab === 'VISITANTE'
-                    ? 'bg-zinc-950 text-white shadow-xs'
-                    : 'text-stone-600 hover:text-zinc-950'
-                }`}
+                className="group flex flex-col items-start justify-between gap-4 rounded-3xl border border-zinc-800 bg-white p-6 text-left text-zinc-900 shadow-xl transition-all hover:-translate-y-0.5 hover:border-[var(--site-accent-border-strong)] hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)] [color-scheme:light]"
               >
-                <Heart className={`h-4 w-4 ${tab === 'VISITANTE' ? 'fill-current text-[var(--site-accent-text)]' : 'text-stone-400'}`} />
-                Sou Visitante
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--site-accent-soft)] text-[var(--site-accent-text)] transition-transform group-hover:scale-105">
+                  <Heart className="h-6 w-6" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-lg font-bold tracking-tight text-zinc-950">
+                    Estou visitando a igreja
+                  </h2>
+                  <p className="text-sm leading-relaxed text-stone-600">
+                    Primeira vez ou ainda não sou membro
+                  </p>
+                </div>
+                <span className="inline-flex items-center text-xs font-semibold text-[var(--site-accent-text)]">
+                  Continuar como visitante →
+                </span>
               </button>
+
               <button
                 type="button"
                 onClick={() => { setTab('MEMBRO'); setError(null); }}
-                className={`flex min-h-11 items-center justify-center gap-2 rounded-2xl py-2.5 text-sm font-semibold transition-all ${
-                  tab === 'MEMBRO'
-                    ? 'bg-zinc-950 text-white shadow-xs'
-                    : 'text-stone-600 hover:text-zinc-950'
-                }`}
+                className="group flex flex-col items-start justify-between gap-4 rounded-3xl border border-zinc-800 bg-white p-6 text-left text-zinc-900 shadow-xl transition-all hover:-translate-y-0.5 hover:border-[var(--site-accent-border-strong)] hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)] [color-scheme:light]"
               >
-                <UserPlus className={`h-4 w-4 ${tab === 'MEMBRO' ? 'text-[var(--site-accent-text)]' : 'text-stone-400'}`} />
-                Quero ser Membro
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-white transition-transform group-hover:scale-105">
+                  <UserPlus className="h-6 w-6" />
+                </div>
+                <div className="space-y-1.5">
+                  <h2 className="text-lg font-bold tracking-tight text-zinc-950">
+                    Já frequento / quero me cadastrar como Membro
+                  </h2>
+                  <p className="text-sm leading-relaxed text-stone-600">
+                    Já faço parte da igreja ou quero solicitar meu cadastro de membro
+                  </p>
+                </div>
+                <span className="inline-flex items-center text-xs font-semibold text-zinc-900">
+                  Continuar como membro →
+                </span>
               </button>
+            </div>
+          </div>
+        ) : (
+          /* Formulário Principal */
+          <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-white text-zinc-900 shadow-2xl [color-scheme:light]">
+            {/* Barra superior discreta para trocar tipo de cadastro */}
+            <div className="flex items-center justify-between gap-3 border-b border-stone-200/80 bg-[#f4f2ed] px-5 py-3">
+              <button
+                type="button"
+                onClick={() => { setTab(null); setError(null); }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-600 transition-colors hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Voltar / Trocar tipo de cadastro</span>
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-zinc-950 px-3 py-1 text-xs font-semibold text-white">
+                {tab === 'VISITANTE' ? (
+                  <>
+                    <Heart className="h-3.5 w-3.5 fill-current text-[var(--site-accent-text)]" />
+                    Sou Visitante
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-3.5 w-3.5 text-[var(--site-accent-text)]" />
+                    Quero ser Membro
+                  </>
+                )}
+              </span>
             </div>
 
             <div className="space-y-6 p-6 sm:p-8">
