@@ -425,7 +425,7 @@ export function PublicJoinClient({
                   />
                   <span>
                     <span className="block font-semibold text-zinc-900">
-                      Cadastro de criança ou dependente
+                      Cadastro sem acesso próprio (criança, idoso ou dependente)
                     </span>
                     <span className="mt-0.5 block text-stone-500">
                       Informe os dados do responsável para contato da igreja.
