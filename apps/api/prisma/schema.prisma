@@ -351,6 +351,7 @@ model Tenant {
   financialAccounts           FinancialAccount[]
   financialCategories         FinancialCategory[]
   financialTransactions       FinancialTransaction[]
+  bankStatementImports        BankStatementImport[]
   pixConfig                   TenantPixConfig?
   segmentosCulto              SegmentoCulto[]
   compatibilidadesFuncao      CompatibilidadeFuncao[]
@@ -408,6 +409,7 @@ model User {
   financePermissionsUpdated      FinancePermission[]         @relation("FinancePermissionUpdatedBy")
   financialTransactionsCreated   FinancialTransaction[]      @relation("FinancialTransactionCreatedBy")
   financialTransactionsCancelled FinancialTransaction[]      @relation("FinancialTransactionCancelledBy")
+  bankStatementImports           BankStatementImport[]       @relation("BankStatementImportedBy")
   tenantPixConfigsUpdated        TenantPixConfig[]           @relation("TenantPixConfigUpdatedBy")
   notificationsCreated           Notification[]              @relation("NotificationAuthor")
   notificationRecipients         NotificationRecipient[]
@@ -465,6 +467,8 @@ model FinancialAccount {
   @@index([tenantId])
   @@index([tenantId, active])
   @@index([tenantId, type])
+  bankStatementImports BankStatementImport[]
+
   @@map("tb_financial_account")
 }
 
@@ -538,7 +542,10 @@ model FinancialTransaction {
   receiptKey        String?                    @map("receipt_key")
   receiptFileName   String?                    @map("receipt_file_name")
   receiptMimeType   String?                    @map("receipt_mime_type")
-  cancelledAt       DateTime?                  @map("cancelled_at")
+  externalTransactionId String?                    @map("external_transaction_id")
+  importHash            String?                    @map("import_hash")
+  statementImportId     String?                    @map("statement_import_id")
+  cancelledAt           DateTime?                  @map("cancelled_at")
   createdAt         DateTime                   @default(now()) @map("created_at")
   updatedAt         DateTime                   @updatedAt @map("updated_at")
 
@@ -547,8 +554,9 @@ model FinancialTransaction {
   category    FinancialCategory @relation(fields: [categoryId], references: [id])
   evento      Evento?           @relation(fields: [eventoId], references: [id], onDelete: SetNull)
   member      Membro?           @relation(fields: [memberId], references: [id])
-  createdBy   User              @relation("FinancialTransactionCreatedBy", fields: [createdByUserId], references: [id])
-  cancelledBy User?             @relation("FinancialTransactionCancelledBy", fields: [cancelledByUserId], references: [id])
+  createdBy       User                 @relation("FinancialTransactionCreatedBy", fields: [createdByUserId], references: [id])
+  cancelledBy     User?                @relation("FinancialTransactionCancelledBy", fields: [cancelledByUserId], references: [id])
+  statementImport BankStatementImport? @relation(fields: [statementImportId], references: [id], onDelete: SetNull)
 
   @@index([tenantId])
   @@index([tenantId, date])
@@ -562,7 +570,31 @@ model FinancialTransaction {
   @@index([tenantId, eventoId])
   @@index([tenantId, memberId])
   @@index([tenantId, memberId, date])
+  @@index([tenantId, accountId, externalTransactionId])
+  @@index([tenantId, accountId, importHash])
   @@map("tb_financial_transaction")
+}
+
+model BankStatementImport {
+  id               String   @id @default(uuid())
+  tenantId         String   @map("tenant_id")
+  accountId        String   @map("account_id")
+  importedByUserId String   @map("imported_by_user_id")
+  fileName         String   @map("file_name")
+  fileFormat       String   @map("file_format")
+  totalRows        Int      @map("total_rows")
+  createdCount     Int      @map("created_count")
+  reconciledCount  Int      @map("reconciled_count")
+  ignoredCount     Int      @map("ignored_count")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account      FinancialAccount       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  importedBy   User                   @relation("BankStatementImportedBy", fields: [importedByUserId], references: [id])
+  transactions FinancialTransaction[]
+
+  @@index([tenantId, accountId])
+  @@map("tb_bank_statement_import")
 }
 
 model UserAuthProvider {

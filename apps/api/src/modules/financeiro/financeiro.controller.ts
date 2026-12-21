@@ -26,6 +26,11 @@ import { MAX_FINANCIAL_RECEIPT_SIZE } from '../../common/storage/image-upload';
 import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { DocumentJobsService } from '../documents/document-jobs.service';
+import { BankStatementImportService } from './bank-statement-import.service';
+import {
+  ConfirmBankStatementImportDto,
+  PreviewBankStatementDto,
+} from './dto/bank-statement-import.dto';
 import { ConfirmFinancialTransactionDto } from './dto/confirm-financial-transaction.dto';
 import { CreateFinancialAccountDto } from './dto/create-financial-account.dto';
 import { CreateFinancialCategoryDto } from './dto/create-financial-category.dto';
@@ -68,6 +73,8 @@ export class FinanceiroController {
     private readonly documentJobsService?: DocumentJobsService,
     @Optional()
     private readonly storageService?: SupabaseStorageService,
+    @Optional()
+    private readonly bankStatementImportService?: BankStatementImportService,
   ) {}
 
   @Get('pix-config')
@@ -434,6 +441,42 @@ export class FinanceiroController {
       user,
       id,
       getClientIp(req),
+    );
+  }
+
+  @Post('extrato/preview')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 10 * 1024 * 1024 },
+    }),
+  )
+  async previewBankStatementImport(
+    @UploadedFile() file: Multer.File,
+    @Body() dto: PreviewBankStatementDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    if (!file) {
+      throw new Error('Arquivo de extrato não enviado.');
+    }
+    return this.bankStatementImportService!.previewImport(
+      user.tenantId!,
+      user,
+      file.buffer,
+      file.originalname,
+      dto,
+    );
+  }
+
+  @Post('extrato/confirm')
+  async confirmBankStatementImport(
+    @Body() dto: ConfirmBankStatementImportDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.bankStatementImportService!.confirmImport(
+      user.tenantId!,
+      user,
+      dto,
     );
   }
 }

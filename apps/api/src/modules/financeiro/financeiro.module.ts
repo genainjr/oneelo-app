@@ -5,6 +5,7 @@ import { PrismaModule } from '../../common/prisma/prisma.module';
 import { StorageModule } from '../../common/storage/storage.module';
 import { DocumentsModule } from '../documents/documents.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { BankStatementImportService } from './bank-statement-import.service';
 import { ContribuicoesController } from './contribuicoes.controller';
 import { ContribuicoesService } from './contribuicoes.service';
 import { FinanceiroDocumentRendererService } from './export/financeiro-document-renderer.service';
@@ -33,6 +34,7 @@ import { TenantPixConfigService } from './tenant-pix-config.service';
     FinancialTransactionsService,
     FinanceiroDocumentRendererService,
     TenantPixConfigService,
+    BankStatementImportService,
     ContribuicoesService,
     UserThrottlerGuard,
   ],
@@ -44,6 +46,7 @@ import { TenantPixConfigService } from './tenant-pix-config.service';
     FinancialTransactionsService,
     FinanceiroDocumentRendererService,
     TenantPixConfigService,
+    BankStatementImportService,
     ContribuicoesService,
   ],
 })
