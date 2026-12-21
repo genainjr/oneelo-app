@@ -1011,7 +1011,9 @@ export class SolicitacoesCadastroService {
       }
 
       const finalEmail = (solicitacao.email || '').trim().toLowerCase();
-      const shouldCreateUser = options.criarUsuario !== false;
+      const shouldCreateUser =
+        options.criarUsuario === true ||
+        (options.criarUsuario !== false && Boolean(finalEmail));
       if (shouldCreateUser && !finalEmail) {
         throw new BadRequestException(
           'Informe um e-mail válido no cadastro para criar o usuário de acesso.',
