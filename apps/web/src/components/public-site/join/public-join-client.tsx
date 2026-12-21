@@ -375,7 +375,7 @@ export function PublicJoinClient({
                 </div>
                 <div className="space-y-1.5">
                   <h2 className="text-lg font-bold tracking-tight text-zinc-950">
-                    Já frequento / quero me cadastrar como Membro
+                    Quero me cadastrar como Membro
                   </h2>
                   <p className="text-sm leading-relaxed text-stone-600">
                     Já faço parte da igreja ou quero solicitar meu cadastro de membro
