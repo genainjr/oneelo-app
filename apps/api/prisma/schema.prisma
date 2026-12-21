@@ -373,6 +373,12 @@ model Tenant {
   billingInvoices             BillingInvoice[]
   contractAcceptances         SubscriptionContractAcceptance[]
 
+  autoExportEscalasAtivo           Boolean   @default(false) @map("auto_export_schedules_enabled")
+  autoExportEscalasFrequencia      String    @default("SEMANAL") @map("auto_export_schedules_frequency")
+  autoExportEscalasDia             Int       @default(1) @map("auto_export_schedules_day")
+  autoExportEscalasFormato         String    @default("pdf") @map("auto_export_schedules_format")
+  autoExportEscalasUltimaExecucao  DateTime? @map("auto_export_schedules_last_run_at")
+
   @@map("tb_tenant")
 }
 
