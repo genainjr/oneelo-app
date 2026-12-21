@@ -322,6 +322,7 @@ model Tenant {
   ativo            Boolean          @default(true) @map("is_active")
   email            String?
   telefone         String?          @map("phone")
+  presidenteNome   String?          @map("president_name")
   idioma           String?          @map("language")
   logoUrl          String?          @map("logo_url")
   logoKey          String?          @map("logo_key")

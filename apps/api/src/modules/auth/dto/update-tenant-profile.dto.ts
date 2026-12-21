@@ -16,4 +16,9 @@ export class UpdateTenantProfileDto {
   @IsString()
   @MaxLength(40)
   telefone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  presidenteNome?: string | null;
 }

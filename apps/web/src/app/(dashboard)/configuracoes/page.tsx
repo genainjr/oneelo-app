@@ -107,6 +107,7 @@ export default function ConfiguracoesPage() {
   const [churchAddress, setChurchAddress] = useState("");
   const [churchEmail, setChurchEmail] = useState("");
   const [churchPhone, setChurchPhone] = useState("");
+  const [churchPresidenteNome, setChurchPresidenteNome] = useState("");
   const [churchLegalRepName, setChurchLegalRepName] = useState("");
   const [churchLegalRepCpf, setChurchLegalRepCpf] = useState("");
   const [churchSaving, setChurchSaving] = useState(false);
@@ -212,6 +213,7 @@ export default function ConfiguracoesPage() {
         nome: churchNome.trim(),
         ...(churchEmail.trim() ? { email: churchEmail.trim() } : {}),
         ...(churchPhone.trim() ? { telefone: churchPhone.trim() } : {}),
+        presidenteNome: churchPresidenteNome.trim() || null,
       });
       if (churchDocument.trim()) {
         await api.put("/api/billing/profile", {
@@ -252,6 +254,7 @@ export default function ConfiguracoesPage() {
   useEffect(() => {
     if (!currentUser?.tenant) return;
     setChurchNome(currentUser.tenant.nome || "");
+    setChurchPresidenteNome(currentUser.tenant.presidenteNome || "");
     setChurchEmail((prev) => prev || currentUser.tenant?.email || "");
     setChurchPhone((prev) => prev || currentUser.tenant?.telefone || "");
   }, [currentUser?.tenant]);
@@ -1261,6 +1264,19 @@ export default function ConfiguracoesPage() {
                     value={churchAddress}
                     onChange={(e) => setChurchAddress(e.target.value)}
                     placeholder="Rua, número, bairro, cidade - UF"
+                    className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1.5">
+                    Presidente da Comunidade / Igreja
+                  </label>
+                  <input
+                    type="text"
+                    value={churchPresidenteNome}
+                    onChange={(e) => setChurchPresidenteNome(e.target.value)}
+                    placeholder="Nome do presidente (exibido na carteirinha)"
                     className="w-full rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 focus:border-accent-ink focus:outline-none"
                   />
                 </div>

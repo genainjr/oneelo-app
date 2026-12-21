@@ -202,6 +202,7 @@ export interface AuthUser {
     plano: Plano;
     email?: string | null;
     telefone?: string | null;
+    presidenteNome?: string | null;
     statusAssinatura?: string;
     limiteMembros: number;
     logoUrl?: string | null;
