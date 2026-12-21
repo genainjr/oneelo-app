@@ -28,6 +28,7 @@ export interface CarteirinhaTenantData {
   id: string;
   nome: string;
   logoUrl?: string | null;
+  presidenteNome?: string | null;
   slug?: string;
 }
 
@@ -263,6 +264,14 @@ export class CarteirinhaRendererService {
               <span class="detail-label">Validade</span>
               <strong class="detail-value date-highlight">31/12/${validadeAno}</strong>
             </div>
+            ${
+              tenant.presidenteNome?.trim()
+                ? `<div class="detail-row">
+              <span class="detail-label">Presidente</span>
+              <span class="detail-value">${this.escape(tenant.presidenteNome.trim())}</span>
+            </div>`
+                : ''
+            }
           </div>
 
           <div class="back-qr-col">

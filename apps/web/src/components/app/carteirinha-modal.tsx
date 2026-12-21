@@ -20,6 +20,7 @@ export interface CarteirinhaModalProps {
   membro: Membro | null;
   churchName?: string;
   churchLogoUrl?: string | null;
+  presidenteNome?: string | null;
   onClose: () => void;
 }
 
@@ -28,6 +29,7 @@ export function CarteirinhaModal({
   membro,
   churchName = 'One Elo',
   churchLogoUrl,
+  presidenteNome,
   onClose,
 }: CarteirinhaModalProps) {
   const [downloading, setDownloading] = useState<boolean>(false);
@@ -401,6 +403,16 @@ export function CarteirinhaModal({
             </span>
             <strong className="text-slate-900 font-black text-xs sm:text-sm">31/12/{validadeAno}</strong>
           </div>
+          {presidenteNome?.trim() ? (
+            <div>
+              <span className="text-[8.5px] sm:text-[10px] text-slate-400 font-bold uppercase block leading-none mb-0.5">
+                Presidente
+              </span>
+              <span className="text-slate-700 font-semibold text-[10px] sm:text-xs truncate block">
+                {presidenteNome.trim()}
+              </span>
+            </div>
+          ) : null}
         </div>
 
         <div className="col-span-1 border-l border-dashed border-slate-200 pl-2 sm:pl-3 flex flex-col items-center justify-center text-center">

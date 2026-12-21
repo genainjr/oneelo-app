@@ -1492,6 +1492,7 @@ export default function MembrosPage() {
         membro={carteirinhaMembro}
         churchName={user?.tenant?.nome}
         churchLogoUrl={user?.tenant?.logoUrl}
+        presidenteNome={user?.tenant?.presidenteNome}
       />
 
       <PlanUpgradeGate
