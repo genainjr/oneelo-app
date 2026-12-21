@@ -349,7 +349,7 @@ export function PublicJoinClient({
                 onClick={() => { setTab('VISITANTE'); setError(null); }}
                 className="group flex flex-col items-start justify-between gap-4 rounded-3xl border border-zinc-800 bg-white p-6 text-left text-zinc-900 shadow-xl transition-all hover:-translate-y-0.5 hover:border-[var(--site-accent-border-strong)] hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)] [color-scheme:light]"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--site-accent-soft)] text-[var(--site-accent-text)] transition-transform group-hover:scale-105">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-100 text-zinc-800 transition-transform group-hover:scale-105">
                   <Heart className="h-6 w-6" />
                 </div>
                 <div className="space-y-1.5">
@@ -370,7 +370,7 @@ export function PublicJoinClient({
                 onClick={() => { setTab('MEMBRO'); setError(null); }}
                 className="group flex flex-col items-start justify-between gap-4 rounded-3xl border border-zinc-800 bg-white p-6 text-left text-zinc-900 shadow-xl transition-all hover:-translate-y-0.5 hover:border-[var(--site-accent-border-strong)] hover:shadow-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)] [color-scheme:light]"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-zinc-950 text-white transition-transform group-hover:scale-105">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-100 text-zinc-800 transition-transform group-hover:scale-105">
                   <UserPlus className="h-6 w-6" />
                 </div>
                 <div className="space-y-1.5">
