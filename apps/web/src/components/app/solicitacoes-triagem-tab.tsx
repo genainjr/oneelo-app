@@ -613,12 +613,19 @@ export function SolicitacoesTriagemTab({
                 </div>
 
                 {/* Bloco de Duplicidade Inteligente */}
-                {item.duplicidade.isDuplicate && isPending && (
+                {item.duplicidade.isDuplicate && isPending && (() => {
+                  const isDependentPhoneMatch =
+                    Boolean(item.observacoes?.includes('[Dependente')) &&
+                    item.duplicidade.motivoDuplicidade === 'TELEFONE' &&
+                    !isPendingSheetDuplicate;
+
+                  return (
                   <div
                     className={`rounded-xl p-3.5 text-sm border ${
                       isVisitorDuplicate ||
                       isPendingSheetDuplicate ||
-                      isFormerMemberDuplicate
+                      isFormerMemberDuplicate ||
+                      isDependentPhoneMatch
                         ? 'bg-amber-50/80 border-amber-200 text-amber-950'
                         : 'bg-rose-50/80 border-rose-200 text-rose-950'
                     }`}
@@ -628,7 +635,8 @@ export function SolicitacoesTriagemTab({
                         className={`h-4 w-4 shrink-0 mt-1 ${
                           isVisitorDuplicate ||
                           isPendingSheetDuplicate ||
-                          isFormerMemberDuplicate
+                          isFormerMemberDuplicate ||
+                          isDependentPhoneMatch
                             ? 'text-amber-600'
                             : 'text-rose-600'
                         }`}
@@ -637,21 +645,26 @@ export function SolicitacoesTriagemTab({
                         <p className="font-semibold">
                           {isPendingSheetDuplicate
                             ? `Outra ficha pendente similar: "${item.duplicidade.membroExistenteNome}"`
-                            : isVisitorDuplicate
-                              ? `Já cadastrado como Visitante: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
-                              : isFormerMemberDuplicate
-                                ? `Ex-membro encontrado (${item.duplicidade.membroExistenteStatus === 'TRANSFERIDO' ? 'Transferido' : 'Inativo'}): "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
-                                : `Cadastro ativo existente: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`}
+                            : isDependentPhoneMatch
+                              ? `Telefone pertence ao responsável: ${item.duplicidade.membroExistenteNome}`
+                              : isVisitorDuplicate
+                                ? `Já cadastrado como Visitante: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
+                                : isFormerMemberDuplicate
+                                  ? `Ex-membro encontrado (${item.duplicidade.membroExistenteStatus === 'TRANSFERIDO' ? 'Transferido' : 'Inativo'}): "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`
+                                  : `Cadastro ativo existente: "${item.duplicidade.membroExistenteNome}" (${getMotivoDuplicidadeLabel(item.duplicidade.motivoDuplicidade)})`}
                         </p>
                         <p className="opacity-90 text-xs sm:text-sm mt-0.5 leading-relaxed">
                           {isPendingSheetDuplicate
                             ? 'Já existe outra solicitação aguardando aprovação com dados semelhantes. Ao aprovar uma delas, a outra passará a permitir revisão e atualização desse cadastro.'
-                            : getDuplicityAccessHint(item.duplicidade)}
+                            : isDependentPhoneMatch
+                              ? "Ficha enviada como dependente utilizando o telefone do responsável. Use 'Pessoa Diferente / Familiar' para aprovar como novo membro."
+                              : getDuplicityAccessHint(item.duplicidade)}
                         </p>
                       </div>
                     </div>
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Observações da Ficha */}
                 {item.observacoes && (
