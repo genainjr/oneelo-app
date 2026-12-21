@@ -1,4 +1,4 @@
-import { Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, UnauthorizedException, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import crypto from 'crypto';
 import {
@@ -25,6 +25,7 @@ import {
   renderTemplate,
 } from './services/notification-automation-rules.service';
 import { BillingLifecycleService } from '../billing/billing-lifecycle.service';
+import { EscalasService } from '../escalas/escalas.service';
 import {
   DeletePushSubscriptionDto,
   SendTestNotificationDto,
@@ -54,6 +55,9 @@ export class NotificationsService {
     private readonly queueProcessor?: NotificationQueueProcessorService,
     @Optional()
     private readonly billingLifecycle?: BillingLifecycleService,
+    @Optional()
+    @Inject(forwardRef(() => EscalasService))
+    private readonly escalasService?: EscalasService,
   ) {
     this.configureWebPush();
   }
@@ -1054,6 +1058,12 @@ export class NotificationsService {
       this.billingLifecycle
     ) {
       results.billing = await this.billingLifecycle.runDailyLifecycle();
+    }
+    if (
+      (normalizedJob === 'all' || normalizedJob === 'schedule-exports') &&
+      this.escalasService
+    ) {
+      results.scheduleExports = await this.escalasService.runScheduledExports();
     }
     if (normalizedJob === 'all' || normalizedJob === 'queue') {
       this.queueProcessor?.triggerImmediateProcessing();

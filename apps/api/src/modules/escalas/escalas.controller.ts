@@ -23,6 +23,7 @@ import { EventosElegiveisDto } from './dto/eventos-elegiveis.dto';
 import { AddEscalaDiaDto } from './dto/add-escala-dia.dto';
 import { UpdateEscalaDiaEventoDto } from './dto/update-escala-dia-evento.dto';
 import { ExportEscalaDto } from './dto/export-escala.dto';
+import { UpdateAgendamentoExportacaoDto } from './dto/agendamento-exportacao.dto';
 import { ExportServiceUnavailableException } from './export/escala-document-renderer.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '@prisma/client';
@@ -58,6 +59,23 @@ export class EscalasController {
     const tenantId = req['tenantId'] as string;
     const user = req['user'] as JwtPayload;
     return this.escalasService.findVisualizacao(tenantId, query, user);
+  }
+
+  @Get('agendamento-exportacao')
+  @Roles(Role.ADMIN, Role.STAFF)
+  getAgendamentoExportacao(@Req() req: Request) {
+    const tenantId = req['tenantId'] as string;
+    return this.escalasService.getAgendamentoExportacao(tenantId);
+  }
+
+  @Patch('agendamento-exportacao')
+  @Roles(Role.ADMIN, Role.STAFF)
+  updateAgendamentoExportacao(
+    @Body() dto: UpdateAgendamentoExportacaoDto,
+    @Req() req: Request,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    return this.escalasService.updateAgendamentoExportacao(tenantId, dto);
   }
 
   @Get('exportacao')
