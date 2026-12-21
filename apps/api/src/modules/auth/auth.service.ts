@@ -1245,7 +1245,15 @@ export class AuthService {
   async findAllUsers(tenantId: string) {
     return this.prisma.user
       .findMany({
-        where: { tenantId },
+        where: {
+          tenantId,
+          NOT: {
+            AND: [
+              { email: { startsWith: 'deleted+' } },
+              { email: { endsWith: '@deleted.oneelo.local' } },
+            ],
+          },
+        },
         select: {
           id: true,
           nome: true,
@@ -2044,6 +2052,14 @@ export class AuthService {
         ativo: false,
         status: UserStatus.DISABLED,
         memberId: null,
+        email: `deleted+${id}@deleted.oneelo.local`,
+        telefoneLogin: null,
+        activationTokenHash: null,
+        activationExpiresAt: null,
+        activationCreatedAt: null,
+        passwordResetTokenHash: null,
+        passwordResetExpiresAt: null,
+        passwordResetCreatedAt: null,
       },
     });
 
@@ -2054,9 +2070,19 @@ export class AuthService {
         entidade: 'usuarios',
         entidadeId: id,
         acao: AcaoAuditoria.DELETAR,
-        ...(user.memberId
-          ? { payloadBefore: { memberId: user.memberId } }
-          : {}),
+        payloadBefore: {
+          email: user.email,
+          status: user.status,
+          ativo: user.ativo,
+          ...(user.memberId ? { memberId: user.memberId } : {}),
+        },
+        payloadAfter: {
+          status: UserStatus.DISABLED,
+          ativo: false,
+          memberId: null,
+          emailLiberado: true,
+          telefoneLoginLiberado: true,
+        },
         ipAddress: ip,
       },
     });
