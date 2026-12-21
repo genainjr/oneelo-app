@@ -46,6 +46,7 @@ interface PreviewResponse {
 
 interface BankStatementImportModalProps {
   open: boolean;
+  mode?: "modal" | "inline";
   onClose: () => void;
   accounts: FinancialAccount[];
   categories: FinancialCategory[];
@@ -54,6 +55,7 @@ interface BankStatementImportModalProps {
 
 export function BankStatementImportModal({
   open,
+  mode = "modal",
   onClose,
   accounts,
   categories,
@@ -184,16 +186,22 @@ export function BankStatementImportModal({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-xl">
-        <div className="flex items-center justify-between border-b px-6 py-4">
-          <div className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
-            <h2 className="text-lg font-semibold text-slate-900">
-              Importar Extrato Bancário e Conciliar
-            </h2>
-          </div>
+  const content = (
+    <div
+      className={
+        mode === "inline"
+          ? "flex w-full flex-col rounded-xl border border-gray-200 bg-white shadow-xs"
+          : "flex max-h-[90vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-xl"
+      }
+    >
+      <div className="flex items-center justify-between border-b px-6 py-4">
+        <div className="flex items-center gap-2">
+          <FileSpreadsheet className="h-5 w-5 text-emerald-600" />
+          <h2 className="text-lg font-semibold text-slate-900">
+            Importar Extrato Bancário e Conciliar
+          </h2>
+        </div>
+        {mode === "modal" && (
           <button
             type="button"
             onClick={resetAndClose}
@@ -201,7 +209,8 @@ export function BankStatementImportModal({
           >
             <X className="h-5 w-5" />
           </button>
-        </div>
+        )}
+      </div>
 
         <div className="flex items-center gap-4 border-b bg-slate-50 px-6 py-2.5 text-xs font-medium text-slate-600">
           <span className={step === 1 ? "text-emerald-700 font-semibold" : ""}>
@@ -483,6 +492,15 @@ export function BankStatementImportModal({
           )}
         </div>
       </div>
+  );
+
+  if (mode === "inline") {
+    return content;
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      {content}
     </div>
   );
 }
