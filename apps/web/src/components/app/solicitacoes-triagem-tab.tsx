@@ -911,34 +911,36 @@ export function SolicitacoesTriagemTab({
                 )}
               </div>
 
-              <label
-                className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${
-                  checkboxDisabled
-                    ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
-                    : 'border-slate-200 bg-white text-slate-800 cursor-pointer'
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={criarUsuario}
-                  disabled={checkboxDisabled}
-                  onChange={(e) =>
-                    setApproveModal({
-                      ...approveModal,
-                      criarUsuario: e.target.checked,
-                    })
-                  }
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
-                />
-                <span>
-                  <span className="font-semibold block">Criar usuário de acesso ao portal</span>
-                  <span className="text-xs text-slate-500">
-                    {isDependente
-                      ? 'Ficha marcada como criança / dependente sem celular próprio (desmarcado por padrão).'
-                      : 'Envia convite de ativação para o membro acessar o portal.'}
+              {hasEmail && (
+                <label
+                  className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${
+                    emailInUse
+                      ? 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                      : 'border-slate-200 bg-white text-slate-800 cursor-pointer'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={criarUsuario}
+                    disabled={emailInUse}
+                    onChange={(e) =>
+                      setApproveModal({
+                        ...approveModal,
+                        criarUsuario: e.target.checked,
+                      })
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand"
+                  />
+                  <span>
+                    <span className="font-semibold block">Criar usuário de acesso ao portal</span>
+                    <span className="text-xs text-slate-500">
+                      {isDependente
+                        ? 'Ficha marcada como criança / dependente sem celular próprio (desmarcado por padrão).'
+                        : 'Envia convite de ativação para o membro acessar o portal.'}
+                    </span>
                   </span>
-                </span>
-              </label>
+                </label>
+              )}
 
               {emailInUse && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
@@ -953,7 +955,7 @@ export function SolicitacoesTriagemTab({
 
               {!hasEmail && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                  Nenhum e-mail informado. Aceitar sem criar usuário não dará login para esta nova ficha.
+                  Cadastro sem e-mail. Será criado apenas o registro de membro, sem usuário de acesso ao portal.
                 </div>
               )}
 
