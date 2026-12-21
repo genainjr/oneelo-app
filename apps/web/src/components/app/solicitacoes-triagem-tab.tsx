@@ -896,7 +896,7 @@ export function SolicitacoesTriagemTab({
           const checkboxDisabled = !hasEmail || emailInUse;
 
           return (
-            <div className="space-y-4">
+            <div className="p-6 space-y-4">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700 space-y-1">
                 <p>
                   <span className="font-semibold">Nome:</span> {item.nome}
