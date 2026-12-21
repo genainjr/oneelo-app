@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 import {
   PIX_KEY_TYPE_LABELS,
   formatPixKeyForDisplay,
-  tryGeneratePixBrCode,
 } from "@/lib/pix-brcode";
 import type { TenantPixConfigResponse } from "@/app/(dashboard)/financeiro/financeiro-shared";
 
@@ -42,7 +41,6 @@ export function PixTelaoModal({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
-  const [amountInput, setAmountInput] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -51,13 +49,20 @@ export function PixTelaoModal({
     setError("");
     setData(null);
     setQrDataUrl(null);
-    setAmountInput("");
 
     api
       .get<TenantPixConfigResponse>("/api/financeiro/pix-config")
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
         setData(res);
+        if (res.brCode) {
+          const url = await QRCode.toDataURL(res.brCode, {
+            width: 512,
+            margin: 2,
+            errorCorrectionLevel: "M",
+          });
+          if (active) setQrDataUrl(url);
+        }
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -74,58 +79,6 @@ export function PixTelaoModal({
     };
   }, [isOpen]);
 
-  const config = data?.config ?? null;
-  const trimmedAmount = amountInput.trim();
-  let parsedAmount: number | null = null;
-  let amountError = "";
-
-  if (trimmedAmount) {
-    const normalized = trimmedAmount.replace(/\./g, "").replace(",", ".");
-    const num = Number(normalized);
-    if (!Number.isFinite(num) || num < 0.01 || num > 9_999_999.99) {
-      amountError = "Informe um valor entre R$ 0,01 e R$ 9.999.999,99 ou deixe vazio.";
-    } else {
-      parsedAmount = num;
-    }
-  }
-
-  const generatedResult =
-    config && !amountError
-      ? tryGeneratePixBrCode({
-          pixKeyType: config.pixKeyType,
-          pixKey: config.pixKey,
-          merchantName: config.merchantName,
-          merchantCity: config.merchantCity,
-          txidPrefix: config.txidPrefix,
-          amount: parsedAmount,
-        })
-      : null;
-
-  const activeBrCode =
-    generatedResult && generatedResult.brCode ? generatedResult.brCode : data?.brCode ?? null;
-
-  useEffect(() => {
-    if (!isOpen || !activeBrCode) {
-      setQrDataUrl(null);
-      return;
-    }
-    let active = true;
-    QRCode.toDataURL(activeBrCode, {
-      width: 512,
-      margin: 2,
-      errorCorrectionLevel: "M",
-    })
-      .then((url) => {
-        if (active) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (active) setQrDataUrl(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isOpen, activeBrCode]);
-
   useEffect(() => {
     if (!isOpen) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -137,7 +90,8 @@ export function PixTelaoModal({
 
   if (!isOpen) return null;
 
-  const brCode = activeBrCode;
+  const config = data?.config ?? null;
+  const brCode = data?.brCode ?? null;
   const formattedKey = config ? formatPixKeyForDisplay(config.pixKeyType, config.pixKey) : "";
 
   async function handleCopyKey() {
@@ -361,39 +315,6 @@ export function PixTelaoModal({
                 <p className="text-base text-zinc-300">
                   Aponte a câmera do aplicativo do seu banco para o QR Code ao lado ou utilize a chave abaixo:
                 </p>
-              </div>
-
-              <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 p-4 space-y-2">
-                <label
-                  htmlFor="pix-telao-amount"
-                  className="block text-xs font-semibold text-zinc-300"
-                >
-                  Valor (opcional — deixe vazio para valor em aberto)
-                </label>
-                <input
-                  id="pix-telao-amount"
-                  type="text"
-                  inputMode="decimal"
-                  value={amountInput}
-                  onChange={(e) => setAmountInput(e.target.value)}
-                  placeholder="Ex: 50,00 (vazio = membro digita no app)"
-                  className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-indigo-500 focus:outline-none"
-                />
-                {amountError ? (
-                  <p className="text-xs text-red-400">{amountError}</p>
-                ) : parsedAmount !== null ? (
-                  <p className="text-xs text-emerald-400">
-                    Valor fixo no QR Code:{" "}
-                    {parsedAmount.toLocaleString("pt-BR", {
-                      style: "currency",
-                      currency: "BRL",
-                    })}
-                  </p>
-                ) : (
-                  <p className="text-xs text-zinc-400">
-                    Valor em aberto: o membro digita o valor desejado no app do banco.
-                  </p>
-                )}
               </div>
 
               <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 space-y-2">
