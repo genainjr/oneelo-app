@@ -360,7 +360,7 @@ export function PublicJoinClient({
                     Primeira vez ou ainda não sou membro
                   </p>
                 </div>
-                <span className="inline-flex items-center text-xs font-semibold text-[var(--site-accent-text)]">
+                <span className="inline-flex items-center text-xs font-semibold text-zinc-900">
                   Continuar como visitante →
                 </span>
               </button>
