@@ -2146,13 +2146,13 @@ export class EscalasService {
         try {
           const doc = await this.exportar(
             tenant.id,
-            systemUser,
             {
               mes,
               ano,
               ministerioId: escala.ministerioId,
               formato,
             },
+            systemUser,
           );
 
           if (doc && doc.kind === 'single' && !doc.notModified) {
