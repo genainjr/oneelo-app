@@ -22,6 +22,7 @@ import { useAuthUser } from "@/contexts/auth-user-context";
 import { useFilterState } from "@/hooks/use-filter-state";
 import { api } from "@/lib/api";
 import { AccountModal, CategoryModal, RejectContributionModal, TransactionConfirmModal, TransactionModal, TransactionStatusModal, type TransactionBatchFormData, type TransactionConfirmFormData, type TransactionFormData } from "./financeiro-modals";
+import { BankStatementImportModal } from "./bank-statement-import-modal";
 import {
   ACCOUNT_TYPE_LABELS,
   ActiveBadge,
@@ -758,13 +759,26 @@ export default function FinanceiroPage() {
     return undefined;
   })();
 
+  const [statementImportOpen, setStatementImportOpen] = useState(false);
+
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <PageHeader
         title="Financeiro"
         description={`Gerencie lançamentos, contas, categorias e Pix da igreja. Acesso atual: ${summary.role ? ROLE_LABELS[summary.role] : "Sem acesso"}.`}
         stackActionsOnMobile
-        action={headerAction}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setStatementImportOpen(true)}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50"
+            >
+              Importar Extrato
+            </button>
+            {headerAction}
+          </div>
+        }
       />
 
       {/* Abas do módulo financeiro (padrão ODS: Central de Notificações / Membros) */}
@@ -1211,6 +1225,15 @@ export default function FinanceiroPage() {
         />
       )}
 
+      <BankStatementImportModal
+        open={statementImportOpen}
+        onClose={() => setStatementImportOpen(false)}
+        accounts={accounts}
+        categories={categories}
+        onSuccess={() => {
+          void loadAll();
+        }}
+      />
       <AccountModal isOpen={modal?.type === "account"} account={modal?.type === "account" ? modal.item : null} loading={saving} error={formError} onClose={() => setModal(null)} onSubmit={saveAccount} />
       <CategoryModal isOpen={modal?.type === "category"} category={modal?.type === "category" ? modal.item : null} loading={saving} error={formError} onClose={() => setModal(null)} onSubmit={saveCategory} />
       <TransactionModal
