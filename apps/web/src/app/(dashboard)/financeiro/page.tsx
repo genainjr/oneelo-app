@@ -145,6 +145,7 @@ export default function FinanceiroPage() {
   const [eventosLoading, setEventosLoading] = useState(false);
   const [membroFilterSearch, setMembroFilterSearch] = useState("");
   const [eventoFilterSearch, setEventoFilterSearch] = useState("");
+  const [statementImportOpen, setStatementImportOpen] = useState(false);
   const [selectedMembroFilter, setSelectedMembroFilter] = useState<MembroOption | null>(null);
   const [selectedEventoFilter, setSelectedEventoFilter] = useState<EventoOption | null>(null);
 
@@ -758,8 +759,6 @@ export default function FinanceiroPage() {
     }
     return undefined;
   })();
-
-  const [statementImportOpen, setStatementImportOpen] = useState(false);
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
