@@ -85,12 +85,13 @@ export function Header({ onMenuClick, fallbackTenantName = null }: HeaderProps) 
         fallbackPageTitle(pathname));
 
   return (
-    <header className="relative z-10 flex h-14 shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-4 md:px-6">
+    <header className="relative z-20 flex h-14 shrink-0 items-center gap-4 border-b border-gray-200 bg-white px-4 md:px-6">
       {/* Hamburguer (mobile) */}
       <button
         id="sidebar-toggle"
+        type="button"
         onClick={onMenuClick}
-        className="lg:hidden p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring transition"
+        className="lg:hidden -ml-1.5 inline-flex items-center justify-center p-2 rounded-lg text-gray-500 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-ring transition touch-manipulation"
         aria-label="Abrir menu"
       >
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
