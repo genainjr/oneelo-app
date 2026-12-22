@@ -775,6 +775,14 @@ export class EventosService {
     const orderedOccurrences = [...dto.ocorrencias].sort(
       (a, b) => new Date(a.dataInicio).getTime() - new Date(b.dataInicio).getTime(),
     );
+    await this.validateRegistrationConfig(tenantId, {
+      tipo: context.tipo,
+      aceitaInscricao: dto.aceitaInscricao ?? false,
+      permitirInscricaoPublica: dto.permitirInscricaoPublica ?? false,
+      limiteVagas: dto.limiteVagas ?? null,
+      inscricoesEncerramEm: dto.inscricoesEncerramEm ?? null,
+      dataInicio: orderedOccurrences[0].dataInicio,
+    });
     const starts = orderedOccurrences.map((item) => new Date(item.dataInicio));
     const normalizedTitle = normalizeSearchText(dto.titulo);
     const existing = await this.prisma.evento.findMany({

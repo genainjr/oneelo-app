@@ -659,6 +659,11 @@ export interface EventosEmLoteInput {
   local?: string;
   tipo?: EventoTipo;
   status?: StatusEvento;
+  aceitaInscricao?: boolean;
+  permitirInscricaoPublica?: boolean;
+  limiteVagas?: number | null;
+  inscricoesEncerramEm?: string | null;
+  exigirCheckin?: boolean;
   ministerios?: EventoMinisterioInput[];
   ocorrencias: EventoOcorrenciaInput[];
 }
