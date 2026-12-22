@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { MinistryRole, Plano, Role } from '@prisma/client';
+import { MinistryRole, Plano, Role, StatusMembro } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -376,5 +376,47 @@ describe('MinisteriosService - elegibilidade para escalas', () => {
       where: { id: 'f-1' },
       data: { nome: 'Vocal Principal' },
     });
+  });
+
+  it('findOne inclui _count.membros ativos para nao zerar contagem no card apos sync', async () => {
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: ministerioId,
+          membros: [],
+          funcoes: [],
+          _count: { membros: 5, escalas: 0 },
+        }),
+      },
+    };
+    const authorization = {
+      canManageMinistry: jest.fn().mockResolvedValue(true),
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+      canManageTenant: jest.fn().mockReturnValue(true),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    const result = await service.findOne(tenantId, ministerioId, admin);
+
+    expect(prisma.ministerio.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          _count: {
+            select: {
+              membros: {
+                where: {
+                  membro: { deletedAt: null, status: StatusMembro.ATIVO },
+                },
+              },
+              escalas: true,
+            },
+          },
+        }),
+      }),
+    );
+    expect(result._count.membros).toBe(5);
   });
 });

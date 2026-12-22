@@ -49,7 +49,23 @@ export function useMinisterios() {
 
   const syncMinisterio = useCallback((updated: Ministerio) => {
     setMinisterios((prev) =>
-      prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)),
+      prev.map((m) =>
+        m.id === updated.id
+          ? {
+              ...m,
+              ...updated,
+              _count: {
+                ...m._count,
+                ...updated._count,
+                membros:
+                  updated._count?.membros ??
+                  (Array.isArray(updated.membros)
+                    ? updated.membros.length
+                    : (m._count?.membros ?? 0)),
+              },
+            }
+          : m,
+      ),
     );
   }, []);
 
