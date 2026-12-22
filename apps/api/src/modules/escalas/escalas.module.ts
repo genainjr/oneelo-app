@@ -9,7 +9,7 @@ import { StorageModule } from '../../common/storage/storage.module';
 import { EscalaDocumentRendererService } from './export/escala-document-renderer.service';
 
 @Module({
-  imports: [forwardRef(() => NotificationsModule), DocumentsModule, StorageModule],
+  imports: [forwardRef(() => NotificationsModule), forwardRef(() => DocumentsModule), StorageModule],
   controllers: [ConfiguracaoEscalasController, EscalasController],
   providers: [
     EscalasService,
