@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { EscalasService } from './escalas.service';
 import { EscalasController } from './escalas.controller';
 import { ConfiguracaoEscalasService } from './configuracao-escalas.service';
@@ -9,7 +9,7 @@ import { StorageModule } from '../../common/storage/storage.module';
 import { EscalaDocumentRendererService } from './export/escala-document-renderer.service';
 
 @Module({
-  imports: [NotificationsModule, DocumentsModule, StorageModule],
+  imports: [forwardRef(() => NotificationsModule), DocumentsModule, StorageModule],
   controllers: [ConfiguracaoEscalasController, EscalasController],
   providers: [
     EscalasService,
