@@ -30,6 +30,7 @@ import { CreationModeSelector } from '@/components/app/creation-mode-selector';
 import { StatusBadge } from '@/components/app/status-badge';
 import { EscalaGrid } from '@/components/app/escala-grid';
 import { LiturgiaEscalasSettings } from '@/components/app/liturgia-escalas-settings';
+import { AgendamentoExportacaoTab } from '@/components/escalas/agendamento-exportacao-tab';
 
 function getErrorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -74,7 +75,7 @@ export default function EscalasPage() {
   });
 
   const { user: currentUser } = useAuthUser();
-  const [activeTab, setActiveTab] = useState<'escalas' | 'regras'>('escalas');
+  const [activeTab, setActiveTab] = useState<'escalas' | 'regras' | 'agendamento'>('escalas');
   const [ministerios, setMinisterios] = useState<Ministerio[]>([]);
   const [selectedEscala, setSelectedEscala] = useState<Escala | null>(null);
   const [detailedEscala, setDetailedEscala] = useState<Escala | null>(null);
@@ -550,11 +551,24 @@ export default function EscalasPage() {
           >
             Regras de Compatibilidade
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('agendamento')}
+            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === 'agendamento'
+                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+            }`}
+          >
+            Exportação Automática
+          </button>
         </div>
       </div>
 
       {activeTab === 'regras' ? (
         <LiturgiaEscalasSettings mode="compatibilidade" />
+      ) : activeTab === 'agendamento' ? (
+        <AgendamentoExportacaoTab />
       ) : (
         <>
       <FilterShell
