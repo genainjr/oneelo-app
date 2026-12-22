@@ -127,6 +127,14 @@ body {
   background-color: #f9fafb;
 }
 
+/* Impede scroll do documento raiz no shell do dashboard (evita header sumir no iOS PWA standalone) */
+html:has([data-dashboard-scroll-container]),
+html:has([data-dashboard-scroll-container]) body {
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 /* Evita auto-zoom no iOS Safari ao focar inputs com font-size < 16px em dispositivos mobile/touch */
 @media (max-width: 767px), (pointer: coarse) {
   input,
@@ -224,7 +232,11 @@ html:has(.public-site-root)::-webkit-scrollbar-thumb:hover {
   }
 
   html,
-  body {
+  body,
+  html:has([data-dashboard-scroll-container]),
+  html:has([data-dashboard-scroll-container]) body {
+    height: auto !important;
+    overflow: visible !important;
     background: #ffffff !important;
   }
 

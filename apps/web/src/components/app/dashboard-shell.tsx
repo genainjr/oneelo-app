@@ -163,7 +163,7 @@ export function DashboardShell({
         ref={shellRef}
         data-brand-theme={brandTheme}
         style={ssrShellStyle}
-        className="flex h-screen h-[100dvh] overflow-hidden bg-gray-50"
+        className="fixed inset-0 flex h-dvh overflow-hidden bg-gray-50 print:static print:h-auto print:overflow-visible"
       >
         <Sidebar
           user={user}
