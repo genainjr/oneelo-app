@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { EventoTipo, Prisma, Role } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { CreateEventosEmLoteDto } from './dto/create-eventos-em-lote.dto';
 import { EventosService } from './eventos.service';
 
 describe('EventosService', () => {
@@ -269,6 +270,99 @@ describe('EventosService', () => {
       ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
     }, { ...user, role: Role.BASIC, memberId: undefined }))
       .rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('aceita campos de inscricao no CreateEventosEmLoteDto com ValidationPipe forbidNonWhitelisted', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+
+    const parsedWithValues = await pipe.transform(
+      {
+        titulo: 'Conferencia Semanal',
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        limiteVagas: 100,
+        inscricoesEncerramEm: '2026-08-01T23:59:59.000Z',
+        exigirCheckin: true,
+        ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+      },
+      { type: 'body', metatype: CreateEventosEmLoteDto },
+    );
+
+    expect(parsedWithValues).toMatchObject({
+      aceitaInscricao: true,
+      permitirInscricaoPublica: true,
+      limiteVagas: 100,
+      inscricoesEncerramEm: '2026-08-01T23:59:59.000Z',
+      exigirCheckin: true,
+    });
+
+    const parsedWithNulls = await pipe.transform(
+      {
+        titulo: 'Culto Semanal',
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: false,
+        permitirInscricaoPublica: false,
+        limiteVagas: null,
+        inscricoesEncerramEm: null,
+        exigirCheckin: true,
+        ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+      },
+      { type: 'body', metatype: CreateEventosEmLoteDto },
+    );
+
+    expect(parsedWithNulls).toMatchObject({
+      aceitaInscricao: false,
+      permitirInscricaoPublica: false,
+      limiteVagas: null,
+      inscricoesEncerramEm: null,
+      exigirCheckin: true,
+    });
+  });
+
+  it('persiste campos de inscricao e valida configuracao em createBatch', async () => {
+    const { service, transactionClient } = createService();
+
+    await expect(
+      service.createBatch(
+        tenantId,
+        {
+          titulo: 'Culto Publico Invalido',
+          tipo: EventoTipo.GERAL,
+          aceitaInscricao: false,
+          permitirInscricaoPublica: true,
+          ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+        },
+        user,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await service.createBatch(
+      tenantId,
+      {
+        titulo: 'Culto com Inscricao',
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        limiteVagas: 50,
+        inscricoesEncerramEm: '2026-08-01T23:59:59.000Z',
+        exigirCheckin: true,
+        ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+      },
+      user,
+    );
+
+    expect(transactionClient.evento.create.mock.calls[0][0].data).toMatchObject({
+      aceitaInscricao: true,
+      permitirInscricaoPublica: true,
+      limiteVagas: 50,
+      inscricoesEncerramEm: new Date('2026-08-01T23:59:59.000Z'),
+      exigirCheckin: true,
+    });
   });
 
   it('usa o contrato novo como fonte de verdade e persiste requerEscala', async () => {
