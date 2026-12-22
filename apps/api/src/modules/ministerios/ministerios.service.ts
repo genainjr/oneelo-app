@@ -259,7 +259,14 @@ export class MinisteriosService {
           },
         },
         _count: {
-          select: { escalas: true },
+          select: {
+            membros: {
+              where: {
+                membro: { deletedAt: null, status: StatusMembro.ATIVO },
+              },
+            },
+            escalas: true,
+          },
         },
         funcoes: {
           orderBy: { ordem: 'asc' }
