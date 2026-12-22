@@ -76,12 +76,13 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     church: PublicTenantInfo;
   } | null>(null);
 
+  const isStandalonePwa = isHydrated && isStandalonePwaContext(sourceParam);
   const allowCachedFallback =
     isHydrated &&
     canUseCachedTenantOnLogin({
       querySlug,
       sourceParam,
-      isStandaloneDisplayMode: isStandalonePwaContext(sourceParam),
+      isStandaloneDisplayMode: isStandalonePwa,
     });
   const cachedBrand = !initialChurch && allowCachedFallback ? readCachedTenantPwa() : null;
   const matchingCachedChurch: PublicTenantInfo | null =
@@ -262,7 +263,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
 
   const formContent = (
     <div className="w-full max-w-md px-4 sm:px-0">
-      {isChurchBranded && resolvedSlug && (
+      {!isStandalonePwa && isChurchBranded && resolvedSlug && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
           {church?.hasPublicSite !== false ? (
             <SiteNavigationLink
@@ -489,7 +490,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           <span>{t('googleSubmit')}</span>
         </button>
 
-        {isChurchBranded && siteJoinHref ? (
+        {!isStandalonePwa && isChurchBranded && siteJoinHref ? (
           <p className="mt-5 text-center text-xs text-zinc-400">
             Ainda não faz parte?{' '}
             <SiteNavigationLink
