@@ -2147,7 +2147,6 @@ export class EscalasService {
     const tenants = await this.prisma.tenant.findMany({
       where: {
         ativo: true,
-        usaEscalas: true,
         autoExportEscalasAtivo: true,
       },
       select: {
@@ -2182,6 +2181,7 @@ export class EscalasService {
           mes,
           ano,
           dias: { some: {} },
+          ministerio: { usaEscalas: true },
         },
         select: {
           ministerioId: true,
@@ -2203,8 +2203,8 @@ export class EscalasService {
           const doc = await this.exportar(
             tenant.id,
             {
-              mes,
-              ano,
+              mes: String(mes),
+              ano: String(ano),
               ministerioId: escala.ministerioId,
               formato,
             },
