@@ -117,9 +117,23 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  touch-action: manipulation;
+}
+
 body {
   font-family: var(--font-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   background-color: #f9fafb;
+}
+
+/* Evita auto-zoom no iOS Safari ao focar inputs com font-size < 16px em dispositivos mobile/touch */
+@media (max-width: 767px), (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Scrollbar customizada */
