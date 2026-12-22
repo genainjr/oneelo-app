@@ -2,6 +2,8 @@ import {
   Injectable,
   Logger,
   Optional,
+  Inject,
+  forwardRef,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -64,6 +66,7 @@ export class EscalasService {
 
   constructor(
     private readonly prisma: PrismaService,
+    @Inject(forwardRef(() => NotificationsService))
     private readonly notificationsService: NotificationsService,
     private readonly escalaDocumentRenderer: EscalaDocumentRendererService,
     @Optional()
