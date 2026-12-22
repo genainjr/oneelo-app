@@ -307,6 +307,7 @@ export class MinisteriosService {
         id: true,
         tenantId: true,
         nome: true,
+        nomeExibicao: true,
         email: true,
         whatsapp: true,
         status: true,
@@ -391,7 +392,7 @@ export class MinisteriosService {
       }
     }
 
-    const { funcoes, ...ministerioData } = dto;
+    const { funcoes, funcoesDetalhadas, ...ministerioData } = dto;
 
     if (Object.keys(ministerioData).length > 0) {
       await this.prisma.ministerio.update({
@@ -400,7 +401,16 @@ export class MinisteriosService {
       });
     }
 
-    if (funcoes) {
+    if (funcoesDetalhadas) {
+      await this.syncMinisterioFuncoes(
+        id,
+        ministerioAtual.funcoes ?? [],
+        funcoesDetalhadas.map((item) => ({
+          id: item.id,
+          nome: item.nome.trim(),
+        })),
+      );
+    } else if (funcoes) {
       const uniqueFuncoes = Array.from(new Set(funcoes));
       const existingFuncoes = ministerioAtual.funcoes ?? [];
       const existingByName = new Map(existingFuncoes.map((f) => [f.nome, f]));
@@ -454,6 +464,102 @@ export class MinisteriosService {
     }
 
     return this.findOne(tenantId, id, user);
+  }
+
+  private async syncMinisterioFuncoes(
+    ministerioId: string,
+    existingFuncoes: Array<{ id: string; nome: string; ordem: number }>,
+    desiredItems: Array<{ id?: string; nome: string }>,
+  ) {
+    const normalizedItems: Array<{ id?: string; nome: string }> = [];
+    const seenNames = new Set<string>();
+
+    for (const item of desiredItems) {
+      const trimmedName = item.nome.trim();
+      if (!trimmedName) {
+        throw new BadRequestException('Nome da função não pode ser vazio.');
+      }
+      if (seenNames.has(trimmedName)) {
+        throw new BadRequestException(`Já existe uma função com o nome "${trimmedName}" neste ministério.`);
+      }
+      seenNames.add(trimmedName);
+      normalizedItems.push({ id: item.id, nome: trimmedName });
+    }
+
+    const existingById = new Map(existingFuncoes.map((f) => [f.id, f]));
+    const existingByName = new Map(existingFuncoes.map((f) => [f.nome, f]));
+    const matchedIds = new Set<string>();
+
+    const resolved = normalizedItems.map((item) => {
+      if (item.id) {
+        const existing = existingById.get(item.id);
+        if (!existing) {
+          throw new BadRequestException('Função não encontrada neste ministério.');
+        }
+        matchedIds.add(existing.id);
+        return { existing, nome: item.nome };
+      }
+
+      const byName = existingByName.get(item.nome);
+      if (byName && !matchedIds.has(byName.id)) {
+        matchedIds.add(byName.id);
+        return { existing: byName, nome: item.nome };
+      }
+
+      return { existing: undefined, nome: item.nome };
+    });
+
+    const removedIds = existingFuncoes
+      .filter((f) => !matchedIds.has(f.id))
+      .map((f) => f.id);
+
+    if (removedIds.length > 0) {
+      try {
+        await this.prisma.ministerioFuncao.deleteMany({
+          where: {
+            ministerioId,
+            id: { in: removedIds },
+          },
+        });
+      } catch {
+        // Ignora possíveis erros de foreign key para funções já vinculadas a escalas
+      }
+    }
+
+    const toCreate: Array<{ ministerioId: string; nome: string; ordem: number }> = [];
+    const toUpdate: Array<{ id: string; data: { nome?: string; ordem?: number } }> = [];
+
+    for (let i = 0; i < resolved.length; i++) {
+      const { existing, nome } = resolved[i];
+      if (!existing) {
+        toCreate.push({ ministerioId, nome, ordem: i });
+      } else {
+        const data: { nome?: string; ordem?: number } = {};
+        if (existing.nome !== nome) data.nome = nome;
+        if (existing.ordem !== i) data.ordem = i;
+        if (Object.keys(data).length > 0) {
+          toUpdate.push({ id: existing.id, data });
+        }
+      }
+    }
+
+    if (toCreate.length > 0) {
+      await this.prisma.ministerioFuncao.createMany({
+        data: toCreate,
+        skipDuplicates: true,
+      });
+    }
+
+    if (toUpdate.length > 0) {
+      await this.prisma.$transaction(
+        toUpdate.map((item) =>
+          this.prisma.ministerioFuncao.update({
+            where: { id: item.id },
+            data: item.data,
+          }),
+        ),
+      );
+    }
   }
 
   async remove(tenantId: string, id: string, user: JwtPayload) {

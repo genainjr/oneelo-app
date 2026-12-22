@@ -11,11 +11,17 @@ export interface CreateMinisterioDto {
   usaEscalas?: boolean;
 }
 
+export interface UpdateMinisterioFuncaoDto {
+  id?: string;
+  nome: string;
+}
+
 export interface UpdateMinisterioDto {
   nome?: string;
   descricao?: string;
   ativo?: boolean;
   funcoes?: string[];
+  funcoesDetalhadas?: UpdateMinisterioFuncaoDto[];
   usaEscalas?: boolean;
 }
 

@@ -19,7 +19,7 @@ import { ModalShell, ModalError, ModalFooter } from '@/components/app/modal-shel
 import { TabsShell, TabPanel } from '@/components/app/tabs-shell';
 import { InputField, TextareaField, CheckboxField } from '@/components/app/form-field';
 import { getMemberDisplayName } from '@/components/app/escala-shared';
-import { Pencil, Trash2, MapPin, Users, ListChecks, Search, UserPlus, X } from 'lucide-react';
+import { Pencil, Trash2, MapPin, Users, ListChecks, Search, UserPlus, X, Check } from 'lucide-react';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { api } from '@/lib/api';
 import { isPlanRestrictionError } from '@/lib/plans-catalog';
@@ -40,6 +40,11 @@ type FeedbackMessage = {
   type: 'error';
   message: string;
 } | null;
+
+type FuncaoDraft = {
+  id?: string;
+  nome: string;
+};
 
 export default function MinisteriosPage() {
   const t = useTranslations('ministries');
@@ -112,9 +117,11 @@ export default function MinisteriosPage() {
   });
   const [modalTab, setModalTab] = useState<'info' | 'membros' | 'funcoes'>('info');
 
-  const [funcoes, setFuncoes] = useState<string[]>([]);
+  const [funcoes, setFuncoes] = useState<FuncaoDraft[]>([]);
   const [novaFuncao, setNovaFuncao] = useState('');
   const [savingFuncoes, setSavingFuncoes] = useState(false);
+  const [editingFuncaoIdx, setEditingFuncaoIdx] = useState<number | null>(null);
+  const [editingFuncaoNome, setEditingFuncaoNome] = useState('');
 
   const [detailedInfo, setDetailedInfo] = useState<Ministerio | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
@@ -138,7 +145,7 @@ export default function MinisteriosPage() {
   const [configuringSegmentIds, setConfiguringSegmentIds] = useState<string[]>([]);
   const [configuringLocation, setConfiguringLocation] = useState('');
   const [savingConfiguringFuncao, setSavingConfiguringFuncao] = useState(false);
-  const [pendingDeleteFuncao, setPendingDeleteFuncao] = useState<string | null>(null);
+  const [pendingDeleteFuncao, setPendingDeleteFuncao] = useState<FuncaoDraft | null>(null);
   const [deletingFuncaoLoading, setDeletingFuncaoLoading] = useState(false);
   const [pendingRemoveMembro, setPendingRemoveMembro] = useState<{ membroId: string; nome: string } | null>(null);
   const [removingMembroLoading, setRemovingMembroLoading] = useState(false);
@@ -204,7 +211,13 @@ export default function MinisteriosPage() {
       });
       const oldNome = configuringFuncao.nome;
       if (oldNome !== trimmedNome) {
-        setFuncoes((prev) => prev.map((f) => (f === oldNome ? trimmedNome : f)));
+        setFuncoes((prev) =>
+          prev.map((f) =>
+            (f.id ? f.id === configuringFuncao.id : f.nome === oldNome)
+              ? { ...f, nome: trimmedNome }
+              : f,
+          ),
+        );
       }
       setConfiguringFuncao(null);
       await fetchDetails(selectedMinisterio.id);
@@ -254,12 +267,16 @@ export default function MinisteriosPage() {
         setNome(selectedMinisterio.nome);
         setDescricao(selectedMinisterio.descricao || '');
         setUsaEscalas(selectedMinisterio.usaEscalas);
+        setEditingFuncaoIdx(null);
+        setEditingFuncaoNome('');
         void fetchDetails(selectedMinisterio.id);
       } else {
         setNome('');
         setDescricao('');
         setUsaEscalas(true);
         setFuncoes([]);
+        setEditingFuncaoIdx(null);
+        setEditingFuncaoNome('');
         setModalTab('info');
         setDetailedInfo(null);
       }
@@ -270,7 +287,7 @@ export default function MinisteriosPage() {
   useEffect(() => {
     queueMicrotask(() => {
       if (detailedInfo?.funcoes) {
-        setFuncoes(detailedInfo.funcoes.map((f) => f.nome));
+        setFuncoes(detailedInfo.funcoes.map((f) => ({ id: f.id, nome: f.nome })));
       }
       if (detailedInfo?.membros) {
         const map: Record<string, string[]> = {};
@@ -297,7 +314,12 @@ export default function MinisteriosPage() {
           void refreshUser();
         }
       } else {
-        await createMinisterio({ nome, descricao, funcoes: funcoes.filter(Boolean), usaEscalas });
+        await createMinisterio({
+          nome,
+          descricao,
+          funcoes: funcoes.map((f) => f.nome.trim()).filter(Boolean),
+          usaEscalas,
+        });
         void refreshUser();
       }
       setIsModalOpen(false);
@@ -321,7 +343,11 @@ export default function MinisteriosPage() {
     setSavingFuncoes(true);
     setFeedback(null);
     try {
-      await updateMinisterio(selectedMinisterio.id, { funcoes: funcoes.filter(Boolean) });
+      await updateMinisterio(selectedMinisterio.id, {
+        funcoesDetalhadas: funcoes
+          .map((f) => ({ ...(f.id ? { id: f.id } : {}), nome: f.nome.trim() }))
+          .filter((f) => f.nome.length > 0),
+      });
       setIsModalOpen(false);
       setSelectedMinisterio(null);
     } catch (err: unknown) {
@@ -333,28 +359,65 @@ export default function MinisteriosPage() {
 
   function handleAddFuncao() {
     const trimmed = novaFuncao.trim();
-    if (!trimmed || funcoes.includes(trimmed)) return;
-    setFuncoes([...funcoes, trimmed]);
+    if (!trimmed || funcoes.some((f) => f.nome.toLowerCase() === trimmed.toLowerCase())) return;
+    setFuncoes([...funcoes, { nome: trimmed }]);
     setNovaFuncao('');
   }
 
-  function handleRemoveFuncao(nome: string) {
-    setFuncoes(funcoes.filter((f) => f !== nome));
+  function handleRemoveFuncao(index: number) {
+    setFuncoes(funcoes.filter((_, idx) => idx !== index));
+    if (editingFuncaoIdx === index) {
+      setEditingFuncaoIdx(null);
+      setEditingFuncaoNome('');
+    }
+  }
+
+  function handleStartInlineEditFuncao(index: number, currentName: string) {
+    setEditingFuncaoIdx(index);
+    setEditingFuncaoNome(currentName);
+  }
+
+  function handleCancelInlineEditFuncao() {
+    setEditingFuncaoIdx(null);
+    setEditingFuncaoNome('');
+  }
+
+  function handleConfirmInlineEditFuncao(index: number) {
+    const trimmed = editingFuncaoNome.trim();
+    if (!trimmed) return;
+    const isDuplicate = funcoes.some(
+      (f, i) => i !== index && f.nome.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (isDuplicate) {
+      setFeedback({ type: 'error', message: `Já existe uma função com o nome "${trimmed}".` });
+      return;
+    }
+    setFuncoes((prev) => prev.map((f, i) => (i === index ? { ...f, nome: trimmed } : f)));
+    setEditingFuncaoIdx(null);
+    setEditingFuncaoNome('');
   }
 
   async function confirmDeleteFuncao() {
     if (!pendingDeleteFuncao || !selectedMinisterio) return;
-    const funcaoNome = pendingDeleteFuncao;
-    const nextFuncoes = funcoes.filter((f) => f !== funcaoNome);
+    const target = pendingDeleteFuncao;
+    const nextFuncoes = funcoes.filter((f) =>
+      target.id ? f.id !== target.id : f.nome !== target.nome,
+    );
     setDeletingFuncaoLoading(true);
     setFeedback(null);
     try {
       const updated = await updateMinisterio(selectedMinisterio.id, {
-        funcoes: nextFuncoes.filter(Boolean),
+        funcoesDetalhadas: nextFuncoes
+          .map((f) => ({ ...(f.id ? { id: f.id } : {}), nome: f.nome.trim() }))
+          .filter((f) => f.nome.length > 0),
       });
       setDetailedInfo(updated);
       setPendingDeleteFuncao(null);
-      if (updated.funcoes?.some((f) => f.nome === funcaoNome)) {
+      if (
+        updated.funcoes?.some((f) =>
+          target.id ? f.id === target.id : f.nome === target.nome,
+        )
+      ) {
         setFeedback({
           type: 'error',
           message: 'Esta função está vinculada a escalas existentes e foi mantida.',
@@ -528,8 +591,11 @@ export default function MinisteriosPage() {
       }),
     );
   const filteredAvailableMembers = membroSearchToAdd.trim()
-    ? availableMembers.filter((m) =>
-        includesNormalizedText(getMembroPrintName(m), membroSearchToAdd),
+    ? availableMembers.filter(
+        (m) =>
+          includesNormalizedText(m.nome, membroSearchToAdd) ||
+          includesNormalizedText(m.nomeExibicao, membroSearchToAdd) ||
+          includesNormalizedText(getMembroPrintName(m), membroSearchToAdd),
       )
     : availableMembers;
   const selectedIdSet = new Set(selectedMembroIds);
@@ -963,9 +1029,16 @@ export default function MinisteriosPage() {
                                 onChange={() => toggleMembroSelection(m.id)}
                                 className="h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
                               />
-                              <span className="truncate font-medium text-gray-800">
-                                {getMembroPrintName(m)}
-                              </span>
+                              <div className="min-w-0 flex-1">
+                                <span className="block truncate font-medium text-gray-800">
+                                  {getMembroPrintName(m)}
+                                </span>
+                                {m.nome && m.nome.trim() !== getMembroPrintName(m).trim() && (
+                                  <span className="block truncate text-xs text-gray-400">
+                                    {m.nome}
+                                  </span>
+                                )}
+                              </div>
                             </label>
                           );
                         })
@@ -1159,63 +1232,114 @@ export default function MinisteriosPage() {
                 ) : (
                   <div className="border border-gray-100 rounded-2xl divide-y divide-gray-100 overflow-hidden">
                     {funcoes.map((f, idx) => {
-                      const fConfig = funcoesConfig.find((fc) => fc.nome === f);
+                      const fConfig = funcoesConfig.find((fc) =>
+                        f.id ? fc.id === f.id : fc.nome === f.nome,
+                      );
+                      const isInlineEditing = editingFuncaoIdx === idx;
                       return (
-                        <div key={f} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50/50">
+                        <div key={f.id ?? `draft-${idx}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-gray-50/50">
                           <div className="flex items-center gap-2.5 min-w-0 flex-1 flex-wrap">
                             <span className="text-xs font-bold text-gray-400 w-5 text-right shrink-0">{idx + 1}</span>
-                            <span className="text-sm font-semibold text-gray-800">{f}</span>
-                            {fConfig && (
+                            {isInlineEditing ? (
+                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                <input
+                                  type="text"
+                                  value={editingFuncaoNome}
+                                  onChange={(e) => setEditingFuncaoNome(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      handleConfirmInlineEditFuncao(idx);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      handleCancelInlineEditFuncao();
+                                    }
+                                  }}
+                                  autoFocus
+                                  className="flex-1 min-w-0 px-3 py-1.5 bg-white border border-accent-ring rounded-lg text-sm focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleConfirmInlineEditFuncao(idx)}
+                                  disabled={!editingFuncaoNome.trim()}
+                                  title={tCommon('save')}
+                                  aria-label={tCommon('save')}
+                                  className="p-1.5 rounded-lg bg-brand text-brand-foreground hover:bg-brand-hover disabled:opacity-50"
+                                >
+                                  <Check className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleCancelInlineEditFuncao}
+                                  title={tCommon('cancel')}
+                                  aria-label={tCommon('cancel')}
+                                  className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
                               <>
-                                {fConfig.segmentos && fConfig.segmentos.length > 0 ? (
-                                  <div className="flex flex-wrap gap-1">
-                                    {fConfig.segmentos.map((s) => (
-                                      <span
-                                        key={s.segmento.id}
-                                        className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink border border-accent-soft-border"
-                                      >
-                                        {s.segmento.nome}
+                                <span className="text-sm font-semibold text-gray-800">{f.nome}</span>
+                                {fConfig && (
+                                  <>
+                                    {fConfig.segmentos && fConfig.segmentos.length > 0 ? (
+                                      <div className="flex flex-wrap gap-1">
+                                        {fConfig.segmentos.map((s) => (
+                                          <span
+                                            key={s.segmento.id}
+                                            className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-accent-soft text-accent-ink border border-accent-soft-border"
+                                          >
+                                            {s.segmento.nome}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                                        {t('functions.allSegmentsDefault')}
                                       </span>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
-                                    {t('functions.allSegmentsDefault')}
-                                  </span>
-                                )}
-                                {fConfig.localAtuacao && (
-                                  <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                                    <MapPin className="w-3 h-3 text-gray-400" />
-                                    {fConfig.localAtuacao}
-                                  </span>
+                                    )}
+                                    {fConfig.localAtuacao && (
+                                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                                        <MapPin className="w-3 h-3 text-gray-400" />
+                                        {fConfig.localAtuacao}
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </>
                             )}
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {canManage && fConfig && (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenConfigureFuncao(fConfig)}
-                                title={t('functions.editTitle')}
-                                aria-label={t('functions.editTitle')}
-                                className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
-                              >
-                                <Pencil className="w-4 h-4 text-blue-600" />
-                              </button>
-                            )}
-                            {canManage && (
-                              <button
-                                type="button"
-                                onClick={() => setPendingDeleteFuncao(f)}
-                                className="p-2 border border-red-100 hover:bg-red-50 rounded-xl text-red-500 bg-white transition-all flex items-center justify-center"
-                                title={tCommon('delete')}
-                                aria-label={tCommon('delete')}
-                              >
-                                <Trash2 className="w-4 h-4 text-red-500" />
-                              </button>
-                            )}
-                          </div>
+                          {!isInlineEditing && (
+                            <div className="flex items-center gap-2 shrink-0">
+                              {canManage && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    fConfig
+                                      ? handleOpenConfigureFuncao(fConfig)
+                                      : handleStartInlineEditFuncao(idx, f.nome)
+                                  }
+                                  title={t('functions.editTitle')}
+                                  aria-label={t('functions.editTitle')}
+                                  className="p-2 border border-gray-200 hover:border-blue-200 rounded-xl bg-white hover:bg-blue-50 text-blue-600 transition-all flex items-center justify-center"
+                                >
+                                  <Pencil className="w-4 h-4 text-blue-600" />
+                                </button>
+                              )}
+                              {canManage && (
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDeleteFuncao(f)}
+                                  className="p-2 border border-red-100 hover:bg-red-50 rounded-xl text-red-500 bg-white transition-all flex items-center justify-center"
+                                  title={tCommon('delete')}
+                                  aria-label={tCommon('delete')}
+                                >
+                                  <Trash2 className="w-4 h-4 text-red-500" />
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
@@ -1270,12 +1394,42 @@ export default function MinisteriosPage() {
                 <p className="text-xs text-gray-400">{t('functions.description')}</p>
                 {funcoes.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {funcoes.map((f) => (
-                      <span key={f} className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent-soft text-accent-ink text-xs font-semibold rounded-lg border border-accent-soft-border">
-                        {f}
-                        <button type="button" onClick={() => handleRemoveFuncao(f)} className="hover:text-red-500">×</button>
-                      </span>
-                    ))}
+                    {funcoes.map((f, idx) =>
+                      editingFuncaoIdx === idx ? (
+                        <span key={`edit-pill-${idx}`} className="inline-flex items-center gap-1 px-2 py-1 bg-white border border-accent-ring rounded-lg">
+                          <input
+                            type="text"
+                            value={editingFuncaoNome}
+                            onChange={(e) => setEditingFuncaoNome(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleConfirmInlineEditFuncao(idx);
+                              } else if (e.key === 'Escape') {
+                                e.preventDefault();
+                                handleCancelInlineEditFuncao();
+                              }
+                            }}
+                            autoFocus
+                            className="w-28 text-xs font-semibold text-gray-800 focus:outline-none"
+                          />
+                          <button type="button" onClick={() => handleConfirmInlineEditFuncao(idx)} className="text-brand hover:opacity-80" title={tCommon('save')} aria-label={tCommon('save')}>
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                          <button type="button" onClick={handleCancelInlineEditFuncao} className="text-gray-400 hover:text-gray-600" title={tCommon('cancel')} aria-label={tCommon('cancel')}>
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </span>
+                      ) : (
+                        <span key={`pill-${idx}-${f.nome}`} className="inline-flex items-center gap-1.5 px-3 py-1 bg-accent-soft text-accent-ink text-xs font-semibold rounded-lg border border-accent-soft-border">
+                          {f.nome}
+                          <button type="button" onClick={() => handleStartInlineEditFuncao(idx, f.nome)} className="hover:text-blue-600" title={t('functions.editTitle')} aria-label={t('functions.editTitle')}>
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button type="button" onClick={() => handleRemoveFuncao(idx)} className="hover:text-red-500">×</button>
+                        </span>
+                      ),
+                    )}
                   </div>
                 )}
               </div>
@@ -1389,7 +1543,7 @@ export default function MinisteriosPage() {
       <ConfirmDialog
         isOpen={!!pendingDeleteFuncao}
         title={t('functions.deleteTitle')}
-        description={pendingDeleteFuncao ? t('functions.deleteConfirm', { name: pendingDeleteFuncao }) : ''}
+        description={pendingDeleteFuncao ? t('functions.deleteConfirm', { name: pendingDeleteFuncao.nome }) : ''}
         confirmLabel={tCommon('delete')}
         variant="danger"
         loading={deletingFuncaoLoading}
