@@ -19,6 +19,11 @@ export async function generateViewport(): Promise<Viewport> {
   const tenantBrand = await resolveServerTenantBrand();
   return {
     themeColor: tenantBrand ? '#09090b' : '#0f2f73',
+    width: 'device-width',
+    initialScale: 1,
+    maximumScale: 1,
+    userScalable: false,
+    viewportFit: 'cover',
   };
 }
 
