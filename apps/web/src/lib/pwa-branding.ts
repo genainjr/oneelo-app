@@ -34,6 +34,25 @@ export function markInstalledPwaBranding(input: {
   }
 }
 
+export function readStoredInstalledPwaBrandingVersion(input: {
+  tenantId?: string | null;
+  slug?: string | null;
+}): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const byTenantId = localStorage.getItem(
+      `${INSTALLED_BRANDING_KEY_PREFIX}:${input.tenantId || 'oneelo'}`,
+    );
+    if (byTenantId !== null) return byTenantId;
+    if (input.slug) {
+      return localStorage.getItem(`${INSTALLED_BRANDING_KEY_PREFIX}:slug:${input.slug}`);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function isInstalledPwaBrandingCurrent(input: {
   tenantId?: string | null;
   slug?: string | null;
@@ -42,18 +61,14 @@ export function isInstalledPwaBrandingCurrent(input: {
   if (typeof window === 'undefined') return false;
   const version = getInstalledBrandingVersion(input.pwaUpdatedAt);
   if (!version) return true;
-  try {
-    const byTenantId =
-      localStorage.getItem(`${INSTALLED_BRANDING_KEY_PREFIX}:${input.tenantId || 'oneelo'}`) ===
-      version;
-    const bySlug = Boolean(
-      input.slug &&
-        localStorage.getItem(`${INSTALLED_BRANDING_KEY_PREFIX}:slug:${input.slug}`) === version,
-    );
-    return byTenantId || bySlug;
-  } catch {
-    return false;
+  const storedVersion = readStoredInstalledPwaBrandingVersion(input);
+  if (storedVersion === null) {
+    // Em iOS Safari, o PWA instalado na Tela de Início inicia com localStorage isolado e vazio.
+    // Registramos silenciosamente a versão atual na primeira abertura e não exibimos o banner.
+    markInstalledPwaBranding(input);
+    return true;
   }
+  return storedVersion === version;
 }
 
 export interface LoginTenantFallbackInput {

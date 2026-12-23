@@ -216,4 +216,59 @@ describe('buildTenantPwaHeadMetadata e syncTenantPwaHead', () => {
       }
     }
   });
+
+  it('registra versão atual silenciosamente na primeira abertura sem localStorage prévio (iOS standalone)', async () => {
+    const { isInstalledPwaBrandingCurrent, readStoredInstalledPwaBrandingVersion } = await import(
+      './pwa-branding.ts'
+    );
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    const originalLocalStorage = (globalThis as { localStorage?: unknown }).localStorage;
+    const store = new Map<string, string>();
+    const mockStorage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+    (globalThis as { window?: unknown }).window = {};
+    (globalThis as { localStorage?: unknown }).localStorage = mockStorage;
+
+    try {
+      assert.equal(
+        readStoredInstalledPwaBrandingVersion({ tenantId: 't1', slug: 'ccrv' }),
+        null,
+      );
+      assert.equal(
+        isInstalledPwaBrandingCurrent({
+          tenantId: 't1',
+          slug: 'ccrv',
+          pwaUpdatedAt: '2026-06-01T00:00:00.000Z',
+        }),
+        true,
+      );
+      assert.equal(
+        readStoredInstalledPwaBrandingVersion({ tenantId: 't1', slug: 'ccrv' }),
+        '2026-06-01T00:00:00.000Z:5',
+      );
+      assert.equal(
+        isInstalledPwaBrandingCurrent({
+          tenantId: 't1',
+          slug: 'ccrv',
+          pwaUpdatedAt: '2026-06-02T00:00:00.000Z',
+        }),
+        false,
+      );
+    } finally {
+      if (originalWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = originalWindow;
+      }
+      if (originalLocalStorage === undefined) {
+        delete (globalThis as { localStorage?: unknown }).localStorage;
+      } else {
+        (globalThis as { localStorage?: unknown }).localStorage = originalLocalStorage;
+      }
+    }
+  });
 });
