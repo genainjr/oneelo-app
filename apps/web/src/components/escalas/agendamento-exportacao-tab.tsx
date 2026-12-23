@@ -22,6 +22,13 @@ export function AgendamentoExportacaoTab() {
   const [mensalDia, setMensalDia] = useState(1);
   const [mensalUltimaExecucao, setMensalUltimaExecucao] = useState<string | null>(null);
 
+  const [initialConfig, setInitialConfig] = useState<{
+    semanalAtivo: boolean;
+    semanalDia: number;
+    mensalAtivo: boolean;
+    mensalDia: number;
+  } | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -36,12 +43,26 @@ export function AgendamentoExportacaoTab() {
         setMensalAtivo(res.mensalAtivo);
         setMensalDia(res.mensalDia);
         setMensalUltimaExecucao(res.mensalUltimaExecucao);
+        setInitialConfig({
+          semanalAtivo: res.semanalAtivo,
+          semanalDia: res.semanalDia,
+          mensalAtivo: res.mensalAtivo,
+          mensalDia: res.mensalDia,
+        });
       })
       .catch(() => undefined)
       .finally(() => setLoading(false));
   }, []);
 
+  const hasChanges =
+    initialConfig !== null &&
+    (semanalAtivo !== initialConfig.semanalAtivo ||
+      semanalDia !== initialConfig.semanalDia ||
+      mensalAtivo !== initialConfig.mensalAtivo ||
+      mensalDia !== initialConfig.mensalDia);
+
   async function handleSave() {
+    if (!hasChanges) return;
     setSaving(true);
     setSaved(false);
     try {
@@ -53,10 +74,34 @@ export function AgendamentoExportacaoTab() {
       });
       setSemanalUltimaExecucao(res.semanalUltimaExecucao);
       setMensalUltimaExecucao(res.mensalUltimaExecucao);
+      setInitialConfig({
+        semanalAtivo: res.semanalAtivo,
+        semanalDia: res.semanalDia,
+        mensalAtivo: res.mensalAtivo,
+        mensalDia: res.mensalDia,
+      });
       setSaved(true);
     } finally {
       setSaving(false);
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="h-10 w-10 animate-pulse rounded-lg bg-gray-200" />
+          <div className="space-y-2">
+            <div className="h-4 w-56 animate-pulse rounded bg-gray-200" />
+            <div className="h-3 w-80 animate-pulse rounded bg-gray-100" />
+          </div>
+        </div>
+        <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="h-40 animate-pulse rounded-xl border border-gray-200 bg-gray-50" />
+          <div className="h-40 animate-pulse rounded-xl border border-gray-200 bg-gray-50" />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -97,8 +142,10 @@ export function AgendamentoExportacaoTab() {
                 <input
                   type="checkbox"
                   checked={semanalAtivo}
-                  disabled={loading}
-                  onChange={(e) => setSemanalAtivo(e.target.checked)}
+                  onChange={(e) => {
+                    setSemanalAtivo(e.target.checked);
+                    setSaved(false);
+                  }}
                   className="h-4 w-4 rounded border-gray-300 accent-brand"
                 />
                 Ativar
@@ -111,8 +158,11 @@ export function AgendamentoExportacaoTab() {
               </label>
               <select
                 value={semanalDia}
-                disabled={loading || !semanalAtivo}
-                onChange={(e) => setSemanalDia(Number(e.target.value))}
+                disabled={!semanalAtivo}
+                onChange={(e) => {
+                  setSemanalDia(Number(e.target.value));
+                  setSaved(false);
+                }}
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand focus:outline-none disabled:bg-gray-50 disabled:text-gray-400"
               >
                 <option value={0}>Domingo</option>
@@ -152,8 +202,10 @@ export function AgendamentoExportacaoTab() {
                 <input
                   type="checkbox"
                   checked={mensalAtivo}
-                  disabled={loading}
-                  onChange={(e) => setMensalAtivo(e.target.checked)}
+                  onChange={(e) => {
+                    setMensalAtivo(e.target.checked);
+                    setSaved(false);
+                  }}
                   className="h-4 w-4 rounded border-gray-300 accent-brand"
                 />
                 Ativar
@@ -169,8 +221,11 @@ export function AgendamentoExportacaoTab() {
                 min={1}
                 max={28}
                 value={mensalDia}
-                disabled={loading || !mensalAtivo}
-                onChange={(e) => setMensalDia(Math.min(28, Math.max(1, Number(e.target.value) || 1)))}
+                disabled={!mensalAtivo}
+                onChange={(e) => {
+                  setMensalDia(Math.min(28, Math.max(1, Number(e.target.value) || 1)));
+                  setSaved(false);
+                }}
                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand focus:outline-none disabled:bg-gray-50 disabled:text-gray-400"
               />
             </div>
@@ -192,9 +247,9 @@ export function AgendamentoExportacaoTab() {
           )}
           <button
             type="button"
-            disabled={loading || saving}
+            disabled={!hasChanges || saving}
             onClick={handleSave}
-            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             Salvar agendamento
