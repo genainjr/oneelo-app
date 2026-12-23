@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { getPublicTenantInfoServer } from '@/components/public-site/join/tenant-public';
 import {
   buildTenantPwaHeadMetadata,
@@ -24,15 +25,24 @@ function resolveRequestedSlug(raw?: string | string[]): string | null {
 }
 
 export async function generateMetadata({ searchParams }: LoginPageProps): Promise<Metadata> {
+  const headersList = await headers();
+  if (headersList.get('x-oneelo-custom-domain')) {
+    return {};
+  }
+
   const params = await searchParams;
   const churchSlug = resolveRequestedSlug(params.igreja ?? params.church);
   if (!churchSlug) {
-    return {};
+    return {
+      manifest: '/manifest.webmanifest',
+    };
   }
 
   const church = await getPublicTenantInfoServer(churchSlug);
   if (!church) {
-    return {};
+    return {
+      manifest: '/manifest.webmanifest',
+    };
   }
 
   const pwaMeta = buildTenantPwaHeadMetadata(church);

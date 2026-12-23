@@ -69,12 +69,6 @@ export async function generateMetadata({
   return {
     metadataBase: new URL(origin),
     applicationName: site.tenant.nome,
-    manifest: `/api/pwa/${encodedSlug}/manifest.webmanifest`,
-    appleWebApp: {
-      capable: true,
-      title: site.tenant.nome,
-      statusBarStyle: 'default',
-    },
     title: {
       default: title,
       template: `%s · ${site.tenant.nome}`,

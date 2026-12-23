@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { DashboardShell } from '@/components/app/dashboard-shell';
 import { buildTenantPwaHeadMetadata } from '@/lib/pwa-branding';
 import { resolveServerTenantBrand } from '@/lib/server-tenant-brand';
@@ -8,12 +9,25 @@ export const viewport: Viewport = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
+  const headersList = await headers();
+  if (headersList.get('x-oneelo-custom-domain')) {
+    return {};
+  }
+
   const tenant = await resolveServerTenantBrand();
   const { isCustomPwa, manifest, appTitle, iconUrl, appleIconUrl } =
     buildTenantPwaHeadMetadata(tenant);
 
   if (!isCustomPwa) {
-    return {};
+    return {
+      applicationName: appTitle,
+      manifest,
+      appleWebApp: {
+        capable: true,
+        title: appTitle,
+        statusBarStyle: 'default',
+      },
+    };
   }
 
   return {
