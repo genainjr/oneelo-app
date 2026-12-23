@@ -8,6 +8,7 @@ import {
   PIX_KEY_TYPE_LABELS,
   formatPixKeyForDisplay,
 } from "@/lib/pix-brcode";
+import { downloadPixTelaoPng } from "@/lib/pix-telao-export";
 import type { TenantPixConfigResponse } from "@/app/(dashboard)/financeiro/financeiro-shared";
 
 interface PixTelaoModalProps {
@@ -18,15 +19,7 @@ interface PixTelaoModalProps {
   onClose: () => void;
 }
 
-function loadCorsImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = (err) => reject(err);
-    img.src = src;
-  });
-}
+const MAX_ADDITIONAL_INFO_LENGTH = 240;
 
 export function PixTelaoModal({
   isOpen,
@@ -41,6 +34,7 @@ export function PixTelaoModal({
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [additionalInfo, setAdditionalInfo] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -49,6 +43,7 @@ export function PixTelaoModal({
     setError("");
     setData(null);
     setQrDataUrl(null);
+    setAdditionalInfo("");
 
     api
       .get<TenantPixConfigResponse>("/api/financeiro/pix-config")
@@ -93,6 +88,7 @@ export function PixTelaoModal({
   const config = data?.config ?? null;
   const brCode = data?.brCode ?? null;
   const formattedKey = config ? formatPixKeyForDisplay(config.pixKeyType, config.pixKey) : "";
+  const trimmedAdditionalInfo = additionalInfo.trim();
 
   async function handleCopyKey() {
     if (!config?.pixKey) return;
@@ -109,109 +105,17 @@ export function PixTelaoModal({
     if (!config || !brCode) return;
     setDownloadingPng(true);
     try {
-      const width = 1200;
-      const height = 1520;
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      // Fundo escuro de alto contraste para projeção/impressão
-      ctx.fillStyle = "#09090b";
-      ctx.fillRect(0, 0, width, height);
-
-      // Card central branco
-      const cardX = 80;
-      const cardY = 80;
-      const cardW = width - 160;
-      const cardH = height - 160;
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 48);
-      ctx.fill();
-
-      let cursorY = cardY + 72;
-
-      // Logo opcional com proteção contra Tainted Canvas (CORS)
-      if (churchLogoUrl) {
-        try {
-          const logoImg = await loadCorsImage(churchLogoUrl);
-          const logoSize = 112;
-          const logoX = (width - logoSize) / 2;
-          ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(logoX, cursorY, logoSize, logoSize, 24);
-          ctx.clip();
-          ctx.drawImage(logoImg, logoX, cursorY, logoSize, logoSize);
-          ctx.restore();
-          cursorY += logoSize + 28;
-        } catch {
-          // Fallback silencioso sem logo caso o CORS do storage bloqueie o canvas
-        }
-      }
-
-      // Cabeçalho
-      ctx.fillStyle = "#4f46e5";
-      ctx.font = "700 28px system-ui, -apple-system, Segoe UI, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("DÍZIMOS E OFERTAS · PIX", width / 2, cursorY + 26);
-      cursorY += 68;
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "800 44px system-ui, -apple-system, Segoe UI, sans-serif";
-      ctx.fillText(churchName.slice(0, 38), width / 2, cursorY + 20);
-      cursorY += 72;
-
-      // QR Code em canvas auxiliar (evita qualquer risco de taint)
-      const qrSize = 720;
-      const qrCanvas = document.createElement("canvas");
-      await QRCode.toCanvas(qrCanvas, brCode, {
-        width: qrSize,
-        margin: 2,
-        errorCorrectionLevel: "M",
-        color: { dark: "#09090b", light: "#ffffff" },
+      await downloadPixTelaoPng({
+        churchName,
+        churchLogoUrl,
+        churchSlug,
+        brCode,
+        pixKeyTypeLabel: PIX_KEY_TYPE_LABELS[config.pixKeyType],
+        formattedKey,
+        merchantName: config.merchantName,
+        merchantCity: config.merchantCity,
+        additionalInfo: trimmedAdditionalInfo,
       });
-
-      const qrX = (width - qrSize) / 2;
-      ctx.strokeStyle = "#e2e8f0";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(qrX - 24, cursorY - 24, qrSize + 48, qrSize + 48, 32);
-      ctx.stroke();
-      ctx.drawImage(qrCanvas, qrX, cursorY, qrSize, qrSize);
-      cursorY += qrSize + 72;
-
-      // Chave formatada
-      ctx.fillStyle = "#64748b";
-      ctx.font = "600 26px system-ui, -apple-system, Segoe UI, sans-serif";
-      ctx.fillText(
-        `Chave PIX (${PIX_KEY_TYPE_LABELS[config.pixKeyType]})`,
-        width / 2,
-        cursorY,
-      );
-      cursorY += 48;
-
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "800 38px ui-monospace, SFMono-Regular, Menlo, monospace";
-      ctx.fillText(formattedKey, width / 2, cursorY);
-      cursorY += 54;
-
-      ctx.fillStyle = "#475569";
-      ctx.font = "500 24px system-ui, -apple-system, Segoe UI, sans-serif";
-      ctx.fillText(
-        "Aponte a câmera do aplicativo do seu banco para contribuir",
-        width / 2,
-        cursorY,
-      );
-
-      const pngUrl = canvas.toDataURL("image/png");
-      const link = document.createElement("a");
-      link.href = pngUrl;
-      link.download = `pix-qrcode-${churchSlug || "igreja"}.png`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
     } finally {
       setDownloadingPng(false);
     }
@@ -265,6 +169,45 @@ export function PixTelaoModal({
         </div>
       </div>
 
+      {/* Campo opcional de texto livre exclusivo do modo Telão */}
+      {config && brCode && qrDataUrl && (
+        <div className="border-b border-zinc-800/60 bg-zinc-900/50 px-5 py-3 sm:px-8">
+          <div className="mx-auto flex max-w-4xl flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="pix-telao-additional-info"
+                className="text-xs font-semibold text-zinc-300"
+              >
+                Informações adicionais no Telão (opcional)
+              </label>
+              <div className="flex items-center gap-3 text-[11px] text-zinc-400">
+                {additionalInfo.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setAdditionalInfo("")}
+                    className="font-semibold text-zinc-300 transition hover:text-white"
+                  >
+                    Limpar
+                  </button>
+                )}
+                <span>
+                  {additionalInfo.length}/{MAX_ADDITIONAL_INFO_LENGTH}
+                </span>
+              </div>
+            </div>
+            <textarea
+              id="pix-telao-additional-info"
+              rows={2}
+              maxLength={MAX_ADDITIONAL_INFO_LENGTH}
+              value={additionalInfo}
+              onChange={(event) => setAdditionalInfo(event.target.value)}
+              placeholder="Ex.: Campanha de Missões, coloque na descrição..."
+              className="w-full resize-none rounded-xl border border-zinc-700/80 bg-zinc-950/90 px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+            />
+          </div>
+        </div>
+      )}
+
       {/* Área principal de projeção */}
       <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8">
         {loading ? (
@@ -306,7 +249,7 @@ export function PixTelaoModal({
               )}
 
               <div className="space-y-2">
-                <span className="inline-flex rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-emerald-300">
+                <span className="inline-flex rounded-full bg-brand px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-brand-foreground">
                   Dízimos e Ofertas · PIX
                 </span>
                 <h2 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
@@ -328,6 +271,17 @@ export function PixTelaoModal({
                   Recebedor: {config.merchantName} · {config.merchantCity}
                 </p>
               </div>
+
+              {trimmedAdditionalInfo && (
+                <div
+                  className="w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-left"
+                  style={{ borderLeftWidth: "5px", borderLeftColor: "var(--theme-brand)" }}
+                >
+                  <p className="whitespace-pre-line break-words text-base font-medium leading-relaxed text-zinc-100 sm:text-lg">
+                    {trimmedAdditionalInfo}
+                  </p>
+                </div>
+              )}
 
               <button
                 type="button"
