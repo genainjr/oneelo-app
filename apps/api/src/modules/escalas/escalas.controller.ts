@@ -85,6 +85,21 @@ export class EscalasController {
     return this.escalasService.executarAgendamentoExportacaoAgora(tenantId);
   }
 
+  @Get('documento/:jobId')
+  @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
+  async downloadDocumentoEscala(
+    @Param('jobId') jobId: string,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const tenantId = req['tenantId'] as string;
+    const user = req['user'] as JwtPayload;
+    const file = await this.escalasService.downloadDocumentoEscala(tenantId, jobId, user);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
+  }
+
   @Get('exportacao')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
   async exportar(
