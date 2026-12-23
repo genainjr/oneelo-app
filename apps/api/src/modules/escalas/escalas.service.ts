@@ -2370,7 +2370,7 @@ export class EscalasService implements OnModuleInit {
       origem: NotificationOrigin.SYSTEM_AUTOMATION,
       titulo: '📄 Escala pronta para compartilhar',
       mensagem: `A escala de ${ministerio.nome} (${mesFormatado}/${params.ano}) foi gerada automaticamente. Baixe e compartilhe com os membros.`,
-      urlDestino: '/documentos?categoria=ESCALAS',
+      urlDestino: '/escalas/visualizacao',
       tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
       userIds: leaderUserIds,
       ministerioId: params.ministerioId,
