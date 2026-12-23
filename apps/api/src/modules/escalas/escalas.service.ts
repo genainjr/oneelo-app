@@ -2367,11 +2367,26 @@ export class EscalasService implements OnModuleInit {
     }
 
     const mesFormatado = String(params.mes).padStart(2, '0');
+    const mesAno = `${mesFormatado}/${params.ano}`;
+    const isSemanal = params.modo === 'SEMANAL' || (job as any).tipoDocumento === TipoDocumento.ESCALA_PNG;
+    const spDayStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+    }).format(new Date());
+    const semana = params.pagina ?? Math.ceil((Number(spDayStr) || new Date().getDate()) / 7);
+
+    const titulo = isSemanal
+      ? 'Escala Semanal (PNG) pronta para compartilhar'
+      : 'Escala Mensal (PDF) pronta para compartilhar';
+    const mensagem = isSemanal
+      ? `A escala semanal de ${ministerio.nome} (Semana ${semana} · ${mesAno}) em PNG foi gerada. Baixe e compartilhe com os membros.`
+      : `A escala mensal de ${ministerio.nome} (${mesAno}) em PDF foi gerada. Baixe e compartilhe com os membros.`;
+
     await this.notificationDispatch.createNotification({
       tenantId: job.tenantId,
       origem: NotificationOrigin.SYSTEM_AUTOMATION,
-      titulo: '📄 Escala pronta para compartilhar',
-      mensagem: `A escala de ${ministerio.nome} (${mesFormatado}/${params.ano}) foi gerada automaticamente. Baixe e compartilhe com os membros.`,
+      titulo,
+      mensagem,
       urlDestino: `/escalas/visualizacao?documentoId=${job.id}`,
       tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
       userIds: leaderUserIds,
