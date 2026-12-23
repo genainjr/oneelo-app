@@ -4,7 +4,9 @@ import {
   buildTenantPwaHeadMetadata,
   canUseCachedTenantOnLogin,
   hasCustomTenantPwa,
+  isInstalledPwaBrandingCurrent,
   isStandalonePwaContext,
+  readStoredInstalledPwaBrandingVersion,
   syncTenantPwaHead,
 } from './pwa-branding';
 
@@ -217,10 +219,7 @@ describe('buildTenantPwaHeadMetadata e syncTenantPwaHead', () => {
     }
   });
 
-  it('registra versão atual silenciosamente na primeira abertura sem localStorage prévio (iOS standalone)', async () => {
-    const { isInstalledPwaBrandingCurrent, readStoredInstalledPwaBrandingVersion } = await import(
-      './pwa-branding.ts'
-    );
+  it('registra versão atual silenciosamente na primeira abertura sem localStorage prévio (iOS standalone)', () => {
     const originalWindow = (globalThis as { window?: unknown }).window;
     const originalLocalStorage = (globalThis as { localStorage?: unknown }).localStorage;
     const store = new Map<string, string>();
