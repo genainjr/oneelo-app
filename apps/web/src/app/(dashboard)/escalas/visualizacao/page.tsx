@@ -208,7 +208,7 @@ export default function EscalasVisualizacaoPage() {
   const searchParams = useSearchParams();
   const documentoId = searchParams.get('documentoId');
   const [directPreparedFiles, setDirectPreparedFiles] = useState<
-    Array<{ file: File; name: string; url: string }>
+    Array<{ blob: Blob; fileName: string }>
   >([]);
 
   useEffect(() => {
@@ -223,10 +223,8 @@ export default function EscalasVisualizacaoPage() {
         const disposition = res.headers.get('Content-Disposition') || '';
         const match = disposition.match(/filename="([^"]+)"/);
         const fileName = match?.[1] || (blob.type.includes('png') ? 'escala.png' : 'escala.pdf');
-        const file = new File([blob], fileName, { type: blob.type });
-        const url = URL.createObjectURL(blob);
         if (active) {
-          setDirectPreparedFiles([{ file, name: fileName, url }]);
+          setDirectPreparedFiles([{ blob, fileName }]);
         }
       })
       .catch(() => undefined);
