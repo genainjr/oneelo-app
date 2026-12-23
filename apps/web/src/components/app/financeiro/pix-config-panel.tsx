@@ -36,12 +36,16 @@ interface PixConfigPanelProps {
   accounts: FinancialAccount[];
   categories: FinancialCategory[];
   canManage: boolean;
+  telaoAdditionalInfo: string;
+  onTelaoAdditionalInfoChange: (value: string) => void;
   onOpenTelao: () => void;
   onGoToAccounts: () => void;
   onGoToCategories: () => void;
   onSaved: (config: TenantPixConfig | null) => void | Promise<void>;
   onConfigLoaded?: (config: TenantPixConfig | null) => void;
 }
+
+const MAX_TELAO_ADDITIONAL_INFO_LENGTH = 240;
 
 interface PixConfigFormState {
   enabled: boolean;
@@ -66,6 +70,8 @@ export function PixConfigPanel({
   accounts,
   categories,
   canManage,
+  telaoAdditionalInfo,
+  onTelaoAdditionalInfoChange,
   onOpenTelao,
   onGoToAccounts,
   onGoToCategories,
@@ -652,7 +658,41 @@ export function PixConfigPanel({
                 </p>
               </div>
 
-              <div className="border-t border-gray-100 pt-4">
+              <div className="border-t border-gray-100 pt-4 space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="pix-telao-additional-info"
+                      className="text-xs font-semibold text-gray-700"
+                    >
+                      Informações adicionais no Telão (opcional)
+                    </label>
+                    <div className="flex items-center gap-2.5 text-[11px] text-gray-400">
+                      {telaoAdditionalInfo.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => onTelaoAdditionalInfoChange("")}
+                          className="font-semibold text-gray-600 transition hover:text-gray-900"
+                        >
+                          Limpar
+                        </button>
+                      )}
+                      <span>
+                        {telaoAdditionalInfo.length}/{MAX_TELAO_ADDITIONAL_INFO_LENGTH}
+                      </span>
+                    </div>
+                  </div>
+                  <textarea
+                    id="pix-telao-additional-info"
+                    rows={2}
+                    maxLength={MAX_TELAO_ADDITIONAL_INFO_LENGTH}
+                    value={telaoAdditionalInfo}
+                    onChange={(event) => onTelaoAdditionalInfoChange(event.target.value)}
+                    placeholder="Ex.: Campanha de Missões, coloque na descrição..."
+                    className="w-full resize-none rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                  />
+                </div>
+
                 <button
                   type="button"
                   onClick={onOpenTelao}
@@ -663,7 +703,7 @@ export function PixConfigPanel({
                   <span>Abrir Telão PIX (Projeção / PNG)</span>
                 </button>
                 {!savedConfig?.enabled && (
-                  <p className="mt-2 text-center text-xs text-gray-500">
+                  <p className="text-center text-xs text-gray-500">
                     Salve a configuração com o PIX ativo para liberar o Modo Telão.
                   </p>
                 )}

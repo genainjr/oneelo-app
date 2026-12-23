@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, CreditCard, FileText, Pencil, Presentation, QrCode, ShieldCheck, Tags, Trash2, UserRound, WalletCards, XCircle } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, CircleDollarSign, Clock3, CreditCard, FileText, Pencil, QrCode, ShieldCheck, Tags, Trash2, UserRound, WalletCards, XCircle } from "lucide-react";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { DataTable, type Column } from "@/components/app/data-table";
 import { EmptyState } from "@/components/app/empty-state";
@@ -130,6 +130,7 @@ export default function FinanceiroPage() {
 
   const [activeTab, setActiveTab] = useState<FinanceiroTab>("lancamentos");
   const [pixConfig, setPixConfig] = useState<TenantPixConfig | null>(null);
+  const [telaoAdditionalInfo, setTelaoAdditionalInfo] = useState("");
   const [categoryQuickFilter, setCategoryQuickFilter] = useState<CategoryQuickFilter>("ALL");
   const [modal, setModal] = useState<ModalState>(null);
   const [receiptPreview, setReceiptPreview] = useState<FinancialTransaction | null>(null);
@@ -737,24 +738,6 @@ export default function FinanceiroPage() {
         />
       );
     }
-    if (activeTab === "pix" && summary.role) {
-      return (
-        <button
-          type="button"
-          onClick={() => setModal({ type: "pix-telao" })}
-          disabled={!pixConfig?.enabled}
-          title={
-            pixConfig?.enabled
-              ? "Abrir projeção em tela cheia e download PNG"
-              : "Ative a chave PIX para abrir o Modo Telão"
-          }
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 max-sm:w-full"
-        >
-          <Presentation className="h-4 w-4" />
-          <span>Telão PIX</span>
-        </button>
-      );
-    }
     return undefined;
   })();
 
@@ -1199,6 +1182,8 @@ export default function FinanceiroPage() {
           accounts={accounts}
           categories={categories}
           canManage={canManage}
+          telaoAdditionalInfo={telaoAdditionalInfo}
+          onTelaoAdditionalInfoChange={setTelaoAdditionalInfo}
           onOpenTelao={() => setModal({ type: "pix-telao" })}
           onGoToAccounts={() => setActiveTab("contas")}
           onGoToCategories={() => setActiveTab("categorias")}
@@ -1252,6 +1237,7 @@ export default function FinanceiroPage() {
         churchName={currentUser?.tenant?.nome || "Igreja"}
         churchLogoUrl={currentUser?.tenant?.logoUrl}
         churchSlug={currentUser?.tenant?.slug}
+        additionalInfo={telaoAdditionalInfo}
         onClose={() => setModal(null)}
       />
       <ReceiptPreviewModal
