@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/app/sidebar';
 import { Header } from '@/components/app/header';
 import { InstallAppPrompt } from '@/components/app/install-app-prompt';
+import { PullToRefresh } from '@/components/app/pull-to-refresh';
 import { BillingStatusBanner } from '@/components/billing/billing-status-banner';
 import { api } from '@/lib/api';
 import type { AuthUser } from '@/types';
@@ -126,6 +127,7 @@ export function DashboardShell({
 
   const brandTheme = user && !user.tenant ? 'oneelo' : 'church';
   const shellRef = useRef<HTMLDivElement | null>(null);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   const ssrTenantBrand = user?.tenant ?? ssrFallbackBrand;
   const ssrShellStyle =
     brandTheme === 'church' && ssrTenantBrand
@@ -163,7 +165,7 @@ export function DashboardShell({
         ref={shellRef}
         data-brand-theme={brandTheme}
         style={ssrShellStyle}
-        className="flex h-screen h-[100dvh] overflow-hidden bg-gray-50"
+        className="fixed inset-0 flex h-dvh overflow-hidden bg-gray-50 print:static print:h-auto print:overflow-visible"
       >
         <Sidebar
           user={user}
@@ -177,9 +179,14 @@ export function DashboardShell({
             fallbackTenantName={ssrFallbackBrand?.nome ?? null}
           />
           <main
+            ref={mainScrollRef}
             data-dashboard-scroll-container
-            className="flex-1 overflow-y-auto overscroll-contain p-4 md:p-6"
+            className="flex-1 overflow-y-auto overscroll-contain overscroll-y-contain p-4 md:p-6"
           >
+            <PullToRefresh
+              scrollContainerRef={mainScrollRef}
+              onRefresh={refreshUser}
+            />
             <BillingStatusBanner />
             <InstallAppPrompt />
             {children}

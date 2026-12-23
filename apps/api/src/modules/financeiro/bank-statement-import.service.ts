@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AcaoAuditoria,
   FinanceRole,
   FinancialTransactionSource,
   FinancialTransactionStatus,
@@ -349,17 +350,17 @@ export class BankStatementImportService {
         data: {
           tenantId,
           userId: user.sub,
-          action: 'BANK_STATEMENT_IMPORTED',
-          entity: 'BankStatementImport',
-          entityId: importRecord.id,
-          metadata: {
+          entidade: 'bank_statement_imports',
+          entidadeId: importRecord.id,
+          acao: AcaoAuditoria.CRIAR,
+          payloadAfter: {
             fileName: dto.fileName,
             fileFormat: dto.fileFormat,
             accountId: dto.accountId,
             createdCount: dto.createTransactions.length,
             reconciledCount: dto.reconcileMatches.length,
             ignoredCount: dto.ignoredCount,
-          },
+          } as any,
         },
       });
 

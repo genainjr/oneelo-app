@@ -1,5 +1,5 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { MinistryRole, Plano, Role } from '@prisma/client';
+import { MinistryRole, Plano, Role, StatusMembro } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 import { PlanEnforcementService } from '../../common/plan/plan-enforcement.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -288,5 +288,135 @@ describe('MinisteriosService - elegibilidade para escalas', () => {
     await expect(service.removeMembro(tenantId, 'missing-min', membroId, basicLeader)).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.removeMembro(tenantId, ministerioId, membroId, basicLeader)).rejects.toBeInstanceOf(ForbiddenException);
     expect(prisma.ministerioMembro.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('findMembrosDisponiveis inclui nomeExibicao no select para busca completa no modal', async () => {
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValue({ id: ministerioId }),
+      },
+      client: {
+        membro: {
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+      },
+    };
+    const authorization = {
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await service.findMembrosDisponiveis(tenantId, ministerioId, admin);
+
+    expect(prisma.client.membro.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          nome: true,
+          nomeExibicao: true,
+        }),
+      }),
+    );
+  });
+
+  it('update com funcoesDetalhadas edita funcao existente por id preservando vinculos', async () => {
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: ministerioId,
+          ativo: true,
+          usaEscalas: true,
+          funcoes: [
+            { id: 'f-1', nome: 'Vocal', ordem: 0 },
+            { id: 'f-2', nome: 'Antiga', ordem: 1 },
+          ],
+          _count: { escalas: 0 },
+        }),
+        update: jest.fn(),
+      },
+      ministerioFuncao: {
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+        createMany: jest.fn().mockResolvedValue({ count: 1 }),
+        update: jest.fn((args) => args),
+      },
+      $transaction: jest.fn().mockResolvedValue([]),
+    };
+    const authorization = {
+      canManageMinistry: jest.fn().mockResolvedValue(true),
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+      canManageTenant: jest.fn().mockReturnValue(true),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    await service.update(
+      tenantId,
+      ministerioId,
+      {
+        funcoesDetalhadas: [
+          { id: 'f-1', nome: 'Vocal Principal' },
+          { nome: 'Teclado' },
+        ],
+      },
+      admin,
+    );
+
+    expect(prisma.ministerioFuncao.deleteMany).toHaveBeenCalledWith({
+      where: { ministerioId, id: { in: ['f-2'] } },
+    });
+    expect(prisma.ministerioFuncao.createMany).toHaveBeenCalledWith({
+      data: [{ ministerioId, nome: 'Teclado', ordem: 1 }],
+      skipDuplicates: true,
+    });
+    expect(prisma.ministerioFuncao.update).toHaveBeenCalledWith({
+      where: { id: 'f-1' },
+      data: { nome: 'Vocal Principal' },
+    });
+  });
+
+  it('findOne inclui _count.membros ativos para nao zerar contagem no card apos sync', async () => {
+    const prisma = {
+      ministerio: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: ministerioId,
+          membros: [],
+          funcoes: [],
+          _count: { membros: 5, escalas: 0 },
+        }),
+      },
+    };
+    const authorization = {
+      canManageMinistry: jest.fn().mockResolvedValue(true),
+      assertCanManageMinistry: jest.fn().mockResolvedValue(undefined),
+      canManageTenant: jest.fn().mockReturnValue(true),
+    };
+    const service = new MinisteriosService(
+      prisma as unknown as PrismaService,
+      authorization as unknown as AuthorizationService,
+    );
+
+    const result = await service.findOne(tenantId, ministerioId, admin);
+
+    expect(prisma.ministerio.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          _count: {
+            select: {
+              membros: {
+                where: {
+                  membro: { deletedAt: null, status: StatusMembro.ATIVO },
+                },
+              },
+              escalas: true,
+            },
+          },
+        }),
+      }),
+    );
+    expect(result._count.membros).toBe(5);
   });
 });

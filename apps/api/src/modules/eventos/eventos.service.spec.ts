@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, ValidationPipe } from '@nestjs/common';
 import { EventoTipo, Prisma, Role } from '@prisma/client';
 import { AuthorizationService } from '../../common/authorization/authorization.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { CreateEventosEmLoteDto } from './dto/create-eventos-em-lote.dto';
 import { EventosService } from './eventos.service';
 
 describe('EventosService', () => {
@@ -22,12 +23,39 @@ describe('EventosService', () => {
       createArgs = args;
       return Promise.resolve({ id: 'evento-1' });
     });
+    let batchCreatedRows: Array<Record<string, any>> = [];
     const transactionClient = {
       evento: {
         create: jest.fn().mockImplementation(({ data }) => Promise.resolve({
           id: `evento-lote-${String(data.dataInicio)}`,
           ...data,
         })),
+        createManyAndReturn: jest.fn().mockImplementation(({ data }) => {
+          batchCreatedRows = (data as Array<Record<string, any>>).map((row, idx) => ({
+            id: `evento-lote-${idx + 1}`,
+            ...row,
+          }));
+          return Promise.resolve(batchCreatedRows);
+        }),
+        findMany: jest.fn().mockImplementation(() => {
+          const ministeriosList = Array.isArray(createManyArgs?.data)
+            ? createManyArgs.data
+            : createManyArgs?.data
+              ? [createManyArgs.data]
+              : [];
+          return Promise.resolve(
+            batchCreatedRows.map((row) => ({
+              ...row,
+              ministerios: ministeriosList
+                .filter((m) => m.eventoId === row.id)
+                .map((m) => ({
+                  ministerioId: m.ministerioId,
+                  requerEscala: m.requerEscala,
+                  ministerio: { id: m.ministerioId, nome: 'Ministério' },
+                })),
+            })),
+          );
+        }),
         update: jest.fn().mockResolvedValue({ id: 'evento-1' }),
         findFirst: jest.fn().mockResolvedValue({ id: 'evento-1' }),
       },
@@ -88,6 +116,15 @@ describe('EventosService', () => {
       rescheduleNotification: jest.fn().mockResolvedValue({ id: 'notif-1' }),
       cancelNotification: jest.fn().mockResolvedValue({ id: 'notif-1' }),
     };
+    const automationRulesService = {
+      getRuleByType: jest.fn().mockResolvedValue({
+        ativo: true,
+        horario: null,
+        antecedenciaHoras: 2,
+        titulo: 'Evento em {antecedencia}',
+        mensagem: '{evento} começa às {horario}. Esperamos você!',
+      }),
+    };
 
     return {
       service: new EventosService(
@@ -95,10 +132,12 @@ describe('EventosService', () => {
         authorization as unknown as AuthorizationService,
         undefined,
         notificationDispatch as any,
+        automationRulesService as any,
       ),
       prisma,
       transactionClient,
       notificationDispatch,
+      automationRulesService,
       getCreateArgs: () => createArgs,
       getCreateManyArgs: () => createManyArgs,
     };
@@ -140,14 +179,18 @@ describe('EventosService', () => {
 
     expect(result.total).toBe(2);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(transactionClient.evento.create).toHaveBeenCalledTimes(2);
-    expect(transactionClient.evento.create.mock.calls[0][0].data).toMatchObject({
+    expect(transactionClient.evento.createManyAndReturn).toHaveBeenCalledTimes(1);
+    expect(transactionClient.evento.createManyAndReturn.mock.calls[0][0].data).toHaveLength(2);
+    expect(transactionClient.evento.createManyAndReturn.mock.calls[0][0].data[0]).toMatchObject({
       titulo: 'Culto semanal',
       dataInicio: new Date('2026-08-02T22:00:00.000Z'),
-      ministerios: {
-        create: [{ ministerio: { connect: { id: ministerioId } }, requerEscala: true }],
-      },
     });
+    expect(transactionClient.eventoMinisterio.createMany).toHaveBeenCalledTimes(1);
+    expect(transactionClient.eventoMinisterio.createMany.mock.calls[0][0].data).toEqual([
+      { eventoId: 'evento-lote-1', ministerioId, requerEscala: true },
+      { eventoId: 'evento-lote-2', ministerioId, requerEscala: true },
+    ]);
+    expect(transactionClient.evento.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('rejeita data inicial repetida dentro do lote', async () => {
@@ -235,9 +278,9 @@ describe('EventosService', () => {
 
   it('executa todas as escritas pelo cliente transacional e propaga falha', async () => {
     const { service, prisma, transactionClient } = createService();
-    transactionClient.evento.create
-      .mockResolvedValueOnce({ id: 'evento-1' })
-      .mockRejectedValueOnce(new Error('falha simulada'));
+    transactionClient.evento.createManyAndReturn.mockRejectedValueOnce(
+      new Error('falha simulada'),
+    );
 
     await expect(service.createBatch(tenantId, {
       titulo: 'Lote atomico',
@@ -247,7 +290,7 @@ describe('EventosService', () => {
       ],
     }, user)).rejects.toThrow('falha simulada');
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(transactionClient.evento.create).toHaveBeenCalledTimes(2);
+    expect(transactionClient.evento.createManyAndReturn).toHaveBeenCalledTimes(1);
   });
 
   it('permite evento geral em lote para STAFF', async () => {
@@ -269,6 +312,142 @@ describe('EventosService', () => {
       ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
     }, { ...user, role: Role.BASIC, memberId: undefined }))
       .rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('aceita campos de inscricao no CreateEventosEmLoteDto com ValidationPipe forbidNonWhitelisted', async () => {
+    const pipe = new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    });
+
+    const parsedWithValues = await pipe.transform(
+      {
+        titulo: 'Conferencia Semanal',
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        limiteVagas: 100,
+        inscricoesEncerramEm: '2026-08-01T23:59:59.000Z',
+        exigirCheckin: true,
+        ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+      },
+      { type: 'body', metatype: CreateEventosEmLoteDto },
+    );
+
+    expect(parsedWithValues).toMatchObject({
+      aceitaInscricao: true,
+      permitirInscricaoPublica: true,
+      limiteVagas: 100,
+      inscricoesEncerramEm: '2026-08-01T23:59:59.000Z',
+      exigirCheckin: true,
+    });
+
+    const parsedWithNulls = await pipe.transform(
+      {
+        titulo: 'Culto Semanal',
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: false,
+        permitirInscricaoPublica: false,
+        limiteVagas: null,
+        inscricoesEncerramEm: null,
+        exigirCheckin: true,
+        ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+      },
+      { type: 'body', metatype: CreateEventosEmLoteDto },
+    );
+
+    expect(parsedWithNulls).toMatchObject({
+      aceitaInscricao: false,
+      permitirInscricaoPublica: false,
+      limiteVagas: null,
+      inscricoesEncerramEm: null,
+      exigirCheckin: true,
+    });
+  });
+
+  it('persiste campos de inscricao e valida configuracao em createBatch', async () => {
+    const { service, transactionClient } = createService();
+
+    await expect(
+      service.createBatch(
+        tenantId,
+        {
+          titulo: 'Culto Publico Invalido',
+          tipo: EventoTipo.GERAL,
+          aceitaInscricao: false,
+          permitirInscricaoPublica: true,
+          ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+        },
+        user,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    await service.createBatch(
+      tenantId,
+      {
+        titulo: 'Culto com Inscricao',
+        tipo: EventoTipo.GERAL,
+        aceitaInscricao: true,
+        permitirInscricaoPublica: true,
+        limiteVagas: 50,
+        inscricoesEncerramEm: '2026-08-01T23:59:59.000Z',
+        exigirCheckin: true,
+        ocorrencias: [{ dataInicio: '2026-08-02T22:00:00.000Z' }],
+      },
+      user,
+    );
+
+    expect(transactionClient.evento.createManyAndReturn.mock.calls[0][0].data[0]).toMatchObject({
+      aceitaInscricao: true,
+      permitirInscricaoPublica: true,
+      limiteVagas: 50,
+      inscricoesEncerramEm: new Date('2026-08-01T23:59:59.000Z'),
+      exigirCheckin: true,
+    });
+  });
+
+  it('agenda lembretes em lote consultando regra e membros do ministerio apenas uma vez', async () => {
+    const { service, prisma, notificationDispatch, automationRulesService } = createService();
+    prisma.ministerioMembro.findMany.mockResolvedValue([
+      { membro: { user: { id: 'user-1' } } },
+      { membro: { user: { id: 'user-2' } } },
+    ] as any);
+
+    const d1 = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const d2 = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const d3 = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
+
+    const result = await service.createBatch(
+      tenantId,
+      {
+        titulo: 'Ensaio Semanal',
+        tipo: EventoTipo.MINISTERIO,
+        status: 'AGENDADO' as any,
+        ministerios: [{ ministerioId, requerEscala: true }],
+        ocorrencias: [
+          { dataInicio: d1 },
+          { dataInicio: d2 },
+          { dataInicio: d3 },
+        ],
+      },
+      user,
+    );
+
+    expect(result.total).toBe(3);
+
+    // Aguarda microtasks/promises do disparo assincrono em background
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(automationRulesService.getRuleByType).toHaveBeenCalledTimes(1);
+    expect(prisma.ministerioMembro.findMany).toHaveBeenCalledTimes(1);
+    expect(notificationDispatch.createNotification).toHaveBeenCalledTimes(3);
+    expect(notificationDispatch.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: `tenant:${tenantId}:evento:evento-lote-1:reminder-2h`,
+        userIds: ['user-1', 'user-2'],
+      }),
+    );
   });
 
   it('usa o contrato novo como fonte de verdade e persiste requerEscala', async () => {

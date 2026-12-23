@@ -361,7 +361,7 @@ export class EventosService {
     return { tipo, ministeriosConfig, ministeriosValidos };
   }
 
-  private buildCreateData(
+  private buildBatchCreateRow(
     tenantId: string,
     dto: Pick<
       CreateEventoDto,
@@ -377,7 +377,7 @@ export class EventosService {
     >,
     ocorrencia: EventoOcorrenciaInputDto,
     context: Awaited<ReturnType<EventosService['prepareCreateContext']>>,
-  ): Prisma.EventoUncheckedCreateInput {
+  ): Prisma.EventoCreateManyInput {
     return {
       titulo: dto.titulo.trim(),
       descricao: dto.descricao,
@@ -394,19 +394,6 @@ export class EventosService {
         : null,
       exigirCheckin: dto.exigirCheckin ?? false,
       tenantId,
-      ministerios: context.ministeriosValidos.length
-        ? {
-            create: context.ministeriosValidos.map((ministerioId) => {
-              const config = context.ministeriosConfig.find(
-                (ministerio) => ministerio.ministerioId === ministerioId,
-              );
-              return {
-                ministerio: { connect: { id: ministerioId } },
-                requerEscala: config?.requerEscala ?? false,
-              };
-            }),
-          }
-        : undefined,
     };
   }
 
@@ -775,6 +762,14 @@ export class EventosService {
     const orderedOccurrences = [...dto.ocorrencias].sort(
       (a, b) => new Date(a.dataInicio).getTime() - new Date(b.dataInicio).getTime(),
     );
+    await this.validateRegistrationConfig(tenantId, {
+      tipo: context.tipo,
+      aceitaInscricao: dto.aceitaInscricao ?? false,
+      permitirInscricaoPublica: dto.permitirInscricaoPublica ?? false,
+      limiteVagas: dto.limiteVagas ?? null,
+      inscricoesEncerramEm: dto.inscricoesEncerramEm ?? null,
+      dataInicio: orderedOccurrences[0].dataInicio,
+    });
     const starts = orderedOccurrences.map((item) => new Date(item.dataInicio));
     const normalizedTitle = normalizeSearchText(dto.titulo);
     const existing = await this.prisma.evento.findMany({
@@ -796,15 +791,38 @@ export class EventosService {
 
     const eventos = await this.prisma.$transaction(
       async (tx) => {
-        const list: any[] = [];
-        for (const ocorrencia of orderedOccurrences) {
-          const item = await tx.evento.create({
-            data: this.buildCreateData(tenantId, dto, ocorrencia, context),
-            include: eventoInclude,
-          });
-          list.push(item);
+        const eventoRows = orderedOccurrences.map((ocorrencia) =>
+          this.buildBatchCreateRow(tenantId, dto, ocorrencia, context),
+        );
+        const createdEventos = await tx.evento.createManyAndReturn({
+          data: eventoRows,
+        });
+
+        if (context.ministeriosValidos.length > 0 && createdEventos.length > 0) {
+          const ministerioRows: Prisma.EventoMinisterioCreateManyInput[] = [];
+          for (const createdEvento of createdEventos) {
+            for (const ministerioId of context.ministeriosValidos) {
+              const config = context.ministeriosConfig.find(
+                (ministerio) => ministerio.ministerioId === ministerioId,
+              );
+              ministerioRows.push({
+                eventoId: createdEvento.id,
+                ministerioId,
+                requerEscala: config?.requerEscala ?? false,
+              });
+            }
+          }
+          await tx.eventoMinisterio.createMany({ data: ministerioRows });
         }
-        return list;
+
+        return tx.evento.findMany({
+          where: {
+            tenantId,
+            id: { in: createdEventos.map((evento) => evento.id) },
+          },
+          orderBy: { dataInicio: 'asc' },
+          include: eventoInclude,
+        });
       },
       {
         maxWait: 10000,
@@ -812,9 +830,12 @@ export class EventosService {
       },
     );
 
-    for (const evento of eventos) {
-      await this.scheduleEventReminder(evento);
-    }
+    void this.scheduleBatchEventReminders(tenantId, eventos).catch((error) => {
+      this.logger.error(
+        `Falha ao agendar lembretes em lote para o tenant ${tenantId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    });
 
     return { total: eventos.length, eventos };
   }
@@ -1842,48 +1863,88 @@ export class EventosService {
     return `tenant:${tenantId}:evento:${eventoId}:reminder-2h`;
   }
 
-  private async scheduleEventReminder(evento: {
-    id: string;
-    tenantId: string;
-    titulo: string;
-    tipo: EventoTipo;
-    dataInicio: Date;
-    status: StatusEvento;
-    ministerios?: Array<{ ministerioId: string }>;
-  }) {
-    if (!this.notificationDispatch) return;
+  private async getEventReminderRule(tenantId: string) {
+    return (
+      (await this.automationRulesService?.getRuleByType(
+        tenantId,
+        NotificationAutomationType.EVENT_REMINDER_BEFORE,
+      )) ?? {
+        ativo: true,
+        horario: null,
+        antecedenciaHoras: 2,
+        titulo: 'Evento em {antecedencia}',
+        mensagem: '{evento} começa às {horario}. Esperamos você!',
+      }
+    );
+  }
 
-    if (evento.status !== StatusEvento.AGENDADO) return;
-    if (evento.tipo !== EventoTipo.GERAL && evento.tipo !== EventoTipo.MINISTERIO) return;
+  private async getMinistryReminderTargetUserIds(
+    tenantId: string,
+    ministerioIds: string[],
+  ): Promise<string[] | undefined> {
+    if (ministerioIds.length === 0) {
+      return undefined;
+    }
+
+    const members = await this.prisma.ministerioMembro.findMany({
+      where: {
+        ministerioId: { in: ministerioIds },
+        membro: {
+          deletedAt: null,
+          status: StatusMembro.ATIVO,
+          user: {
+            tenantId,
+            ativo: true,
+            status: UserStatus.ACTIVE,
+          },
+        },
+      },
+      select: {
+        membro: {
+          select: {
+            user: {
+              select: { id: true },
+            },
+          },
+        },
+      },
+    });
+
+    return Array.from(
+      new Set(
+        members
+          .map((m) => m.membro?.user?.id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+  }
+
+  private async dispatchEventReminder(
+    evento: {
+      id: string;
+      tenantId: string;
+      titulo: string;
+      tipo: EventoTipo;
+      dataInicio: Date;
+      ministerios?: Array<{ ministerioId: string }>;
+    },
+    rule: {
+      antecedenciaHoras: number | null;
+      titulo: string;
+      mensagem: string;
+    },
+    targetUserIds?: string[],
+  ) {
+    if (!this.notificationDispatch) return;
 
     const dataInicioDate = new Date(evento.dataInicio);
     const now = new Date();
-
-    // Se o evento já ocorreu no passado, não agendar lembrete
-    if (dataInicioDate.getTime() <= now.getTime()) {
-      return;
-    }
-
-    const rule = (await this.automationRulesService?.getRuleByType(
-      evento.tenantId,
-      NotificationAutomationType.EVENT_REMINDER_BEFORE,
-    )) ?? {
-      ativo: true,
-      horario: null,
-      antecedenciaHoras: 2,
-      titulo: 'Evento em {antecedencia}',
-      mensagem: '{evento} começa às {horario}. Esperamos você!',
-    };
-
-    if (!rule.ativo) {
-      return;
-    }
-
     const leadHours = rule.antecedenciaHoras ?? 2;
     const scheduledAt = new Date(
       dataInicioDate.getTime() - leadHours * 60 * 60 * 1000,
     );
-    const effectiveScheduledAt = scheduledAt.getTime() < now.getTime() ? now : scheduledAt;
+    const effectiveScheduledAt =
+      scheduledAt.getTime() < now.getTime() ? now : scheduledAt;
 
     const horario = new Intl.DateTimeFormat('pt-BR', {
       hour: '2-digit',
@@ -1903,44 +1964,10 @@ export class EventosService {
       antecedencia: leadHoursText,
     });
 
-    const idempotencyKey = this.getEventReminderIdempotencyKey(evento.tenantId, evento.id);
-
-    let targetUserIds: string[] | undefined;
-    if (evento.tipo === EventoTipo.MINISTERIO) {
-      const ministerioIds = (evento.ministerios ?? []).map((m) => m.ministerioId);
-      if (ministerioIds.length > 0) {
-        const members = await this.prisma.ministerioMembro.findMany({
-          where: {
-            ministerioId: { in: ministerioIds },
-            membro: {
-              deletedAt: null,
-              status: StatusMembro.ATIVO,
-              user: {
-                tenantId: evento.tenantId,
-                ativo: true,
-                status: UserStatus.ACTIVE,
-              },
-            },
-          },
-          select: {
-            membro: {
-              select: {
-                user: {
-                  select: { id: true },
-                },
-              },
-            },
-          },
-        });
-        targetUserIds = Array.from(
-          new Set(
-            members
-              .map((m) => m.membro?.user?.id)
-              .filter((id): id is string => Boolean(id)),
-          ),
-        );
-      }
-    }
+    const idempotencyKey = this.getEventReminderIdempotencyKey(
+      evento.tenantId,
+      evento.id,
+    );
 
     await this.notificationDispatch.createNotification({
       tenantId: evento.tenantId,
@@ -1957,6 +1984,91 @@ export class EventosService {
       idempotencyKey,
       userIds: targetUserIds,
     });
+  }
+
+  private isEligibleForReminder(evento: {
+    status: StatusEvento;
+    tipo: EventoTipo;
+    dataInicio: Date;
+  }) {
+    if (evento.status !== StatusEvento.AGENDADO) return false;
+    if (evento.tipo !== EventoTipo.GERAL && evento.tipo !== EventoTipo.MINISTERIO) {
+      return false;
+    }
+    return new Date(evento.dataInicio).getTime() > Date.now();
+  }
+
+  private async scheduleEventReminder(evento: {
+    id: string;
+    tenantId: string;
+    titulo: string;
+    tipo: EventoTipo;
+    dataInicio: Date;
+    status: StatusEvento;
+    ministerios?: Array<{ ministerioId: string }>;
+  }) {
+    if (!this.notificationDispatch) return;
+    if (!this.isEligibleForReminder(evento)) return;
+
+    const rule = await this.getEventReminderRule(evento.tenantId);
+    if (!rule.ativo) return;
+
+    const targetUserIds =
+      evento.tipo === EventoTipo.MINISTERIO
+        ? await this.getMinistryReminderTargetUserIds(
+            evento.tenantId,
+            (evento.ministerios ?? []).map((m) => m.ministerioId),
+          )
+        : undefined;
+
+    await this.dispatchEventReminder(evento, rule, targetUserIds);
+  }
+
+  private async scheduleBatchEventReminders(
+    tenantId: string,
+    eventos: Array<{
+      id: string;
+      tenantId: string;
+      titulo: string;
+      tipo: EventoTipo;
+      dataInicio: Date;
+      status: StatusEvento;
+      ministerios?: Array<{ ministerioId: string }>;
+    }>,
+  ) {
+    if (!this.notificationDispatch) return;
+
+    const eligible = eventos.filter((evento) => this.isEligibleForReminder(evento));
+    if (eligible.length === 0) return;
+
+    const rule = await this.getEventReminderRule(tenantId);
+    if (!rule.ativo) return;
+
+    const first = eligible[0];
+    const targetUserIds =
+      first.tipo === EventoTipo.MINISTERIO
+        ? await this.getMinistryReminderTargetUserIds(
+            tenantId,
+            (first.ministerios ?? []).map((m) => m.ministerioId),
+          )
+        : undefined;
+
+    const results = await Promise.allSettled(
+      eligible.map((evento) =>
+        this.dispatchEventReminder(evento, rule, targetUserIds),
+      ),
+    );
+
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.logger.error(
+          `Falha ao agendar lembrete de evento em lote para o tenant ${tenantId}`,
+          result.reason instanceof Error
+            ? result.reason.stack
+            : String(result.reason),
+        );
+      }
+    }
   }
 
   private async rescheduleEventReminder(evento: {

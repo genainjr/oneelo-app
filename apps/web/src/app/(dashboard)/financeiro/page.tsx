@@ -52,7 +52,7 @@ import {
   useFinanceiroData,
 } from "./financeiro-shared";
 
-type FinanceiroTab = "lancamentos" | "contas" | "categorias" | "pix";
+type FinanceiroTab = "lancamentos" | "contas" | "categorias" | "pix" | "importar-extrato";
 type CategoryQuickFilter = "ALL" | "INCOME" | "EXPENSE" | "MEMBERS";
 
 type ModalState =
@@ -759,26 +759,13 @@ export default function FinanceiroPage() {
     return undefined;
   })();
 
-  const [statementImportOpen, setStatementImportOpen] = useState(false);
-
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <PageHeader
         title="Financeiro"
         description={`Gerencie lançamentos, contas, categorias e Pix da igreja. Acesso atual: ${summary.role ? ROLE_LABELS[summary.role] : "Sem acesso"}.`}
         stackActionsOnMobile
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setStatementImportOpen(true)}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 shadow-xs hover:bg-gray-50"
-            >
-              Importar Extrato
-            </button>
-            {headerAction}
-          </div>
-        }
+        action={headerAction}
       />
 
       {/* Abas do módulo financeiro (padrão ODS: Central de Notificações / Membros) */}
@@ -844,6 +831,19 @@ export default function FinanceiroPage() {
             {pixConfig?.enabled && (
               <span className="h-2 w-2 rounded-full bg-emerald-500" title="PIX ativo" />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("importar-extrato")}
+            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+              activeTab === "importar-extrato"
+                ? "bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink"
+                : "text-gray-500 hover:text-gray-700 sm:border-transparent"
+            }`}
+          >
+            <FileText className="h-4 w-4 shrink-0" />
+            <span>Conciliação Bancária</span>
           </button>
         </div>
       </div>
@@ -1225,15 +1225,19 @@ export default function FinanceiroPage() {
         />
       )}
 
-      <BankStatementImportModal
-        open={statementImportOpen}
-        onClose={() => setStatementImportOpen(false)}
-        accounts={accounts}
-        categories={categories}
-        onSuccess={() => {
-          void loadAll();
-        }}
-      />
+      {activeTab === "importar-extrato" && (
+        <BankStatementImportModal
+          open
+          mode="inline"
+          onClose={() => setActiveTab("lancamentos")}
+          accounts={accounts}
+          categories={categories}
+          onSuccess={() => {
+            void reloadData();
+          }}
+        />
+      )}
+
       <AccountModal isOpen={modal?.type === "account"} account={modal?.type === "account" ? modal.item : null} loading={saving} error={formError} onClose={() => setModal(null)} onSubmit={saveAccount} />
       <CategoryModal isOpen={modal?.type === "category"} category={modal?.type === "category" ? modal.item : null} loading={saving} error={formError} onClose={() => setModal(null)} onSubmit={saveCategory} />
       <TransactionModal
