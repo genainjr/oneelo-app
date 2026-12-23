@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMembros } from '@/hooks/use-membros';
 import { PageHeader } from '@/components/app/page-header';
+import { NovoParamTrigger } from '@/components/app/novo-param-trigger';
 import { DataTable, Column } from '@/components/app/data-table';
 import { MembroModal } from '@/components/app/membro-modal';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
@@ -57,7 +58,7 @@ function getReadableTextColor(hexColor?: string | null) {
   return luminance > 170 ? '#111827' : '#ffffff';
 }
 
-export default function MembrosPage() {
+function MembrosPageContent() {
   const t = useTranslations('members');
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -644,6 +645,12 @@ export default function MembrosPage() {
 
   return (
     <div className="p-6 space-y-6">
+      <NovoParamTrigger
+        onTrigger={() => {
+          setEditingMembro(null);
+          setIsModalOpen(true);
+        }}
+      />
       <PageHeader
         title={t('pageTitle')}
         description={t('pageDescription')}
@@ -1517,5 +1524,13 @@ export default function MembrosPage() {
         tenantName={user?.tenant?.nome}
       />
     </div>
+  );
+}
+
+export default function MembrosPage() {
+  return (
+    <Suspense fallback={null}>
+      <MembrosPageContent />
+    </Suspense>
   );
 }

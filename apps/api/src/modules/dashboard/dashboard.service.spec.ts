@@ -61,6 +61,37 @@ describe('DashboardService', () => {
       pendenciasConfirmacao: 3,
       aniversariantesMes: 7,
       aniversariantesDoMes: 7,
+      onboarding: {
+        hasJoinRequest: false,
+        hasAnyMinistry: true,
+        hasAnyGroup: false,
+        hasAnyEvent: true,
+      },
+    });
+  });
+
+  it('retorna flags de onboarding quando ha solicitacao de cadastro, grupo ou evento fora do mes', async () => {
+    prismaMock.client.membro.count.mockResolvedValueOnce(1);
+    prismaMock.ministerio.count.mockResolvedValueOnce(0);
+    prismaMock.evento.count.mockResolvedValueOnce(0);
+    prismaMock.$queryRaw
+      .mockResolvedValueOnce([{ count: BigInt(0) }])
+      .mockResolvedValueOnce([
+        {
+          hasJoinRequest: true,
+          hasAnyMinistry: false,
+          hasAnyGroup: true,
+          hasAnyEvent: true,
+        },
+      ]);
+
+    const result = await service.getIndicadores('tenant-1');
+
+    expect(result.onboarding).toEqual({
+      hasJoinRequest: true,
+      hasAnyMinistry: false,
+      hasAnyGroup: true,
+      hasAnyEvent: true,
     });
   });
 

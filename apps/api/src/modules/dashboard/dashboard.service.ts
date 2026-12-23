@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { getPlanCapabilities } from '../../common/utils/tenant-plan';
-import { StatusMembro, StatusConfirmacao, StatusEscala, StatusGrupo } from '@prisma/client';
+import {
+  StatusMembro,
+  StatusConfirmacao,
+  StatusEscala,
+  StatusGrupo,
+} from '@prisma/client';
 
 @Injectable()
 export class DashboardService {
@@ -22,7 +27,9 @@ export class DashboardService {
     const ultimoDiaStr = String(ultimoDia).padStart(2, '0');
 
     const inicioDoMes = new Date(`${ano}-${mesStr}-01T00:00:00.000-03:00`);
-    const fimDoMes = new Date(`${ano}-${mesStr}-${ultimoDiaStr}T23:59:59.999-03:00`);
+    const fimDoMes = new Date(
+      `${ano}-${mesStr}-${ultimoDiaStr}T23:59:59.999-03:00`,
+    );
 
     return {
       anoAtual: ano,
@@ -43,6 +50,7 @@ export class DashboardService {
       eventosDoMes,
       pendenciasConfirmacao,
       aniversariantesMes,
+      onboardingFlagsRows,
     ] = await Promise.all([
       // 1. Total membros ativos (client estendido aplica deletedAt: null automaticamente)
       this.prisma.client.membro.count({
@@ -97,7 +105,25 @@ export class DashboardService {
           AND birth_date IS NOT NULL
           AND EXTRACT(MONTH FROM birth_date) = ${mesAtual}
       `,
+
+      // 7. Sinais leves para o checklist de primeiros passos (EXISTS para evitar COUNT pesado)
+      this.prisma.$queryRaw<
+        {
+          hasJoinRequest: boolean;
+          hasAnyMinistry: boolean;
+          hasAnyGroup: boolean;
+          hasAnyEvent: boolean;
+        }[]
+      >`
+        SELECT
+          EXISTS(SELECT 1 FROM tb_member_registration_request WHERE tenant_id = ${tenantId}) AS "hasJoinRequest",
+          EXISTS(SELECT 1 FROM tb_ministry WHERE tenant_id = ${tenantId}) AS "hasAnyMinistry",
+          EXISTS(SELECT 1 FROM tb_group WHERE tenant_id = ${tenantId}) AS "hasAnyGroup",
+          EXISTS(SELECT 1 FROM tb_event WHERE tenant_id = ${tenantId}) AS "hasAnyEvent"
+      `,
     ]);
+
+    const onboardingRow = onboardingFlagsRows?.[0];
 
     const totalAniversariantesMes = Number(
       (aniversariantesMes[0] as any)?.count ?? 0,
@@ -111,7 +137,8 @@ export class DashboardService {
       });
       if (
         tenantPlan &&
-        getPlanCapabilities(tenantPlan.plano, tenantPlan.limiteMembros).gruposCrescimento
+        getPlanCapabilities(tenantPlan.plano, tenantPlan.limiteMembros)
+          .gruposCrescimento
       ) {
         gruposAtivos = await this.prisma.grupo.count({
           where: { tenantId, status: StatusGrupo.ATIVO },
@@ -129,6 +156,14 @@ export class DashboardService {
       pendenciasConfirmacao,
       aniversariantesMes: totalAniversariantesMes,
       aniversariantesDoMes: totalAniversariantesMes,
+      onboarding: {
+        hasJoinRequest: Boolean(onboardingRow?.hasJoinRequest),
+        hasAnyMinistry:
+          Boolean(onboardingRow?.hasAnyMinistry) || ministeriosAtivos > 0,
+        hasAnyGroup:
+          Boolean(onboardingRow?.hasAnyGroup) || (gruposAtivos ?? 0) > 0,
+        hasAnyEvent: Boolean(onboardingRow?.hasAnyEvent) || eventosDoMes > 0,
+      },
       ...(gruposAtivos !== undefined ? { gruposAtivos } : {}),
     };
   }

@@ -3,6 +3,7 @@
 import { useDashboard } from '@/hooks/use-dashboard';
 import { StatCard } from '@/components/app/stat-card';
 import { PageHeader } from '@/components/app/page-header';
+import { OnboardingChecklistCard } from '@/components/app/onboarding-checklist-card';
 import { useAuthUser } from '@/contexts/auth-user-context';
 import { formatDate } from '@/lib/utils';
 import { useState, useEffect } from 'react';
@@ -117,6 +118,8 @@ export default function DashboardPage() {
           {t('errorLoading')}
         </div>
       )}
+
+      <OnboardingChecklistCard user={user} stats={stats} loading={loading} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
         {statsConfig.map((cfg) => (

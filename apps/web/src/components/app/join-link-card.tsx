@@ -16,7 +16,7 @@ interface JoinLinkCardProps {
   canUseCustomDomain?: boolean;
 }
 
-export function JoinLinkCard({
+export function useJoinLinkControls({
   slug,
   tenantName,
   customDomain,
@@ -145,7 +145,135 @@ export function JoinLinkCard({
     setPreparedQrFiles([]);
   }
 
-  if (!slug) return null;
+  return {
+    churchName,
+    joinUrl,
+    copied,
+    qrModalOpen,
+    setQrModalOpen,
+    qrDataUrl,
+    preparedQrFiles,
+    setPreparedQrFiles,
+    handleCopy,
+    handleDownloadQr,
+    handleShareQr,
+    handleSaveQr,
+  };
+}
+
+export function JoinLinkQrModal({
+  isOpen,
+  onClose,
+  joinUrl,
+  qrDataUrl,
+  preparedQrFiles,
+  onDownloadQr,
+  onShareQr,
+  onSaveQr,
+  onClosePrepared,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  joinUrl: string;
+  qrDataUrl: string | null;
+  preparedQrFiles: PreparedFile[];
+  onDownloadQr: () => void;
+  onShareQr: () => void;
+  onSaveQr: () => void;
+  onClosePrepared: () => void;
+}) {
+  return (
+    <>
+      {isOpen && (
+        <ModalShell
+          isOpen
+          title="QR Code Oficial da Recepção"
+          onClose={onClose}
+          size="md"
+        >
+          <div className="space-y-6 p-6">
+            <p className="text-sm text-gray-600 text-center">
+              Aponte a câmera do celular para testar ou baixe a imagem em alta resolução para usar em telões, totens ou panfletos da igreja.
+            </p>
+
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-100 bg-gray-50/80 p-6 shadow-inner">
+              {qrDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={qrDataUrl}
+                  alt={`QR Code para ${joinUrl}`}
+                  className="h-64 w-64 rounded-xl border border-white shadow-sm bg-white p-2"
+                />
+              ) : (
+                <div className="flex h-64 w-64 items-center justify-center rounded-xl bg-white border border-gray-200">
+                  <span className="text-sm text-gray-400">Gerando QR Code...</span>
+                </div>
+              )}
+
+              <p className="mt-3 font-mono text-xs text-gray-500 text-center break-all max-w-xs">
+                {joinUrl}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-xs text-blue-900 space-y-1.5">
+              <p className="font-semibold text-blue-950 flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
+                Dica pastoral de acolhimento
+              </p>
+              <p>
+                Projete este QR Code no telão do templo antes do início do culto e durante os avisos dominicais convidando os visitantes a preencherem a ficha pelo smartphone.
+              </p>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-2xs hover:bg-gray-50"
+              >
+                Fechar
+              </button>
+              <button
+                type="button"
+                onClick={onDownloadQr}
+                disabled={!qrDataUrl}
+                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-xs hover:bg-brand-hover disabled:opacity-50"
+              >
+                <Share2 className="h-4 w-4" />
+                Compartilhar QR Code
+              </button>
+            </div>
+          </div>
+        </ModalShell>
+      )}
+
+      <ExportSharePreparedBanner
+        preparedFiles={preparedQrFiles}
+        onShare={onShareQr}
+        onDownload={onSaveQr}
+        onClose={onClosePrepared}
+      />
+    </>
+  );
+}
+
+export function JoinLinkCard(props: JoinLinkCardProps) {
+  const {
+    churchName,
+    joinUrl,
+    copied,
+    qrModalOpen,
+    setQrModalOpen,
+    qrDataUrl,
+    preparedQrFiles,
+    setPreparedQrFiles,
+    handleCopy,
+    handleDownloadQr,
+    handleShareQr,
+    handleSaveQr,
+  } = useJoinLinkControls(props);
+
+  if (!props.slug) return null;
 
   return (
     <>
@@ -218,75 +346,16 @@ export function JoinLinkCard({
         </div>
       </div>
 
-      {/* Modal QR Code em Alta Resolução */}
-      {qrModalOpen && (
-        <ModalShell
-          isOpen
-          title="QR Code Oficial da Recepção"
-          onClose={() => setQrModalOpen(false)}
-          size="md"
-        >
-          <div className="space-y-6 p-6">
-            <p className="text-sm text-gray-600 text-center">
-              Aponte a câmera do celular para testar ou baixe a imagem em alta resolução para usar em telões, totens ou panfletos da igreja.
-            </p>
-
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-gray-100 bg-gray-50/80 p-6 shadow-inner">
-              {qrDataUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={qrDataUrl}
-                  alt={`QR Code para ${joinUrl}`}
-                  className="h-64 w-64 rounded-xl border border-white shadow-sm bg-white p-2"
-                />
-              ) : (
-                <div className="flex h-64 w-64 items-center justify-center rounded-xl bg-white border border-gray-200">
-                  <span className="text-sm text-gray-400">Gerando QR Code...</span>
-                </div>
-              )}
-
-              <p className="mt-3 font-mono text-xs text-gray-500 text-center break-all max-w-xs">
-                {joinUrl}
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-xs text-blue-900 space-y-1.5">
-              <p className="font-semibold text-blue-950 flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                Dica pastoral de acolhimento
-              </p>
-              <p>
-                Projete este QR Code no telão do templo antes do início do culto e durante os avisos dominicais convidando os visitantes a preencherem a ficha pelo smartphone.
-              </p>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setQrModalOpen(false)}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-2xs hover:bg-gray-50"
-              >
-                Fechar
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadQr}
-                disabled={!qrDataUrl}
-                className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-xs hover:bg-brand-hover disabled:opacity-50"
-              >
-                <Share2 className="h-4 w-4" />
-                Compartilhar QR Code
-              </button>
-            </div>
-          </div>
-        </ModalShell>
-      )}
-
-      <ExportSharePreparedBanner
-        preparedFiles={preparedQrFiles}
-        onShare={handleShareQr}
-        onDownload={handleSaveQr}
-        onClose={() => setPreparedQrFiles([])}
+      <JoinLinkQrModal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        joinUrl={joinUrl}
+        qrDataUrl={qrDataUrl}
+        preparedQrFiles={preparedQrFiles}
+        onDownloadQr={handleDownloadQr}
+        onShareQr={handleShareQr}
+        onSaveQr={handleSaveQr}
+        onClosePrepared={() => setPreparedQrFiles([])}
       />
     </>
   );

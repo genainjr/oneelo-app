@@ -713,6 +713,13 @@ export interface AuditLog {
 
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 
+export interface DashboardOnboardingFlags {
+  hasJoinRequest: boolean;
+  hasAnyMinistry: boolean;
+  hasAnyGroup: boolean;
+  hasAnyEvent: boolean;
+}
+
 export interface DashboardStats {
   totalMembrosAtivos: number;
   escalasNaSemana: number;
@@ -721,6 +728,7 @@ export interface DashboardStats {
   ministeriosAtivos: number;
   pendenciasConfirmacao: number;
   gruposAtivos?: number;
+  onboarding?: DashboardOnboardingFlags;
 }
 
 // ─── Paginação ────────────────────────────────────────────────────────────────
