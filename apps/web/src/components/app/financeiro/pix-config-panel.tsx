@@ -66,6 +66,19 @@ const KEY_PLACEHOLDERS: Record<PixKeyType, string> = {
   EVP: "00000000-0000-4000-8000-000000000000",
 };
 
+function arePixFormsEqual(a: PixConfigFormState, b: PixConfigFormState): boolean {
+  return (
+    a.enabled === b.enabled &&
+    (a.enabled && a.showOnPublicSite) === (b.enabled && b.showOnPublicSite) &&
+    a.pixKeyType === b.pixKeyType &&
+    a.pixKey.trim() === b.pixKey.trim() &&
+    a.merchantName.trim() === b.merchantName.trim() &&
+    a.merchantCity.trim() === b.merchantCity.trim() &&
+    a.txidPrefix.trim() === b.txidPrefix.trim() &&
+    a.defaultAccountId === b.defaultAccountId
+  );
+}
+
 export function PixConfigPanel({
   accounts,
   categories,
@@ -109,6 +122,7 @@ export function PixConfigPanel({
     txidPrefix: "",
     defaultAccountId: "",
   });
+  const [initialForm, setInitialForm] = useState<PixConfigFormState | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -125,7 +139,7 @@ export function PixConfigPanel({
         onConfigLoaded?.(res.config ?? null);
 
         if (res.config) {
-          setForm({
+          const loadedForm: PixConfigFormState = {
             enabled: res.config.enabled,
             showOnPublicSite: res.config.showOnPublicSite,
             pixKeyType: res.config.pixKeyType,
@@ -134,11 +148,13 @@ export function PixConfigPanel({
             merchantCity: res.config.merchantCity,
             txidPrefix: res.config.txidPrefix ?? "",
             defaultAccountId: res.config.defaultAccountId,
-          });
+          };
+          setForm(loadedForm);
+          setInitialForm(loadedForm);
         } else {
           const defaultPixAccount =
             activeAccounts.find((a) => a.type === "PIX") ?? activeAccounts[0];
-          setForm({
+          const emptyForm: PixConfigFormState = {
             enabled: true,
             showOnPublicSite: false,
             pixKeyType: "CNPJ",
@@ -147,7 +163,9 @@ export function PixConfigPanel({
             merchantCity: res.suggestedMerchantCity || "",
             txidPrefix: "",
             defaultAccountId: defaultPixAccount?.id ?? "",
-          });
+          };
+          setForm(emptyForm);
+          setInitialForm(emptyForm);
         }
       })
       .catch((err: unknown) => {
@@ -172,12 +190,23 @@ export function PixConfigPanel({
     if (!form.defaultAccountId && activeAccounts.length > 0 && !savedConfig) {
       const defaultPixAccount =
         activeAccounts.find((a) => a.type === "PIX") ?? activeAccounts[0];
+      const nextDefaultId = defaultPixAccount?.id ?? "";
       setForm((current) => ({
         ...current,
-        defaultAccountId: defaultPixAccount?.id ?? "",
+        defaultAccountId: nextDefaultId,
       }));
+      setInitialForm((current) =>
+        current && !current.defaultAccountId
+          ? { ...current, defaultAccountId: nextDefaultId }
+          : current,
+      );
     }
   }, [activeAccounts, form.defaultAccountId, savedConfig]);
+
+  const hasChanges = useMemo(
+    () => (initialForm ? !arePixFormsEqual(form, initialForm) : false),
+    [form, initialForm],
+  );
 
   const previewResult = useMemo(
     () =>
@@ -247,6 +276,25 @@ export function PixConfigPanel({
       const nextEnabled = Boolean(nextConfig?.enabled);
       setSavedConfig(nextConfig);
       onConfigLoaded?.(nextConfig);
+      if (nextConfig) {
+        const savedForm: PixConfigFormState = {
+          enabled: nextConfig.enabled,
+          showOnPublicSite: nextConfig.showOnPublicSite,
+          pixKeyType: nextConfig.pixKeyType,
+          pixKey: nextConfig.pixKey,
+          merchantName: nextConfig.merchantName,
+          merchantCity: nextConfig.merchantCity,
+          txidPrefix: nextConfig.txidPrefix ?? "",
+          defaultAccountId: nextConfig.defaultAccountId,
+        };
+        setForm(savedForm);
+        setInitialForm(savedForm);
+      } else {
+        setInitialForm({
+          ...form,
+          showOnPublicSite: form.enabled ? form.showOnPublicSite : false,
+        });
+      }
 
       setUser((current) =>
         current && current.tenant
@@ -523,7 +571,7 @@ export function PixConfigPanel({
             <div className="flex flex-col-reverse items-stretch justify-end gap-2 border-t border-gray-100 bg-gray-50/60 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
               <button
                 type="submit"
-                disabled={saving || activeAccounts.length === 0}
+                disabled={!hasChanges || saving || activeAccounts.length === 0}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? (
