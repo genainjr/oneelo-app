@@ -36,6 +36,12 @@ export class UpsertTenantPixConfigDto {
   @IsOptional()
   txidPrefix?: string | null;
 
+  @ApiPropertyOptional({ description: 'Texto adicional opcional exibido no Modo Telão PIX (até 240 chars).' })
+  @IsString()
+  @MaxLength(240)
+  @IsOptional()
+  pixTelaoInfo?: string | null;
+
   @ApiProperty({ description: 'ID da conta financeira ativa padrão para os lançamentos PIX.' })
   @IsString()
   defaultAccountId: string;

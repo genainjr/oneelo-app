@@ -42,6 +42,7 @@ import { UpdateFinancialAccountDto } from './dto/update-financial-account.dto';
 import { UpdateFinancialCategoryDto } from './dto/update-financial-category.dto';
 import { UpdateFinancialTransactionDto } from './dto/update-financial-transaction.dto';
 import { UpdateFinancePermissionDto } from './dto/update-finance-permission.dto';
+import { UpdatePixTelaoInfoDto } from './dto/update-pix-telao-info.dto';
 import { UpsertTenantPixConfigDto } from './dto/upsert-tenant-pix-config.dto';
 import { FinanceiroDocumentRendererService } from './export/financeiro-document-renderer.service';
 import { FinancialAccountsService } from './financial-accounts.service';
@@ -93,6 +94,18 @@ export class FinanceiroController {
       user,
       dto,
       getClientIp(req),
+    );
+  }
+
+  @Patch('pix-config/telao-info')
+  async updatePixTelaoInfo(
+    @Body() dto: UpdatePixTelaoInfoDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    return this.tenantPixConfigService.updateTelaoInfo(
+      user.tenantId!,
+      user,
+      dto,
     );
   }
 

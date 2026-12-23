@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { AcaoAuditoria, FinancialCategoryType } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import type { JwtPayload } from '../../common/types/jwt-payload.interface';
+import { UpdatePixTelaoInfoDto } from './dto/update-pix-telao-info.dto';
 import { UpsertTenantPixConfigDto } from './dto/upsert-tenant-pix-config.dto';
 import { FinanceAuthorizationService } from './finance-authorization.service';
 import {
@@ -51,6 +52,10 @@ export class TenantPixConfigService {
     if (rawTxid) {
       normalizePixTxid(rawTxid);
     }
+    const pixTelaoInfo =
+      dto.pixTelaoInfo !== undefined
+        ? dto.pixTelaoInfo?.trim() || null
+        : undefined;
 
     // Garante validação completa do payload BRCode antes de persistir
     generatePixBrCode({
@@ -76,6 +81,7 @@ export class TenantPixConfigService {
         merchantName,
         merchantCity,
         txidPrefix: rawTxid,
+        pixTelaoInfo: pixTelaoInfo ?? null,
         defaultAccountId: account.id,
         updatedByUserId: actor.sub,
       },
@@ -87,6 +93,7 @@ export class TenantPixConfigService {
         merchantName,
         merchantCity,
         txidPrefix: rawTxid,
+        ...(pixTelaoInfo !== undefined ? { pixTelaoInfo } : {}),
         defaultAccountId: account.id,
         updatedByUserId: actor.sub,
       },
@@ -118,6 +125,40 @@ export class TenantPixConfigService {
     });
 
     return this.loadConfigResponse(tenantId);
+  }
+
+  async updateTelaoInfo(
+    tenantId: string,
+    actor: JwtPayload,
+    dto: UpdatePixTelaoInfoDto,
+  ) {
+    await this.financeAuthorization.ensureCanAccessFinanceData(tenantId, actor);
+
+    const existing = await this.prisma.tenantPixConfig.findUnique({
+      where: { tenantId },
+      select: { id: true },
+    });
+
+    if (!existing) {
+      throw new BadRequestException(
+        'Configure a chave PIX antes de salvar informações adicionais do Telão.',
+      );
+    }
+
+    const pixTelaoInfo = dto.pixTelaoInfo?.trim() || null;
+    const updated = await this.prisma.tenantPixConfig.update({
+      where: { tenantId },
+      data: {
+        pixTelaoInfo,
+        updatedByUserId: actor.sub,
+      },
+      select: {
+        id: true,
+        pixTelaoInfo: true,
+      },
+    });
+
+    return updated;
   }
 
   private async loadConfigResponse(tenantId: string) {
