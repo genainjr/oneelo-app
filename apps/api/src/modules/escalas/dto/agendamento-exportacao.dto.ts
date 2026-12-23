@@ -1,21 +1,23 @@
-import { IsBoolean, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export class UpdateAgendamentoExportacaoDto {
   @IsOptional()
   @IsBoolean()
-  ativo?: boolean;
-
-  @IsOptional()
-  @IsIn(['SEMANAL', 'MENSAL'])
-  frequencia?: 'SEMANAL' | 'MENSAL';
+  semanalAtivo?: boolean;
 
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(28)
-  dia?: number;
+  @Max(6)
+  semanalDia?: number;
 
   @IsOptional()
-  @IsIn(['pdf', 'png'])
-  formato?: 'pdf' | 'png';
+  @IsBoolean()
+  mensalAtivo?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(28)
+  mensalDia?: number;
 }

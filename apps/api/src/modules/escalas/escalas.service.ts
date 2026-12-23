@@ -2,8 +2,6 @@ import {
   Injectable,
   Logger,
   Optional,
-  Inject,
-  forwardRef,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -66,7 +64,6 @@ export class EscalasService {
 
   constructor(
     private readonly prisma: PrismaService,
-    @Inject(forwardRef(() => NotificationsService))
     private readonly notificationsService: NotificationsService,
     private readonly escalaDocumentRenderer: EscalaDocumentRendererService,
     @Optional()
@@ -1925,6 +1922,34 @@ export class EscalasService {
       );
     }
 
+    if (
+      dto.statusConfirmacao !== StatusConfirmacao.CONFIRMADO &&
+      dto.statusConfirmacao !== StatusConfirmacao.RECUSADO
+    ) {
+      throw new BadRequestException(
+        'Status de confirmação inválido para autoatendimento.',
+      );
+    }
+
+    if (
+      item.statusConfirmacao === StatusConfirmacao.RECUSADO &&
+      dto.statusConfirmacao === StatusConfirmacao.CONFIRMADO
+    ) {
+      const eventDateKey = item.escalaDia.data.toISOString().slice(0, 10);
+      const todayDateKey = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date());
+
+      if (eventDateKey < todayDateKey) {
+        throw new BadRequestException(
+          'Não é possível reconfirmar uma escala cuja data já passou.',
+        );
+      }
+    }
+
     const shouldNotifyLeadership =
       item.statusConfirmacao !== dto.statusConfirmacao &&
       (dto.statusConfirmacao === StatusConfirmacao.CONFIRMADO ||
@@ -2003,28 +2028,57 @@ export class EscalasService {
 
     const escala = item.escalaDia.escala;
 
+    if (escala.tenantId !== tenantId) throw new ForbiddenException();
+
     if (user.role === Role.BASIC) {
       await this.checkMinistryAccess(escala.ministerioId, user.memberId);
     }
 
-    return this.prisma.escalaItem.update({
+    const previousStatus = item.statusConfirmacao;
+
+    const updated = await this.prisma.escalaItem.update({
       where: { id: itemId },
       data: {
         statusConfirmacao: dto.statusConfirmacao,
-        observacoes: dto.observacoes,
+        observacoes:
+          dto.observacoes !== undefined ? dto.observacoes : item.observacoes,
       },
     });
+
+    if (previousStatus !== dto.statusConfirmacao) {
+      try {
+        await this.prisma.auditLog.create({
+          data: {
+            tenantId,
+            userId: user.sub,
+            entidade: 'escalas',
+            entidadeId: item.id,
+            acao: AcaoAuditoria.ATUALIZAR,
+            payloadAfter: {
+              tipo: 'REVERSAO_STATUS_CONFIRMACAO',
+              statusAnterior: previousStatus,
+              statusNovo: dto.statusConfirmacao,
+            },
+          },
+        });
+      } catch (err) {
+        // auditoria nunca quebra a operação principal
+      }
+    }
+
+    return updated;
   }
 
   async getAgendamentoExportacao(tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: {
-        autoExportEscalasAtivo: true,
-        autoExportEscalasFrequencia: true,
-        autoExportEscalasDia: true,
-        autoExportEscalasFormato: true,
-        autoExportEscalasUltimaExecucao: true,
+        autoExportSemanalAtivo: true,
+        autoExportSemanalDia: true,
+        autoExportSemanalUltimaExecucao: true,
+        autoExportMensalAtivo: true,
+        autoExportMensalDia: true,
+        autoExportMensalUltimaExecucao: true,
       },
     });
 
@@ -2033,11 +2087,12 @@ export class EscalasService {
     }
 
     return {
-      ativo: tenant.autoExportEscalasAtivo,
-      frequencia: tenant.autoExportEscalasFrequencia as 'SEMANAL' | 'MENSAL',
-      dia: tenant.autoExportEscalasDia,
-      formato: tenant.autoExportEscalasFormato as 'pdf' | 'png',
-      ultimaExecucao: tenant.autoExportEscalasUltimaExecucao,
+      semanalAtivo: tenant.autoExportSemanalAtivo,
+      semanalDia: tenant.autoExportSemanalDia,
+      semanalUltimaExecucao: tenant.autoExportSemanalUltimaExecucao,
+      mensalAtivo: tenant.autoExportMensalAtivo,
+      mensalDia: tenant.autoExportMensalDia,
+      mensalUltimaExecucao: tenant.autoExportMensalUltimaExecucao,
     };
   }
 
@@ -2046,29 +2101,31 @@ export class EscalasService {
     dto: UpdateAgendamentoExportacaoDto,
   ) {
     const data: Record<string, any> = {};
-    if (dto.ativo !== undefined) data.autoExportEscalasAtivo = dto.ativo;
-    if (dto.frequencia !== undefined) data.autoExportEscalasFrequencia = dto.frequencia;
-    if (dto.dia !== undefined) data.autoExportEscalasDia = dto.dia;
-    if (dto.formato !== undefined) data.autoExportEscalasFormato = dto.formato;
+    if (dto.semanalAtivo !== undefined) data.autoExportSemanalAtivo = dto.semanalAtivo;
+    if (dto.semanalDia !== undefined) data.autoExportSemanalDia = dto.semanalDia;
+    if (dto.mensalAtivo !== undefined) data.autoExportMensalAtivo = dto.mensalAtivo;
+    if (dto.mensalDia !== undefined) data.autoExportMensalDia = dto.mensalDia;
 
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
       data,
       select: {
-        autoExportEscalasAtivo: true,
-        autoExportEscalasFrequencia: true,
-        autoExportEscalasDia: true,
-        autoExportEscalasFormato: true,
-        autoExportEscalasUltimaExecucao: true,
+        autoExportSemanalAtivo: true,
+        autoExportSemanalDia: true,
+        autoExportSemanalUltimaExecucao: true,
+        autoExportMensalAtivo: true,
+        autoExportMensalDia: true,
+        autoExportMensalUltimaExecucao: true,
       },
     });
 
     return {
-      ativo: updated.autoExportEscalasAtivo,
-      frequencia: updated.autoExportEscalasFrequencia as 'SEMANAL' | 'MENSAL',
-      dia: updated.autoExportEscalasDia,
-      formato: updated.autoExportEscalasFormato as 'pdf' | 'png',
-      ultimaExecucao: updated.autoExportEscalasUltimaExecucao,
+      semanalAtivo: updated.autoExportSemanalAtivo,
+      semanalDia: updated.autoExportSemanalDia,
+      semanalUltimaExecucao: updated.autoExportSemanalUltimaExecucao,
+      mensalAtivo: updated.autoExportMensalAtivo,
+      mensalDia: updated.autoExportMensalDia,
+      mensalUltimaExecucao: updated.autoExportMensalUltimaExecucao,
     };
   }
 
@@ -2085,6 +2142,7 @@ export class EscalasService {
     const ano = Number(yearStr);
     const mes = Number(monthStr);
     const dayOfMonth = Number(dayStr);
+    const daysInMonth = new Date(ano, mes, 0).getDate();
 
     const spDate = new Date(
       now.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }),
@@ -2094,111 +2152,180 @@ export class EscalasService {
     const tenants = await this.prisma.tenant.findMany({
       where: {
         ativo: true,
-        autoExportEscalasAtivo: true,
+        usaEscalas: true,
+        OR: [
+          { autoExportSemanalAtivo: true },
+          { autoExportMensalAtivo: true },
+        ],
       },
       select: {
         id: true,
-        autoExportEscalasFrequencia: true,
-        autoExportEscalasDia: true,
-        autoExportEscalasFormato: true,
-        autoExportEscalasUltimaExecucao: true,
+        autoExportSemanalAtivo: true,
+        autoExportSemanalDia: true,
+        autoExportSemanalUltimaExecucao: true,
+        autoExportMensalAtivo: true,
+        autoExportMensalDia: true,
+        autoExportMensalUltimaExecucao: true,
       },
     });
 
     let processedTenants = 0;
-    let generatedFiles = 0;
-    let notifiedLeaders = 0;
+    let enqueuedJobs = 0;
 
     for (const tenant of tenants) {
-      if (tenant.autoExportEscalasUltimaExecucao) {
-        const lastRunStr = spFormatter.format(tenant.autoExportEscalasUltimaExecucao);
-        if (lastRunStr === todayStr) continue;
-      }
+      let tenantTouched = false;
 
-      const isDue =
-        tenant.autoExportEscalasFrequencia === 'MENSAL'
-          ? tenant.autoExportEscalasDia === dayOfMonth
-          : tenant.autoExportEscalasDia === dayOfWeek;
+      // 1. Modo Semanal (PNG)
+      if (
+        tenant.autoExportSemanalAtivo &&
+        tenant.autoExportSemanalDia === dayOfWeek &&
+        (!tenant.autoExportSemanalUltimaExecucao ||
+          spFormatter.format(tenant.autoExportSemanalUltimaExecucao) !== todayStr)
+      ) {
+        const escalas = await this.prisma.client.escala.findMany({
+          where: { tenantId: tenant.id, mes, ano, dias: { some: {} } },
+          select: { ministerioId: true },
+          distinct: ['ministerioId'],
+        });
 
-      if (!isDue) continue;
-
-      const escalas = await this.prisma.client.escala.findMany({
-        where: {
-          tenantId: tenant.id,
-          mes,
-          ano,
-          dias: { some: {} },
-          ministerio: { usaEscalas: true },
-        },
-        select: {
-          ministerioId: true,
-          ministerio: { select: { nome: true } },
-        },
-        distinct: ['ministerioId'],
-      });
-
-      const formato = (tenant.autoExportEscalasFormato === 'png' ? 'png' : 'pdf') as 'pdf' | 'png';
-      const systemUser: JwtPayload = {
-        sub: 'system-cron',
-        email: 'cron@oneelo.local',
-        role: Role.ADMIN,
-        tenantId: tenant.id,
-      };
-
-      for (const escala of escalas) {
-        try {
-          const doc = await this.exportar(
-            tenant.id,
-            {
-              mes: String(mes),
-              ano: String(ano),
-              ministerioId: escala.ministerioId,
-              formato,
-            },
-            systemUser,
-          );
-
-          if (doc && doc.kind === 'single' && !doc.notModified) {
-            generatedFiles += 1;
-            const leaderUserIds = await this.getLeadershipUserIds(
-              tenant.id,
-              escala.ministerioId,
-            );
-
-            if (leaderUserIds.length > 0 && this.notificationDispatch) {
-              const mesFormatado = String(mes).padStart(2, '0');
-              await this.notificationDispatch.createNotification({
-                tenantId: tenant.id,
-                origem: NotificationOrigin.SYSTEM_AUTOMATION,
-                titulo: '📄 Escala pronta para compartilhar',
-                mensagem: `A escala de ${escala.ministerio.nome} (${mesFormatado}/${ano}) foi gerada automaticamente. Baixe e compartilhe com os membros.`,
-                urlDestino: '/documentos?categoria=ESCALAS',
-                tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
-                userIds: leaderUserIds,
+        for (const escala of escalas) {
+          await this.prisma.client.documentJob.create({
+            data: {
+              tenantId: tenant.id,
+              tipoDocumento: TipoDocumento.ESCALA_PNG,
+              formato: FormatoDocumento.PNG,
+              status: StatusDocumentJob.PENDING,
+              parametros: {
+                mes,
+                ano,
                 ministerioId: escala.ministerioId,
-                idempotencyKey: `tenant:${tenant.id}:auto-export-escala:${escala.ministerioId}:${ano}-${mesFormatado}:${todayStr}`,
-              });
-              notifiedLeaders += leaderUserIds.length;
-            }
-          }
-        } catch (err: any) {
-          this.logger.warn(
-            `Falha na exportação agendada (tenant=${tenant.id}, ministerio=${escala.ministerioId}): ${err?.message}`,
-          );
+                autoExport: true,
+                modo: 'SEMANAL',
+                notificadoEm: null,
+              },
+            },
+          });
+          enqueuedJobs += 1;
         }
+
+        await this.prisma.tenant.update({
+          where: { id: tenant.id },
+          data: { autoExportSemanalUltimaExecucao: now },
+        });
+        tenantTouched = true;
       }
 
-      await this.prisma.tenant.update({
-        where: { id: tenant.id },
-        data: { autoExportEscalasUltimaExecucao: now },
-      });
-      processedTenants += 1;
+      // 2. Modo Mensal (PDF)
+      if (
+        tenant.autoExportMensalAtivo &&
+        tenant.autoExportMensalDia === dayOfMonth &&
+        (!tenant.autoExportMensalUltimaExecucao ||
+          spFormatter.format(tenant.autoExportMensalUltimaExecucao) !== todayStr)
+      ) {
+        const periodos: Array<{ mes: number; ano: number }> = [{ mes, ano }];
+        // Última semana do mês: gera também o próximo mês em PDF
+        if (dayOfMonth > daysInMonth - 7) {
+          const nextMes = mes === 12 ? 1 : mes + 1;
+          const nextAno = mes === 12 ? ano + 1 : ano;
+          periodos.push({ mes: nextMes, ano: nextAno });
+        }
+
+        for (const periodo of periodos) {
+          const escalas = await this.prisma.client.escala.findMany({
+            where: {
+              tenantId: tenant.id,
+              mes: periodo.mes,
+              ano: periodo.ano,
+              dias: { some: {} },
+            },
+            select: { ministerioId: true },
+            distinct: ['ministerioId'],
+          });
+
+          for (const escala of escalas) {
+            await this.prisma.client.documentJob.create({
+              data: {
+                tenantId: tenant.id,
+                tipoDocumento: TipoDocumento.ESCALA_PDF,
+                formato: FormatoDocumento.PDF,
+                status: StatusDocumentJob.PENDING,
+                parametros: {
+                  mes: periodo.mes,
+                  ano: periodo.ano,
+                  ministerioId: escala.ministerioId,
+                  autoExport: true,
+                  modo: 'MENSAL',
+                  notificadoEm: null,
+                },
+              },
+            });
+            enqueuedJobs += 1;
+          }
+        }
+
+        await this.prisma.tenant.update({
+          where: { id: tenant.id },
+          data: { autoExportMensalUltimaExecucao: now },
+        });
+        tenantTouched = true;
+      }
+
+      if (tenantTouched) {
+        processedTenants += 1;
+      }
     }
 
     return {
       processedTenants,
-      generatedFiles,
-      notifiedLeaders,
+      enqueuedJobs,
     };
   }
-}
+
+  async notifyLeadersForScheduledExportJob(job: {
+    id: string;
+    tenantId: string;
+    parametros: any;
+  }) {
+    if (!this.notificationDispatch) return false;
+    const params = (job.parametros as Record<string, any>) || {};
+    if (!params.autoExport || params.notificadoEm || !params.ministerioId) {
+      return false;
+    }
+
+    const ministerio = await this.prisma.client.ministerio.findFirst({
+      where: { id: params.ministerioId, tenantId: job.tenantId },
+      select: { nome: true },
+    });
+    if (!ministerio) return false;
+
+    const leaderUserIds = await this.getLeadershipUserIds(
+      job.tenantId,
+      params.ministerioId,
+    );
+    if (leaderUserIds.length === 0) return false;
+
+    const mesFormatado = String(params.mes).padStart(2, '0');
+    await this.notificationDispatch.createNotification({
+      tenantId: job.tenantId,
+      origem: NotificationOrigin.SYSTEM_AUTOMATION,
+      titulo: '📄 Escala pronta para compartilhar',
+      mensagem: `A escala de ${ministerio.nome} (${mesFormatado}/${params.ano}) foi gerada automaticamente. Baixe e compartilhe com os membros.`,
+      urlDestino: '/documentos?categoria=ESCALAS',
+      tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
+      userIds: leaderUserIds,
+      ministerioId: params.ministerioId,
+      idempotencyKey: `tenant:${job.tenantId}:auto-export-job:${job.id}`,
+    });
+
+    await this.prisma.client.documentJob.update({
+      where: { id: job.id },
+      data: {
+        parametros: {
+          ...params,
+          notificadoEm: new Date().toISOString(),
+        },
+      },
+    });
+
+    return true;
+  }
