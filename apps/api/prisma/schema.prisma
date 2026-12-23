@@ -496,6 +496,7 @@ model TenantPixConfig {
   merchantName     String     @map("merchant_name")
   merchantCity     String     @map("merchant_city")
   txidPrefix       String?    @map("txid_prefix")
+  pixTelaoInfo     String?    @map("pix_telao_info")
   defaultAccountId String     @map("default_account_id")
   updatedByUserId  String?    @map("updated_by_user_id")
   createdAt        DateTime   @default(now()) @map("created_at")

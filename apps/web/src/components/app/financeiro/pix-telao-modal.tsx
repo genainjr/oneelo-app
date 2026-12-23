@@ -83,7 +83,7 @@ export function PixTelaoModal({
   const config = data?.config ?? null;
   const brCode = data?.brCode ?? null;
   const formattedKey = config ? formatPixKeyForDisplay(config.pixKeyType, config.pixKey) : "";
-  const trimmedAdditionalInfo = (additionalInfo || "").trim();
+  const trimmedAdditionalInfo = (additionalInfo ?? config?.pixTelaoInfo ?? "").trim();
 
   const telaoBackgroundStyle = {
     backgroundColor: "color-mix(in srgb, var(--theme-brand) 22%, #09090b)",

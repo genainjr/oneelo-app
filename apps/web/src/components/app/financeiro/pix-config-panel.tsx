@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import {
   AlertTriangle,
@@ -105,6 +105,8 @@ export function PixConfigPanel({
   const [copiedPreview, setCopiedPreview] = useState(false);
   const [preparingPng, setPreparingPng] = useState(false);
   const [preparedPngFiles, setPreparedPngFiles] = useState<PreparedFile[]>([]);
+  const [telaoSaveState, setTelaoSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const lastSyncedTelaoInfoRef = useRef<string | null>(null);
 
   const activeAccounts = useMemo(() => accounts.filter((acc) => acc.active), [accounts]);
 
@@ -142,6 +144,7 @@ export function PixConfigPanel({
         if (!active) return;
         setSavedConfig(res.config ?? null);
         setApiVisibleCategoriesCount(res.visibleIncomeCategoriesCount ?? 0);
+        lastSyncedTelaoInfoRef.current = res.config?.pixTelaoInfo ?? "";
         onConfigLoaded?.(res.config ?? null);
 
         if (res.config) {
@@ -275,12 +278,14 @@ export function PixConfigPanel({
         merchantName: form.merchantName.trim(),
         merchantCity: form.merchantCity.trim(),
         txidPrefix: form.txidPrefix.trim() || null,
+        pixTelaoInfo: telaoAdditionalInfo.trim() || null,
         defaultAccountId: form.defaultAccountId,
       });
 
       const nextConfig = response.config ?? null;
       const nextEnabled = Boolean(nextConfig?.enabled);
       setSavedConfig(nextConfig);
+      lastSyncedTelaoInfoRef.current = nextConfig?.pixTelaoInfo ?? "";
       onConfigLoaded?.(nextConfig);
       if (nextConfig) {
         const savedForm: PixConfigFormState = {
@@ -337,6 +342,36 @@ export function PixConfigPanel({
       // ignore
     }
   }
+
+  useEffect(() => {
+    if (!savedConfig) return;
+    const normalizedCurrent = telaoAdditionalInfo.trim();
+    const normalizedSynced = (lastSyncedTelaoInfoRef.current ?? "").trim();
+    if (normalizedCurrent === normalizedSynced) return;
+
+    const timer = window.setTimeout(() => {
+      setTelaoSaveState("saving");
+      api
+        .patch<{ id: string; pixTelaoInfo: string | null }>("/api/financeiro/pix-config/telao-info", {
+          pixTelaoInfo: normalizedCurrent || null,
+        })
+        .then((res) => {
+          lastSyncedTelaoInfoRef.current = res.pixTelaoInfo ?? "";
+          setTelaoSaveState("saved");
+        })
+        .catch(() => {
+          setTelaoSaveState("idle");
+        });
+    }, 600);
+
+    return () => window.clearTimeout(timer);
+  }, [savedConfig, telaoAdditionalInfo]);
+
+  useEffect(() => {
+    if (telaoSaveState !== "saved") return;
+    const timer = window.setTimeout(() => setTelaoSaveState("idle"), 2000);
+    return () => window.clearTimeout(timer);
+  }, [telaoSaveState]);
 
   async function handlePrepareTelaoPng() {
     if (!savedConfig?.enabled || !previewResult.brCode) return;
@@ -776,6 +811,12 @@ export function PixConfigPanel({
                       Informações adicionais no Telão (opcional)
                     </label>
                     <div className="flex items-center gap-2.5 text-[11px] text-gray-400">
+                      {telaoSaveState === "saving" && (
+                        <span className="font-medium text-gray-500">Salvando...</span>
+                      )}
+                      {telaoSaveState === "saved" && (
+                        <span className="font-medium text-emerald-600">Salvo</span>
+                      )}
                       {telaoAdditionalInfo.length > 0 && (
                         <button
                           type="button"
