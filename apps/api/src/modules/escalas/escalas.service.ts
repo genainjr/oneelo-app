@@ -10,6 +10,7 @@ import {
   InternalServerErrorException,
   ServiceUnavailableException,
   ConflictException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { performance } from 'node:perf_hooks';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -52,6 +53,7 @@ import { JwtPayload } from '../../common/types/jwt-payload.interface';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service';
 import { DocumentJobsService } from '../documents/document-jobs.service';
+import { DocumentWorkerService } from '../documents/document-worker.service';
 import { SupabaseStorageService } from '../../common/storage/supabase-storage.service';
 import { RenderedDocument } from '../../common/export';
 import {
@@ -61,7 +63,7 @@ import {
 } from './conflitos/validador-conflitos';
 
 @Injectable()
-export class EscalasService {
+export class EscalasService implements OnModuleInit {
   private readonly logger = new Logger(EscalasService.name);
 
   constructor(
@@ -74,8 +76,46 @@ export class EscalasService {
     @Optional()
     private readonly documentJobsService?: DocumentJobsService,
     @Optional()
+    private readonly documentWorkerService?: DocumentWorkerService,
+    @Optional()
     private readonly storageService?: SupabaseStorageService,
   ) {}
+
+  onModuleInit() {
+    if (!this.documentWorkerService) return;
+    const handler = {
+      process: async (job: any) => {
+        const params = (job.parametros as Record<string, any>) || {};
+        const formato = job.tipoDocumento === TipoDocumento.ESCALA_PNG ? 'png' : 'pdf';
+        const systemUser: JwtPayload = {
+          sub: 'system-cron',
+          email: 'cron@oneelo.local',
+          role: Role.ADMIN,
+          tenantId: job.tenantId,
+        };
+        const doc = await this.exportar(
+          job.tenantId,
+          {
+            mes: String(params.mes),
+            ano: String(params.ano),
+            ministerioId: params.ministerioId,
+            formato,
+          },
+          systemUser,
+        );
+        if (!doc || doc.kind !== 'single' || doc.notModified) {
+          throw new Error('Não foi possível renderizar o arquivo da escala.');
+        }
+        return {
+          buffer: doc.buffer,
+          fileName: doc.fileName,
+          mimeType: doc.mimeType,
+        };
+      },
+    };
+    this.documentWorkerService.registerHandler(TipoDocumento.ESCALA_PDF, handler);
+    this.documentWorkerService.registerHandler(TipoDocumento.ESCALA_PNG, handler);
+  }
 
   private appendDiaFilter(where: any, diaFilter: any) {
     where.AND = [
@@ -2277,6 +2317,10 @@ export class EscalasService {
       }
     }
 
+    if (enqueuedJobs > 0) {
+      this.documentWorkerService?.processNextJob().catch(() => undefined);
+    }
+
     return {
       processedTenants,
       enqueuedJobs,
@@ -2419,6 +2463,10 @@ export class EscalasService {
         });
         enqueuedJobs += 1;
       }
+    }
+
+    if (enqueuedJobs > 0) {
+      this.documentWorkerService?.processNextJob().catch(() => undefined);
     }
 
     return {
