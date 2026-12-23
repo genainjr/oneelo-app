@@ -218,9 +218,10 @@ export default function EscalasVisualizacaoPage() {
     const nextParams = new URLSearchParams(searchParams.toString());
     nextParams.delete('documentoId');
     const qs = nextParams.toString();
-    router.replace(qs ? `/escalas/visualizacao?${qs}` : '/escalas/visualizacao', {
-      scroll: false,
-    });
+    const nextUrl = qs ? `/escalas/visualizacao?${qs}` : '/escalas/visualizacao';
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', nextUrl);
+    }
 
     let active = true;
     setLoadingDirectDocument(true);
@@ -239,7 +240,7 @@ export default function EscalasVisualizacaoPage() {
       })
       .catch(() => undefined)
       .finally(() => {
-        if (active) setLoadingDirectDocument(false);
+        setLoadingDirectDocument(false);
       });
 
     return () => {
