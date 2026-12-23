@@ -379,6 +379,13 @@ model Tenant {
   autoExportEscalasFormato         String    @default("pdf") @map("auto_export_schedules_format")
   autoExportEscalasUltimaExecucao  DateTime? @map("auto_export_schedules_last_run_at")
 
+  autoExportSemanalAtivo           Boolean   @default(false) @map("auto_export_weekly_enabled")
+  autoExportSemanalDia             Int       @default(1) @map("auto_export_weekly_day")
+  autoExportSemanalUltimaExecucao  DateTime? @map("auto_export_weekly_last_run_at")
+  autoExportMensalAtivo            Boolean   @default(false) @map("auto_export_monthly_enabled")
+  autoExportMensalDia              Int       @default(1) @map("auto_export_monthly_day")
+  autoExportMensalUltimaExecucao   DateTime? @map("auto_export_monthly_last_run_at")
+
   @@map("tb_tenant")
 }
 
