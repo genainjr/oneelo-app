@@ -15,6 +15,8 @@ export interface ExportShareDialogProps {
   onExportPdf: () => void;
   onChooseImageOption: () => void;
   onExportImages: (selection?: PngWeekSelection) => void;
+  pdfLabel?: string;
+  pngLabel?: string;
 }
 
 export function ExportShareDialog({
@@ -28,6 +30,8 @@ export function ExportShareDialog({
   onExportPdf,
   onChooseImageOption,
   onExportImages,
+  pdfLabel = 'PDF',
+  pngLabel = 'Imagem',
 }: ExportShareDialogProps) {
   if (!isOpen) return null;
 
@@ -80,7 +84,7 @@ export function ExportShareDialog({
                 className="flex items-center gap-4 rounded-xl border border-slate-200 p-4 text-left hover:border-accent-ring hover:bg-accent-soft focus:outline-none focus:ring-2 focus:ring-accent-ring"
               >
                 <FileText className="h-5 w-5 shrink-0 text-accent-ink" />
-                <strong className="text-sm font-bold text-slate-900">PDF</strong>
+                <strong className="text-sm font-bold text-slate-900">{pdfLabel}</strong>
               </button>
               <button
                 type="button"
@@ -88,7 +92,7 @@ export function ExportShareDialog({
                 className="flex items-center gap-4 rounded-xl border border-slate-200 p-4 text-left hover:border-accent-ring hover:bg-accent-soft focus:outline-none focus:ring-2 focus:ring-accent-ring"
               >
                 <ImageDown className="h-5 w-5 shrink-0 text-accent-ink" />
-                <strong className="text-sm font-bold text-slate-900">Imagem</strong>
+                <strong className="text-sm font-bold text-slate-900">{pngLabel}</strong>
               </button>
             </div>
             <button

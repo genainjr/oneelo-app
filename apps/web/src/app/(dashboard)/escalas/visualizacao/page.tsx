@@ -265,6 +265,8 @@ export default function EscalasVisualizacaoPage() {
         onExportPdf={handleExportPdf}
         onChooseImageOption={handleChooseImageOption}
         onExportImages={handleExportImages}
+        pdfLabel="Mensal (PDF)"
+        pngLabel="Semanal (PNG)"
       />
 
       <ExportSharePreparedBanner
