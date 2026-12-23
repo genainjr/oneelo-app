@@ -822,7 +822,7 @@ export function PixConfigPanel({
                     ) : (
                       <Share2 className="h-4 w-4" />
                     )}
-                    <span>{preparingPng ? "Gerando PNG..." : "Baixar / Compartilhar PNG"}</span>
+                    <span>{preparingPng ? "Gerando PNG..." : "Compartilhar QR Code"}</span>
                   </button>
                 </div>
                 {!savedConfig?.enabled && (
