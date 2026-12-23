@@ -8,6 +8,53 @@ import {
 
 export const TENANT_MANIFEST_REVISION = '5';
 const TENANT_PWA_CACHE_KEY = 'oneelo:tenant-pwa-meta';
+const INSTALLED_BRANDING_KEY_PREFIX = 'oneelo:pwa-installed-branding';
+
+export function getInstalledBrandingVersion(pwaUpdatedAt?: string | null): string | null {
+  return pwaUpdatedAt ? `${pwaUpdatedAt}:${TENANT_MANIFEST_REVISION}` : null;
+}
+
+export function markInstalledPwaBranding(input: {
+  tenantId?: string | null;
+  slug?: string | null;
+  pwaUpdatedAt?: string | null;
+}): void {
+  if (typeof window === 'undefined') return;
+  const version = getInstalledBrandingVersion(input.pwaUpdatedAt);
+  if (!version) return;
+  try {
+    if (input.tenantId) {
+      localStorage.setItem(`${INSTALLED_BRANDING_KEY_PREFIX}:${input.tenantId}`, version);
+    }
+    if (input.slug) {
+      localStorage.setItem(`${INSTALLED_BRANDING_KEY_PREFIX}:slug:${input.slug}`, version);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isInstalledPwaBrandingCurrent(input: {
+  tenantId?: string | null;
+  slug?: string | null;
+  pwaUpdatedAt?: string | null;
+}): boolean {
+  if (typeof window === 'undefined') return false;
+  const version = getInstalledBrandingVersion(input.pwaUpdatedAt);
+  if (!version) return true;
+  try {
+    const byTenantId =
+      localStorage.getItem(`${INSTALLED_BRANDING_KEY_PREFIX}:${input.tenantId || 'oneelo'}`) ===
+      version;
+    const bySlug = Boolean(
+      input.slug &&
+        localStorage.getItem(`${INSTALLED_BRANDING_KEY_PREFIX}:slug:${input.slug}`) === version,
+    );
+    return byTenantId || bySlug;
+  } catch {
+    return false;
+  }
+}
 
 export interface LoginTenantFallbackInput {
   querySlug?: string | null;

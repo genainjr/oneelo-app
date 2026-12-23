@@ -10,10 +10,13 @@ import {
   isSafariOnIOS,
   isStandaloneMode,
 } from '@/lib/pwa-install';
-import { TENANT_MANIFEST_REVISION } from '@/lib/pwa-branding';
+import {
+  getInstalledBrandingVersion,
+  isInstalledPwaBrandingCurrent,
+  markInstalledPwaBranding,
+} from '@/lib/pwa-branding';
 
 const DISMISSED_KEY = 'oneelo:pwa-install-dismissed';
-const INSTALLED_BRANDING_KEY = 'oneelo:pwa-installed-branding';
 
 function PhoneIcon() {
   return (
@@ -45,10 +48,7 @@ export function InstallAppPrompt() {
   const tenantName = user?.tenant?.pwaShortName || user?.tenant?.nome || 'One Elo';
   const tenantIcon = user?.tenant?.pwaIconUrl;
   const dismissedKey = `${DISMISSED_KEY}:${user?.tenantId || 'oneelo'}:${user?.tenant?.pwaUpdatedAt || 'default'}`;
-  const brandingVersion = user?.tenant?.pwaUpdatedAt
-    ? `${user.tenant.pwaUpdatedAt}:${TENANT_MANIFEST_REVISION}`
-    : null;
-  const installedBrandingKey = `${INSTALLED_BRANDING_KEY}:${user?.tenantId || 'oneelo'}`;
+  const brandingVersion = getInstalledBrandingVersion(user?.tenant?.pwaUpdatedAt);
   const hasCustomBranding = Boolean(
     brandingVersion && user?.tenant?.pwaShortName && user?.tenant?.pwaIconUrl && user?.tenant?.pwaIconKey,
   );
@@ -62,10 +62,22 @@ export function InstallAppPrompt() {
 
       if (hasCustomBranding && brandingVersion) {
         if (standalone) {
-          setNeedsReinstall(localStorage.getItem(installedBrandingKey) !== brandingVersion);
+          setNeedsReinstall(
+            !isInstalledPwaBrandingCurrent({
+              tenantId: user.tenantId,
+              slug: user.tenant?.slug,
+              pwaUpdatedAt: user.tenant?.pwaUpdatedAt,
+            }),
+          );
         } else {
           setNeedsReinstall(false);
-          if (isIOSManualFlow) localStorage.setItem(installedBrandingKey, brandingVersion);
+          if (isIOSManualFlow) {
+            markInstalledPwaBranding({
+              tenantId: user.tenantId,
+              slug: user.tenant?.slug,
+              pwaUpdatedAt: user.tenant?.pwaUpdatedAt,
+            });
+          }
         }
       } else {
         setNeedsReinstall(false);
@@ -83,7 +95,11 @@ export function InstallAppPrompt() {
       setDeferredPrompt(null);
       setIsStandalone(true);
       localStorage.setItem(dismissedKey, 'true');
-      if (brandingVersion) localStorage.setItem(installedBrandingKey, brandingVersion);
+      markInstalledPwaBranding({
+        tenantId: user?.tenantId,
+        slug: user?.tenant?.slug,
+        pwaUpdatedAt: user?.tenant?.pwaUpdatedAt,
+      });
       setNeedsReinstall(false);
     }
 
@@ -94,16 +110,18 @@ export function InstallAppPrompt() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
-  }, [user, brandingVersion, dismissedKey, hasCustomBranding, installedBrandingKey, isIOSManualFlow]);
+  }, [user, brandingVersion, dismissedKey, hasCustomBranding, isIOSManualFlow]);
 
   function postponeReinstallNotice() {
     setNeedsReinstall(false);
   }
 
   function confirmReinstall() {
-    if (brandingVersion) {
-      localStorage.setItem(installedBrandingKey, brandingVersion);
-    }
+    markInstalledPwaBranding({
+      tenantId: user?.tenantId,
+      slug: user?.tenant?.slug,
+      pwaUpdatedAt: user?.tenant?.pwaUpdatedAt,
+    });
     setNeedsReinstall(false);
   }
 
@@ -148,7 +166,11 @@ export function InstallAppPrompt() {
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === 'accepted') {
         localStorage.setItem(dismissedKey, 'true');
-        if (brandingVersion) localStorage.setItem(installedBrandingKey, brandingVersion);
+        markInstalledPwaBranding({
+          tenantId: user?.tenantId,
+          slug: user?.tenant?.slug,
+          pwaUpdatedAt: user?.tenant?.pwaUpdatedAt,
+        });
         setIsDismissed(true);
         setNeedsReinstall(false);
       }
