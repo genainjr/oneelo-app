@@ -7,6 +7,8 @@ import { useAuthUser } from '@/contexts/auth-user-context';
 import {
   type BeforeInstallPromptEvent,
   detectInstallPlatform,
+  getIosInstallInstruction,
+  isIOSDevice,
   isSafariOnIOS,
   isStandaloneMode,
 } from '@/lib/pwa-install';
@@ -44,7 +46,8 @@ export function InstallAppPrompt() {
   const [needsReinstall, setNeedsReinstall] = useState(false);
 
   const platform = useMemo(() => detectInstallPlatform(), []);
-  const isIOSManualFlow = useMemo(() => isSafariOnIOS(), []);
+  const isIOSManualFlow = useMemo(() => isIOSDevice(), []);
+  const isIOSSafari = useMemo(() => isSafariOnIOS(), []);
   const tenantName = user?.tenant?.pwaShortName || user?.tenant?.nome || 'One Elo';
   const tenantIcon = user?.tenant?.pwaIconUrl;
   const dismissedKey = `${DISMISSED_KEY}:${user?.tenantId || 'oneelo'}:${user?.tenant?.pwaUpdatedAt || 'default'}`;
@@ -187,7 +190,9 @@ export function InstallAppPrompt() {
 
   const title = isIOSManualFlow ? `Adicionar ${tenantName} à Tela de Início` : `Instalar app ${tenantName}`;
   const description = isIOSManualFlow
-    ? 'No iPhone, toque em Compartilhar e escolha "Adicionar à Tela de Início".'
+    ? isIOSSafari
+      ? 'No iPhone, toque em Compartilhar e escolha "Adicionar à Tela de Início".'
+      : getIosInstallInstruction()
     : platform === 'android'
       ? `Acesse ${tenantName} como app, direto pela tela inicial do celular.`
       : `Instale ${tenantName} para abrir em uma janela própria, com experiência parecida com app.`;
