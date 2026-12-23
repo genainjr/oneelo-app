@@ -131,6 +131,35 @@ export default function FinanceiroPage() {
   const [activeTab, setActiveTab] = useState<FinanceiroTab>("lancamentos");
   const [pixConfig, setPixConfig] = useState<TenantPixConfig | null>(null);
   const [telaoAdditionalInfo, setTelaoAdditionalInfo] = useState("");
+  const telaoStorageKey = currentUser?.tenant?.slug
+    ? `oneelo:pix-telao-info:${currentUser.tenant.slug}`
+    : null;
+
+  useEffect(() => {
+    if (!telaoStorageKey || typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem(telaoStorageKey);
+      if (saved !== null) {
+        setTelaoAdditionalInfo(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [telaoStorageKey]);
+
+  function handleTelaoAdditionalInfoChange(value: string) {
+    setTelaoAdditionalInfo(value);
+    if (!telaoStorageKey || typeof window === "undefined") return;
+    try {
+      if (value) {
+        window.localStorage.setItem(telaoStorageKey, value);
+      } else {
+        window.localStorage.removeItem(telaoStorageKey);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
   const [categoryQuickFilter, setCategoryQuickFilter] = useState<CategoryQuickFilter>("ALL");
   const [modal, setModal] = useState<ModalState>(null);
   const [receiptPreview, setReceiptPreview] = useState<FinancialTransaction | null>(null);
@@ -1183,7 +1212,7 @@ export default function FinanceiroPage() {
           categories={categories}
           canManage={canManage}
           telaoAdditionalInfo={telaoAdditionalInfo}
-          onTelaoAdditionalInfoChange={setTelaoAdditionalInfo}
+          onTelaoAdditionalInfoChange={handleTelaoAdditionalInfoChange}
           onOpenTelao={() => setModal({ type: "pix-telao" })}
           onGoToAccounts={() => setActiveTab("contas")}
           onGoToCategories={() => setActiveTab("categorias")}

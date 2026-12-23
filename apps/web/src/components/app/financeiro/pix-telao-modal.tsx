@@ -2,13 +2,12 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Download, LoaderCircle, QrCode, X } from "lucide-react";
+import { LoaderCircle, QrCode, X } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   PIX_KEY_TYPE_LABELS,
   formatPixKeyForDisplay,
 } from "@/lib/pix-brcode";
-import { downloadPixTelaoPng } from "@/lib/pix-telao-export";
 import type { TenantPixConfigResponse } from "@/app/(dashboard)/financeiro/financeiro-shared";
 
 interface PixTelaoModalProps {
@@ -32,7 +31,6 @@ export function PixTelaoModal({
   const [error, setError] = useState("");
   const [data, setData] = useState<TenantPixConfigResponse | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [downloadingPng, setDownloadingPng] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -50,7 +48,7 @@ export function PixTelaoModal({
         if (res.brCode) {
           const url = await QRCode.toDataURL(res.brCode, {
             width: 512,
-            margin: 2,
+            margin: 1,
             errorCorrectionLevel: "M",
           });
           if (active) setQrDataUrl(url);
@@ -87,73 +85,34 @@ export function PixTelaoModal({
   const formattedKey = config ? formatPixKeyForDisplay(config.pixKeyType, config.pixKey) : "";
   const trimmedAdditionalInfo = (additionalInfo || "").trim();
 
-  async function handleDownloadPng() {
-    if (!config || !brCode) return;
-    setDownloadingPng(true);
-    try {
-      await downloadPixTelaoPng({
-        churchName,
-        churchLogoUrl,
-        churchSlug,
-        brCode,
-        pixKeyTypeLabel: PIX_KEY_TYPE_LABELS[config.pixKeyType],
-        formattedKey,
-        merchantName: config.merchantName,
-        merchantCity: config.merchantCity,
-        additionalInfo: trimmedAdditionalInfo,
-      });
-    } finally {
-      setDownloadingPng(false);
-    }
-  }
+  const telaoBackgroundStyle = {
+    backgroundColor: "color-mix(in srgb, var(--theme-brand) 22%, #09090b)",
+    backgroundImage:
+      "radial-gradient(circle at 24% 45%, color-mix(in srgb, var(--theme-brand) 38%, transparent) 0%, transparent 56%), radial-gradient(circle at 84% 85%, color-mix(in srgb, var(--theme-brand) 24%, transparent) 0%, transparent 50%)",
+  };
+
+  const telaoCardStyle = {
+    backgroundColor: "color-mix(in srgb, var(--theme-brand) 14%, rgba(9, 9, 11, 0.88))",
+    borderColor: "color-mix(in srgb, var(--theme-brand) 36%, rgba(255, 255, 255, 0.14))",
+  };
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Modo Projeção Telão PIX"
-      className="fixed inset-0 z-50 flex flex-col bg-zinc-950 text-white"
+      style={telaoBackgroundStyle}
+      className="fixed inset-0 z-50 flex flex-col text-white"
     >
-      {/* Barra superior discreta */}
-      <div className="flex items-center justify-between gap-3 border-b border-zinc-800/80 px-5 py-4 sm:px-8">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
-            <QrCode className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-white">Modo Projeção · Telão PIX</p>
-            <p className="truncate text-xs text-zinc-400">
-              Pressione ESC para sair da projeção
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {config && brCode && (
-            <button
-              type="button"
-              onClick={() => void handleDownloadPng()}
-              disabled={downloadingPng}
-              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground shadow-sm transition hover:bg-brand-hover disabled:opacity-60"
-            >
-              {downloadingPng ? (
-                <LoaderCircle className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              <span>Baixar QR Code (PNG)</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar Telão PIX"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200 transition hover:bg-zinc-800 hover:text-white"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-      </div>
+      {/* Botão discreto para sair da projeção */}
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Fechar Telão PIX"
+        className="fixed right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/30 text-white/75 backdrop-blur-sm transition hover:bg-black/50 hover:text-white"
+      >
+        <X className="h-5 w-5" />
+      </button>
 
       {/* Área principal de projeção */}
       <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8">
@@ -176,12 +135,12 @@ export function PixTelaoModal({
           </div>
         ) : (
           <div className="flex w-full max-w-4xl flex-col items-center gap-8 md:flex-row md:justify-center md:gap-12">
-            <div className="rounded-3xl bg-white p-5 shadow-2xl shadow-black/60 sm:p-7">
+            <div className="rounded-2xl bg-white p-1.5 shadow-2xl shadow-black/50 sm:p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={qrDataUrl}
                 alt={`QR Code PIX ${churchName}`}
-                className="h-64 w-64 sm:h-80 sm:w-80 md:h-96 md:w-96"
+                className="h-64 w-64 rounded-xl sm:h-80 sm:w-80 md:h-96 md:w-96"
               />
             </div>
 
@@ -207,7 +166,10 @@ export function PixTelaoModal({
                 </p>
               </div>
 
-              <div className="w-full rounded-2xl border border-zinc-800 bg-zinc-900/90 p-5 space-y-2">
+              <div
+                style={telaoCardStyle}
+                className="w-full rounded-2xl border p-5 space-y-2 backdrop-blur-sm"
+              >
                 <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
                   Chave {PIX_KEY_TYPE_LABELS[config.pixKeyType]}
                 </p>
@@ -221,8 +183,12 @@ export function PixTelaoModal({
 
               {trimmedAdditionalInfo && (
                 <div
-                  className="w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-left"
-                  style={{ borderLeftWidth: "5px", borderLeftColor: "var(--theme-brand)" }}
+                  className="w-full overflow-hidden rounded-2xl border p-4 text-left backdrop-blur-sm"
+                  style={{
+                    ...telaoCardStyle,
+                    borderLeftWidth: "5px",
+                    borderLeftColor: "var(--theme-brand)",
+                  }}
                 >
                   <p className="whitespace-pre-line break-words text-base font-medium leading-relaxed text-zinc-100 sm:text-lg">
                     {trimmedAdditionalInfo}
