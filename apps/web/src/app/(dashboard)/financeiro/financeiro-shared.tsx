@@ -37,6 +37,7 @@ export type TenantPixConfig = {
   merchantName: string;
   merchantCity: string;
   txidPrefix?: string | null;
+  pixTelaoInfo?: string | null;
   defaultAccountId: string;
   defaultAccount?: { id: string; name: string; type: FinancialAccountType; active: boolean } | null;
 };
