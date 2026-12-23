@@ -15,6 +15,7 @@ import {
   canUseCachedTenantOnLogin,
   clearCachedTenantPwa,
   isStandalonePwaContext,
+  markInstalledPwaBranding,
   readCachedTenantPwa,
   saveCachedTenantPwa,
   syncTenantPwaHead,
@@ -92,41 +93,6 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     !isAppInstalled &&
     (deferredInstallPrompt !== null || isIosSafari);
 
-  useEffect(() => {
-    function handleBeforeInstallPrompt(event: Event) {
-      event.preventDefault();
-      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
-    }
-
-    function handleAppInstalled() {
-      setDeferredInstallPrompt(null);
-      setIsAppInstalled(true);
-      setShowIosInstallTip(false);
-    }
-
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-    };
-  }, []);
-
-  async function handleInstallAppClick() {
-    if (deferredInstallPrompt) {
-      await deferredInstallPrompt.prompt();
-      const choice = await deferredInstallPrompt.userChoice;
-      if (choice.outcome === 'accepted') {
-        setIsAppInstalled(true);
-      }
-      setDeferredInstallPrompt(null);
-      return;
-    }
-
-    if (isIosSafari) {
-      setShowIosInstallTip((prev) => !prev);
-    }
-  }
   const allowCachedFallback =
     isHydrated &&
     canUseCachedTenantOnLogin({
@@ -154,6 +120,50 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     initialChurch ??
     (targetSlug && fetchedChurchState?.slug === targetSlug ? fetchedChurchState.church : null) ??
     matchingCachedChurch;
+
+  useEffect(() => {
+    function handleBeforeInstallPrompt(event: Event) {
+      event.preventDefault();
+      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
+    }
+
+    function handleAppInstalled() {
+      setDeferredInstallPrompt(null);
+      setIsAppInstalled(true);
+      setShowIosInstallTip(false);
+      markInstalledPwaBranding({
+        slug: church?.slug,
+        pwaUpdatedAt: church?.pwaUpdatedAt,
+      });
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, [church?.slug, church?.pwaUpdatedAt]);
+
+  async function handleInstallAppClick() {
+    if (deferredInstallPrompt) {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsAppInstalled(true);
+        markInstalledPwaBranding({
+          slug: church?.slug,
+          pwaUpdatedAt: church?.pwaUpdatedAt,
+        });
+      }
+      setDeferredInstallPrompt(null);
+      return;
+    }
+
+    if (isIosSafari) {
+      setShowIosInstallTip((prev) => !prev);
+    }
+  }
 
   useEffect(() => {
     if (initialChurch) {
