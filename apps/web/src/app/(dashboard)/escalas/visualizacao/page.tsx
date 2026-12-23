@@ -210,10 +210,12 @@ export default function EscalasVisualizacaoPage() {
   const [directPreparedFiles, setDirectPreparedFiles] = useState<
     Array<{ blob: Blob; fileName: string }>
   >([]);
+  const [loadingDirectDocument, setLoadingDirectDocument] = useState(false);
 
   useEffect(() => {
     if (!documentoId) return;
     let active = true;
+    setLoadingDirectDocument(true);
     fetch(`/api/escalas/documento/${encodeURIComponent(documentoId)}`, {
       credentials: 'include',
     })
@@ -227,15 +229,46 @@ export default function EscalasVisualizacaoPage() {
           setDirectPreparedFiles([{ blob, fileName }]);
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoadingDirectDocument(false);
+      });
 
     return () => {
       active = false;
     };
   }, [documentoId]);
 
-  const effectivePreparedFiles =
-    directPreparedFiles.length > 0 ? directPreparedFiles : preparedFiles;
+  const isDirectMode = directPreparedFiles.length > 0;
+  const effectivePreparedFiles = isDirectMode ? directPreparedFiles : preparedFiles;
+
+  async function handleDirectDownload() {
+    for (const item of directPreparedFiles) {
+      const url = URL.createObjectURL(item.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = item.fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function handleDirectShare() {
+    const files = directPreparedFiles.map(
+      (item) => new File([item.blob], item.fileName, { type: item.blob.type }),
+    );
+    if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare?.({ files })) {
+      try {
+        await navigator.share({ files, title: 'Escala' });
+        return;
+      } catch {
+        // Fallback para download se usuário cancelar ou falhar
+      }
+    }
+    await handleDirectDownload();
+  }
 
   const totais = useMemo(() => {
     const dias = escalas.reduce((acc, escala) => acc + (escala.dias?.length || 0), 0);
@@ -302,10 +335,21 @@ export default function EscalasVisualizacaoPage() {
         pngLabel="Semanal (PNG)"
       />
 
+      {loadingDirectDocument && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="flex items-center gap-3 rounded-xl bg-white px-5 py-4 shadow-lg">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+            <span className="text-sm font-medium text-slate-800">
+              Carregando arquivo da escala...
+            </span>
+          </div>
+        </div>
+      )}
+
       <ExportSharePreparedBanner
         preparedFiles={effectivePreparedFiles}
-        onShare={handleFallbackShare}
-        onDownload={downloadAllFiles}
+        onShare={isDirectMode ? handleDirectShare : handleFallbackShare}
+        onDownload={isDirectMode ? handleDirectDownload : downloadAllFiles}
         onClose={() => {
           setDirectPreparedFiles([]);
           clearPreparedFiles();
