@@ -12,12 +12,19 @@ describe('MemberImportService', () => {
       tenant: {
         findUnique: jest.fn(),
       },
+      user: {
+        findUnique: jest.fn(),
+      },
       client: {
         membro: {
           findMany: jest.fn(),
           count: jest.fn(),
           create: jest.fn(),
           update: jest.fn(),
+        },
+        auditLog: {
+          findMany: jest.fn(),
+          count: jest.fn(),
         },
         $transaction: jest.fn(async (cb) => {
           const tx = {
@@ -424,6 +431,90 @@ describe('MemberImportService', () => {
       expect(result.inseridos).toBe(0);
       expect(result.atualizados).toBe(1);
       expect(result.pulados).toBe(0);
+    });
+  });
+
+  describe('listImportHistory', () => {
+    it('deve listar histórico paginado mapeando metadata nova e payloadAfter legado', async () => {
+      const createdAt1 = new Date('2026-06-20T14:30:00.000Z');
+      const createdAt2 = new Date('2026-06-19T10:00:00.000Z');
+
+      prismaMock.client.auditLog.findMany.mockResolvedValue([
+        {
+          id: 'log-1',
+          createdAt: createdAt1,
+          actorName: 'Maria Admin',
+          actorEmail: 'maria@igreja.com',
+          user: { id: 'u1', nome: 'Maria Admin', email: 'maria@igreja.com' },
+          metadata: {
+            fileName: 'membros-junho.xlsx',
+            estrategia: 'UPDATE',
+            totalRows: 50,
+            importedCount: 40,
+            updatedCount: 5,
+            skippedCount: 3,
+            errorCount: 2,
+          },
+          payloadAfter: null,
+        },
+        {
+          id: 'log-2',
+          createdAt: createdAt2,
+          actorName: null,
+          actorEmail: null,
+          user: { id: 'u2', nome: 'João Staff', email: 'joao@igreja.com' },
+          metadata: null,
+          payloadAfter: {
+            tipo: 'IMPORTACAO_PLANILHA',
+            estrategia: 'SKIP',
+            totalProcessados: 20,
+            inseridos: 18,
+            atualizados: 0,
+            pulados: 2,
+          },
+        },
+      ]);
+      prismaMock.client.auditLog.count.mockResolvedValue(2);
+
+      const res = await service.listImportHistory('tenant-1', 1, 10);
+
+      expect(prismaMock.client.auditLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenantId: 'tenant-1',
+            entidade: 'MEMBRO',
+            entidadeId: 'import-batch',
+          },
+          skip: 0,
+          take: 10,
+        }),
+      );
+      expect(res.total).toBe(2);
+      expect(res.totalPages).toBe(1);
+      expect(res.items[0]).toEqual({
+        id: 'log-1',
+        fileName: 'membros-junho.xlsx',
+        strategy: 'UPDATE',
+        totalRows: 50,
+        importedCount: 40,
+        updatedCount: 5,
+        skippedCount: 3,
+        errorCount: 2,
+        createdByUserName: 'Maria Admin',
+        createdAt: createdAt1.toISOString(),
+      });
+      expect(res.items[1]).toEqual({
+        id: 'log-2',
+        fileName: null,
+        strategy: 'SKIP',
+        totalRows: 20,
+        importedCount: 18,
+        updatedCount: 0,
+        skippedCount: 2,
+        errorCount: 0,
+        createdByUserName: 'João Staff',
+        createdAt: createdAt2.toISOString(),
+      });
     });
   });
 });

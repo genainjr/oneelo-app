@@ -116,6 +116,10 @@ export class ConfirmImportDto {
   @IsEnum(['SKIP', 'UPDATE'])
   estrategiaDuplicados: EstrategiaDuplicidade;
 
+  @IsString()
+  @IsOptional()
+  fileName?: string;
+
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => ImportMemberRowData)
@@ -127,4 +131,25 @@ export class ConfirmImportResultDto {
   inseridos: number;
   atualizados: number;
   pulados: number;
+}
+
+export class ImportHistoryItemDto {
+  id: string;
+  fileName: string | null;
+  strategy: EstrategiaDuplicidade | null;
+  totalRows: number;
+  importedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  errorCount: number;
+  createdByUserName: string | null;
+  createdAt: string;
+}
+
+export class ImportHistoryResponseDto {
+  items: ImportHistoryItemDto[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }

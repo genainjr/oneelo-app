@@ -9,6 +9,7 @@ import { DataTable, Column } from '@/components/app/data-table';
 import { MembroModal } from '@/components/app/membro-modal';
 import { CarteirinhaModal } from '@/components/app/carteirinha-modal';
 import { MemberImportModal } from '@/components/app/member-import-modal';
+import { MemberImportHistory } from '@/components/app/member-import-history';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SolicitacoesTriagemTab } from '@/components/app/solicitacoes-triagem-tab';
 import { JoinLinkCard } from '@/components/app/join-link-card';
@@ -61,6 +62,7 @@ export default function MembrosPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<'membros' | 'fichas' | 'auto-cadastro' | 'importar'>('membros');
+  const [importHistoryRefreshKey, setImportHistoryRefreshKey] = useState(0);
   const [pendentesCount, setPendentesCount] = useState<number>(0);
 
   async function fetchPendentesCount() {
@@ -807,19 +809,26 @@ export default function MembrosPage() {
           canUseCustomDomain={planCaps?.customDomain ?? true}
         />
       ) : activeTab === 'importar' && canImportSpreadsheet ? (
-        <MemberImportModal
-          mode="inline"
-          isOpen={true}
-          onClose={() => setActiveTab('membros')}
-          onSuccess={() => {
-            refetch();
-            setActiveTab('membros');
-            setFeedback({
-              type: 'success',
-              message: 'Importação de membros concluída com sucesso! Os novos membros já estão visíveis na lista.',
-            });
-          }}
-        />
+        <div className="space-y-6">
+          <MemberImportModal
+            mode="inline"
+            isOpen={true}
+            onClose={() => setActiveTab('membros')}
+            onImported={() => {
+              refetch();
+              setImportHistoryRefreshKey((prev) => prev + 1);
+            }}
+            onSuccess={() => {
+              refetch();
+              setActiveTab('membros');
+              setFeedback({
+                type: 'success',
+                message: 'Importação de membros concluída com sucesso! Os novos membros já estão visíveis na lista.',
+              });
+            }}
+          />
+          <MemberImportHistory key={importHistoryRefreshKey} />
+        </div>
       ) : (
         <>
           <div ref={membersListTopRef}>
