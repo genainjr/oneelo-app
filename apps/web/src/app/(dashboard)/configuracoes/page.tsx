@@ -219,7 +219,7 @@ export default function ConfiguracoesPage() {
     setChurchError("");
     setChurchSuccess("");
     try {
-      const updatedTenant = await api.patch<TenantLogoPayload>("/auth/tenant/profile", {
+      const updatedTenant = await api.patch<TenantLogoPayload>("/api/auth/tenant/profile", {
         nome: churchNome.trim(),
         ...(churchEmail.trim() ? { email: churchEmail.trim() } : {}),
         ...(churchPhone.trim() ? { telefone: churchPhone.trim() } : {}),
