@@ -10,13 +10,16 @@ import {
   Presentation,
   QrCode,
   Save,
+  Share2,
   ShieldCheck,
 } from "lucide-react";
 import { EmptyState } from "@/components/app/empty-state";
+import { ExportSharePreparedBanner } from "@/components/app/export-share-dialog";
 import { CheckboxField, InputField, SelectField } from "@/components/app/form-field";
 import { Skeleton } from "@/components/app/skeleton";
 import { StatusBadge } from "@/components/app/status-badge";
 import { useAuthUser } from "@/contexts/auth-user-context";
+import { downloadFile, type PreparedFile } from "@/hooks/use-document-share";
 import { api } from "@/lib/api";
 import {
   PIX_KEY_TYPE_LABELS,
@@ -25,6 +28,7 @@ import {
   tryGeneratePixBrCode,
   type PixKeyType,
 } from "@/lib/pix-brcode";
+import { renderPixTelaoPngBlob } from "@/lib/pix-telao-export";
 import type {
   FinancialAccount,
   FinancialCategory,
@@ -99,6 +103,8 @@ export function PixConfigPanel({
   const [apiVisibleCategoriesCount, setApiVisibleCategoriesCount] = useState<number | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copiedPreview, setCopiedPreview] = useState(false);
+  const [preparingPng, setPreparingPng] = useState(false);
+  const [preparedPngFiles, setPreparedPngFiles] = useState<PreparedFile[]>([]);
 
   const activeAccounts = useMemo(() => accounts.filter((acc) => acc.active), [accounts]);
 
@@ -330,6 +336,60 @@ export function PixConfigPanel({
     } catch {
       // ignore
     }
+  }
+
+  async function handlePrepareTelaoPng() {
+    if (!savedConfig?.enabled || !previewResult.brCode) return;
+    setPreparingPng(true);
+    try {
+      const blob = await renderPixTelaoPngBlob({
+        churchName: user?.tenant?.nome || "Igreja",
+        churchLogoUrl: user?.tenant?.logoUrl,
+        churchSlug: user?.tenant?.slug,
+        brCode: previewResult.brCode,
+        pixKeyTypeLabel: PIX_KEY_TYPE_LABELS[savedConfig.pixKeyType],
+        formattedKey: formatPixKeyForDisplay(savedConfig.pixKeyType, savedConfig.pixKey),
+        merchantName: savedConfig.merchantName,
+        merchantCity: savedConfig.merchantCity,
+        additionalInfo: telaoAdditionalInfo,
+      });
+      if (!blob) return;
+      const fileName = `pix-qrcode-${user?.tenant?.slug || "igreja"}.png`;
+      setPreparedPngFiles([{ blob, fileName }]);
+    } finally {
+      setPreparingPng(false);
+    }
+  }
+
+  async function handleShareTelaoPng() {
+    const file = preparedPngFiles[0];
+    if (!file) return;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        const shareFile = new File([file.blob], file.fileName, { type: "image/png" });
+        if (!navigator.canShare || navigator.canShare({ files: [shareFile] })) {
+          await navigator.share({
+            files: [shareFile],
+            title: `PIX · ${user?.tenant?.nome || "Igreja"}`,
+          });
+          setPreparedPngFiles([]);
+          return;
+        }
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    downloadFile(file.blob, file.fileName);
+    setPreparedPngFiles([]);
+  }
+
+  function handleDownloadTelaoPng() {
+    const file = preparedPngFiles[0];
+    if (!file) return;
+    downloadFile(file.blob, file.fileName);
+    setPreparedPngFiles([]);
   }
 
   if (loadingConfig) {
@@ -741,15 +801,30 @@ export function PixConfigPanel({
                   />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={onOpenTelao}
-                  disabled={!savedConfig?.enabled}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-accent-soft-border bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-ink transition hover:bg-accent-soft-hover disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Presentation className="h-4 w-4" />
-                  <span>Abrir Telão PIX (Projeção / PNG)</span>
-                </button>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={onOpenTelao}
+                    disabled={!savedConfig?.enabled}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-accent-soft-border bg-accent-soft px-4 py-2.5 text-sm font-semibold text-accent-ink transition hover:bg-accent-soft-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Presentation className="h-4 w-4" />
+                    <span>Projetar Telão PIX</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePrepareTelaoPng()}
+                    disabled={!savedConfig?.enabled || preparingPng}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground shadow-sm transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {preparingPng ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Share2 className="h-4 w-4" />
+                    )}
+                    <span>{preparingPng ? "Gerando PNG..." : "Baixar / Compartilhar PNG"}</span>
+                  </button>
+                </div>
                 {!savedConfig?.enabled && (
                   <p className="text-center text-xs text-gray-500">
                     Salve a configuração com o PIX ativo para liberar o Modo Telão.
@@ -764,6 +839,13 @@ export function PixConfigPanel({
           )}
         </div>
       </div>
+
+      <ExportSharePreparedBanner
+        preparedFiles={preparedPngFiles}
+        onShare={() => void handleShareTelaoPng()}
+        onDownload={handleDownloadTelaoPng}
+        onClose={() => setPreparedPngFiles([])}
+      />
     </div>
   );
 }
