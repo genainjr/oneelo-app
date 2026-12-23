@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/app/page-header';
 import { SkeletonList } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
@@ -204,6 +205,40 @@ export default function EscalasVisualizacaoPage() {
     resetDependencies: [escalas],
   });
 
+  const searchParams = useSearchParams();
+  const documentoId = searchParams.get('documentoId');
+  const [directPreparedFiles, setDirectPreparedFiles] = useState<
+    Array<{ file: File; name: string; url: string }>
+  >([]);
+
+  useEffect(() => {
+    if (!documentoId) return;
+    let active = true;
+    fetch(`/api/escalas/documento/${encodeURIComponent(documentoId)}`, {
+      credentials: 'include',
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="([^"]+)"/);
+        const fileName = match?.[1] || (blob.type.includes('png') ? 'escala.png' : 'escala.pdf');
+        const file = new File([blob], fileName, { type: blob.type });
+        const url = URL.createObjectURL(blob);
+        if (active) {
+          setDirectPreparedFiles([{ file, name: fileName, url }]);
+        }
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [documentoId]);
+
+  const effectivePreparedFiles =
+    directPreparedFiles.length > 0 ? directPreparedFiles : preparedFiles;
+
   const totais = useMemo(() => {
     const dias = escalas.reduce((acc, escala) => acc + (escala.dias?.length || 0), 0);
     const itens = escalas.reduce((acc, escala) => (
@@ -270,10 +305,13 @@ export default function EscalasVisualizacaoPage() {
       />
 
       <ExportSharePreparedBanner
-        preparedFiles={preparedFiles}
+        preparedFiles={effectivePreparedFiles}
         onShare={handleFallbackShare}
         onDownload={downloadAllFiles}
-        onClose={clearPreparedFiles}
+        onClose={() => {
+          setDirectPreparedFiles([]);
+          clearPreparedFiles();
+        }}
       />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">

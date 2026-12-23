@@ -2370,7 +2370,7 @@ export class EscalasService implements OnModuleInit {
       origem: NotificationOrigin.SYSTEM_AUTOMATION,
       titulo: '📄 Escala pronta para compartilhar',
       mensagem: `A escala de ${ministerio.nome} (${mesFormatado}/${params.ano}) foi gerada automaticamente. Baixe e compartilhe com os membros.`,
-      urlDestino: '/escalas/visualizacao',
+      urlDestino: `/escalas/visualizacao?documentoId=${job.id}`,
       tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
       userIds: leaderUserIds,
       ministerioId: params.ministerioId,
@@ -2490,6 +2490,51 @@ export class EscalasService implements OnModuleInit {
     return {
       enqueuedJobs,
       ministeriosCount: escalas.length,
+    };
+  }
+
+  async downloadDocumentoEscala(
+    tenantId: string,
+    jobId: string,
+    user: JwtPayload,
+  ): Promise<{ buffer: Buffer; fileName: string; mimeType: string }> {
+    const job = await this.prisma.client.documentJob.findFirst({
+      where: {
+        id: jobId,
+        tenantId,
+        tipoDocumento: { in: [TipoDocumento.ESCALA_PDF, TipoDocumento.ESCALA_PNG] },
+      },
+      select: {
+        id: true,
+        status: true,
+        formato: true,
+        storageKey: true,
+        fileName: true,
+        parametros: true,
+      },
+    });
+
+    if (!job || job.status !== StatusDocumentJob.COMPLETED || !job.storageKey || !this.storageService) {
+      throw new NotFoundException('Arquivo da escala não encontrado ou ainda em processamento.');
+    }
+
+    const params = (job.parametros as Record<string, any>) || {};
+    if (user.role === Role.BASIC) {
+      if (!params.ministerioId) {
+        throw new ForbiddenException('Acesso restrito aos líderes do ministério.');
+      }
+      const leaderUserIds = await this.getLeadershipUserIds(tenantId, params.ministerioId);
+      if (!leaderUserIds.includes(user.sub)) {
+        throw new ForbiddenException('Acesso restrito aos líderes do ministério.');
+      }
+    }
+
+    const buffer = await this.storageService.downloadObject('tenant-documents', job.storageKey);
+    const isPng = job.formato === FormatoDocumento.PNG;
+    return {
+      buffer,
+      fileName: job.fileName || (isPng ? 'escala.png' : 'escala.pdf'),
+      mimeType: isPng ? 'image/png' : 'application/pdf',
     };
   }
 }
