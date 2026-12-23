@@ -21,15 +21,25 @@ export function isStandaloneMode() {
   );
 }
 
+export function isIOSDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  const maxTouchPoints = window.navigator.maxTouchPoints ?? 0;
+
+  return (
+    /iphone|ipad|ipod/.test(userAgent) ||
+    (userAgent.includes('macintosh') && maxTouchPoints > 1)
+  );
+}
+
 export function detectInstallPlatform(): PwaInstallPlatform {
   if (typeof window === 'undefined') return 'unknown';
 
-  const userAgent = window.navigator.userAgent.toLowerCase();
-  const isIOS = /iphone|ipad|ipod/.test(userAgent);
-  const isAndroid = /android/.test(userAgent);
+  if (isIOSDevice()) return 'ios';
 
-  if (isIOS) return 'ios';
-  if (isAndroid) return 'android';
+  const userAgent = window.navigator.userAgent.toLowerCase();
+  if (/android/.test(userAgent)) return 'android';
   if (/windows|macintosh|linux/.test(userAgent)) return 'desktop';
 
   return 'unknown';
@@ -39,9 +49,15 @@ export function isSafariOnIOS() {
   if (typeof window === 'undefined') return false;
 
   const userAgent = window.navigator.userAgent.toLowerCase();
-  const isIOS = /iphone|ipad|ipod/.test(userAgent);
-  const isSafari = /safari/.test(userAgent) && !/crios|fxios|edgios/.test(userAgent);
+  const isSafari =
+    /safari/.test(userAgent) && !/crios|fxios|edgios|opios|opt/.test(userAgent);
 
-  return isIOS && isSafari;
+  return isIOSDevice() && isSafari;
+}
+
+export function getIosInstallInstruction(): string {
+  return isSafariOnIOS()
+    ? 'Toque em Compartilhar → Adicionar à Tela de Início'
+    : 'Abra no Safari → Compartilhar → Adicionar à Tela de Início';
 }
 
