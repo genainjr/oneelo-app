@@ -198,7 +198,7 @@ export const PLAN_CATALOG: PlanCatalogItem[] = [
     annualDiscountLabel: 'Economize R$ 300/ano (~2 meses grátis)',
     highlighted: true,
     activationType: 'COMMERCIAL',
-    ctaLabel: 'Falar com Especialista',
+    ctaLabel: 'Contratar Profissional',
     limitsSummary: {
       activeMembers: 'Membros ilimitados',
       visitors: 'Visitantes ilimitados',
