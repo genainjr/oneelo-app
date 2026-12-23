@@ -2,6 +2,8 @@ import {
   Injectable,
   Logger,
   Optional,
+  Inject,
+  forwardRef,
   NotFoundException,
   ForbiddenException,
   BadRequestException,
@@ -66,6 +68,7 @@ export class EscalasService implements OnModuleInit {
 
   constructor(
     private readonly prisma: PrismaService,
+    @Inject(forwardRef(() => NotificationsService))
     private readonly notificationsService: NotificationsService,
     private readonly escalaDocumentRenderer: EscalaDocumentRendererService,
     @Optional()
