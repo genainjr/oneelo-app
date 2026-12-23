@@ -66,13 +66,14 @@ interface MemberImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  onImported?: () => void;
   mode?: 'modal' | 'inline';
 }
 
 type Step = 'upload' | 'preview' | 'success';
 type FilterTab = 'TODOS' | 'VALIDO' | 'DUPLICADO' | 'ERRO';
 
-export function MemberImportModal({ isOpen, onClose, onSuccess, mode = 'modal' }: MemberImportModalProps) {
+export function MemberImportModal({ isOpen, onClose, onSuccess, onImported, mode = 'modal' }: MemberImportModalProps) {
   const [step, setStep] = useState<Step>('upload');
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -171,11 +172,13 @@ export function MemberImportModal({ isOpen, onClose, onSuccess, mode = 'modal' }
     try {
       const result = await api.post<ConfirmImportResult>('/api/membros/import/confirm', {
         estrategiaDuplicados,
+        fileName: file?.name,
         membros: preview.linhas,
       });
 
       setConfirmResult(result);
       setStep('success');
+      onImported?.();
     } catch (err: any) {
       setError(err?.message || 'Falha ao concluir importação.');
     } finally {

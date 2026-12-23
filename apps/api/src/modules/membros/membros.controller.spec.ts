@@ -23,6 +23,7 @@ describe('MembrosController - Import Endpoints', () => {
     const mockMemberImportService = {
       generatePreview: jest.fn(),
       confirmImport: jest.fn(),
+      listImportHistory: jest.fn(),
     };
 
     planEnforcement = {
@@ -247,4 +248,21 @@ describe('MembrosController - Import Endpoints', () => {
     });
   });
 
+  describe('GET importacoes', () => {
+    it('deve rejeitar usuário sem tenantId', async () => {
+      await expect(
+        controller.listImportHistory({ sub: 'u1', email: 'a@a.com', role: 'ADMIN' } as any),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve delegar listagem paginada para memberImportService.listImportHistory', async () => {
+      const user = { sub: 'u1', email: 'a@a.com', role: 'STAFF', tenantId: 't1' } as any;
+      const expected = { items: [], total: 0, page: 2, limit: 5, totalPages: 1 };
+      memberImportService.listImportHistory.mockResolvedValue(expected);
+
+      const res = await controller.listImportHistory(user, '2', '5');
+      expect(memberImportService.listImportHistory).toHaveBeenCalledWith('t1', 2, 5);
+      expect(res).toEqual(expected);
+    });
+  });
 });

@@ -152,6 +152,27 @@ export class MembrosController {
     return this.membrosService.bulkTag(tenantId, bulkTagMembrosDto);
   }
 
+  @Get('importacoes')
+  @Roles(Role.ADMIN, Role.STAFF)
+  async listImportHistory(
+    @CurrentUser() user: JwtPayload,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    if (!user?.tenantId) {
+      throw new BadRequestException('Tenant não encontrado para o usuário.');
+    }
+    const parsedPage = page ? Math.max(1, Number.parseInt(page, 10) || 1) : 1;
+    const parsedLimit = limit
+      ? Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 10))
+      : 10;
+    return this.memberImportService.listImportHistory(
+      user.tenantId,
+      parsedPage,
+      parsedLimit,
+    );
+  }
+
   @Get('import/template')
   @Roles(Role.ADMIN, Role.STAFF)
   async downloadTemplate(
