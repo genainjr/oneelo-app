@@ -315,7 +315,14 @@ export class BillingWebhookService {
 
     const nextPlano = subscription.scheduledPlano ?? subscription.plano;
     const nextCycle = subscription.scheduledCycle ?? subscription.billingCycle;
-    const periodEnd = addBillingCycle(paidAt, nextCycle);
+    const isExistingInstallmentCycle =
+      (subscription.installmentCount ?? 1) > 1 &&
+      !subscription.providerSubscriptionId &&
+      subscription.currentPeriodEnd &&
+      subscription.currentPeriodEnd.getTime() > paidAt.getTime();
+    const periodEnd = isExistingInstallmentCycle
+      ? subscription.currentPeriodEnd!
+      : addBillingCycle(paidAt, nextCycle);
 
     await this.prisma.$transaction(async (tx) => {
       await (tx as PrismaService).billingInvoice.upsert({
@@ -326,6 +333,10 @@ export class BillingWebhookService {
           provider: BillingProviderType.ASAAS,
           providerPaymentId: payment.providerPaymentId,
           kind: BillingInvoiceKind.SUBSCRIPTION,
+          installmentCount:
+            (subscription.installmentCount ?? 1) > 1
+              ? subscription.installmentCount
+              : null,
           value: payment.value,
           dueDate: payment.dueDate,
           status: invoiceStatus,

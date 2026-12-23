@@ -84,6 +84,14 @@ describe('BillingService', () => {
         status: 'PENDING',
         invoiceUrl: 'https://sandbox.asaas.com/i/pay_pro_1',
       }),
+      createInstallmentCharge: jest.fn().mockResolvedValue({
+        providerPaymentId: 'pay_inst_1',
+        value: 74,
+        dueDate: new Date('2026-12-23T00:00:00Z'),
+        status: 'PENDING',
+        billingType: 'CREDIT_CARD',
+        invoiceUrl: 'https://sandbox.asaas.com/i/pay_inst_1',
+      }),
       getPayment: jest.fn(),
       verifyWebhook: jest.fn(),
       parseWebhookEvent: jest.fn(),
@@ -312,5 +320,61 @@ describe('BillingService', () => {
     expect(preview.plan.billingCycleLabel).toContain('parcelado em até 12x');
     expect(preview.acceptance.accepted).toBe(true);
     expect(preview.missingFields).toEqual(['address', 'representativeCpf']);
+  });
+
+  it('cria cobrança parcelada no cartão via POST /payments quando ciclo é ANUAL e installmentCount > 1', async () => {
+    prismaMock.tenantBillingProfile.findUnique.mockResolvedValue({
+      id: 'bp_1',
+      tenantId: 't1',
+      document: '11222333000181',
+      legalName: 'Igreja Teste',
+      billingEmail: 'fin@igreja.org',
+      providerCustomerId: 'cus_1',
+    });
+    prismaMock.tenantSubscription.findUnique.mockResolvedValue(null);
+    prismaMock.tenantSubscription.upsert.mockResolvedValue({
+      id: 'ts_inst_1',
+    });
+
+    const result = await service.startCheckout('t1', 'u1', {
+      plano: Plano.BASICO,
+      ciclo: BillingCycle.ANUAL,
+      acceptContract: true,
+      installmentCount: 12,
+    });
+
+    expect(providerMock.createInstallmentCharge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customerId: 'cus_1',
+        totalValue: 888,
+        installmentCount: 12,
+        externalReference: 't1',
+      }),
+    );
+    expect(providerMock.createSubscription).not.toHaveBeenCalled();
+    expect(prismaMock.tenantSubscription.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          providerSubscriptionId: null,
+          providerPaymentId: 'pay_inst_1',
+          installmentCount: 12,
+        }),
+      }),
+    );
+    expect(result).toEqual({
+      subscriptionId: 'ts_inst_1',
+      invoiceUrl: 'https://sandbox.asaas.com/i/pay_inst_1',
+    });
+  });
+
+  it('rejeita parcelamento quando ciclo é MENSAL', async () => {
+    await expect(
+      service.startCheckout('t1', 'u1', {
+        plano: Plano.BASICO,
+        ciclo: BillingCycle.MENSAL,
+        acceptContract: true,
+        installmentCount: 6,
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

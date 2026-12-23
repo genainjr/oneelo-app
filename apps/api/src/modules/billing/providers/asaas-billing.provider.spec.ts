@@ -114,4 +114,43 @@ describe('AsaasBillingProvider', () => {
     expect(parsed.payment?.providerSubscriptionId).toBe('sub_001');
     expect(parsed.payment?.invoiceUrl).toBe('https://sandbox.asaas.com/i/pay_001');
   });
+
+  it('cria cobrança avulsa parcelada no cartão via POST /payments com installmentCount e totalValue', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        id: 'pay_inst_1',
+        value: 74,
+        dueDate: '2026-12-23',
+        status: 'PENDING',
+        billingType: 'CREDIT_CARD',
+        invoiceUrl: 'https://sandbox.asaas.com/i/pay_inst_1',
+        externalReference: 'tenant-1',
+      }),
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const provider = new AsaasBillingProvider(makeConfig());
+    const result = await provider.createInstallmentCharge({
+      customerId: 'cus_1',
+      totalValue: 888,
+      installmentCount: 12,
+      dueDate: '2026-12-23',
+      description: 'One Elo - Plano BASICO (ANUAL 12x no cartão)',
+      externalReference: 'tenant-1',
+    });
+
+    expect(result.providerPaymentId).toBe('pay_inst_1');
+    expect(result.billingType).toBe('CREDIT_CARD');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api-sandbox.asaas.com/v3/payments');
+    expect(JSON.parse(init.body)).toMatchObject({
+      customer: 'cus_1',
+      billingType: 'CREDIT_CARD',
+      installmentCount: 12,
+      totalValue: 888,
+      dueDate: '2026-12-23',
+      externalReference: 'tenant-1',
+    });
+  });
 });

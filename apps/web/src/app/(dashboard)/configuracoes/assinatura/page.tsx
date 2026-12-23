@@ -58,8 +58,15 @@ export default function AssinaturaConfiguracaoPage() {
     open: boolean;
     plano: Plano | null;
     cycle: BillingCycle;
+    installmentCount: number;
     mode: 'CHECKOUT' | 'CHANGE';
-  }>({ open: false, plano: null, cycle: 'ANUAL', mode: 'CHECKOUT' });
+  }>({
+    open: false,
+    plano: null,
+    cycle: 'ANUAL',
+    installmentCount: 1,
+    mode: 'CHECKOUT',
+  });
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
   const prevEffectivePlanoRef = useRef<Plano | null>(null);
@@ -166,7 +173,11 @@ export default function AssinaturaConfiguracaoPage() {
     };
   }, [authLoading, user?.role, hasPendingCharge, loadData]);
 
-  const handleSelectPlan = async (plano: Plano, cycle: BillingCycle) => {
+  const handleSelectPlan = async (
+    plano: Plano,
+    cycle: BillingCycle,
+    installmentCount = 1,
+  ) => {
     setFeedback(null);
     if (!profile) {
       setFeedback({
@@ -183,7 +194,13 @@ export default function AssinaturaConfiguracaoPage() {
       currentSub.status === 'CANCELED';
 
     if (isNewCheckout) {
-      setContractModal({ open: true, plano, cycle, mode: 'CHECKOUT' });
+      setContractModal({
+        open: true,
+        plano,
+        cycle,
+        installmentCount,
+        mode: 'CHECKOUT',
+      });
       return;
     }
 
@@ -192,18 +209,25 @@ export default function AssinaturaConfiguracaoPage() {
         accepted: false,
       }));
       if (!contract.accepted) {
-        setContractModal({ open: true, plano, cycle, mode: 'CHANGE' });
+        setContractModal({
+          open: true,
+          plano,
+          cycle,
+          installmentCount,
+          mode: 'CHANGE',
+        });
         return;
       }
     }
 
-    await executePlanChange(plano, cycle, false);
+    await executePlanChange(plano, cycle, false, installmentCount);
   };
 
   const executePlanChange = async (
     plano: Plano,
     cycle: BillingCycle,
     acceptContract: boolean,
+    installmentCount = 1,
   ) => {
     setLoadingPlan(plano);
     try {
@@ -212,6 +236,7 @@ export default function AssinaturaConfiguracaoPage() {
         ciclo: cycle,
         acceptContract,
         contractVersion: summary?.contractVersion,
+        installmentCount,
       });
 
       if (
@@ -264,6 +289,7 @@ export default function AssinaturaConfiguracaoPage() {
           ciclo: contractModal.cycle,
           acceptContract: true,
           contractVersion: summary?.contractVersion ?? '2026-12-v1',
+          installmentCount: contractModal.installmentCount,
         });
         setContractModal((prev) => ({ ...prev, open: false }));
         if (res.invoiceUrl) {
@@ -271,12 +297,20 @@ export default function AssinaturaConfiguracaoPage() {
         }
         setFeedback({
           type: 'success',
-          text: 'Assinatura criada! Conclua o pagamento via PIX, Boleto ou Cartão na fatura aberta.',
+          text:
+            contractModal.installmentCount > 1
+              ? `Cobrança anual em ${contractModal.installmentCount}x no cartão criada! Conclua o pagamento na fatura aberta.`
+              : 'Assinatura criada! Conclua o pagamento via PIX, Boleto ou Cartão na fatura aberta.',
         });
         await loadData();
       } else {
         setContractModal((prev) => ({ ...prev, open: false }));
-        await executePlanChange(contractModal.plano, contractModal.cycle, true);
+        await executePlanChange(
+          contractModal.plano,
+          contractModal.cycle,
+          true,
+          contractModal.installmentCount,
+        );
       }
     } catch (err) {
       setFeedback({
@@ -433,6 +467,7 @@ export default function AssinaturaConfiguracaoPage() {
         open={contractModal.open}
         plano={contractModal.plano}
         cycle={contractModal.cycle}
+        installmentCount={contractModal.installmentCount}
         contractVersion={summary?.contractVersion}
         loading={actionLoading}
         onClose={() => setContractModal((prev) => ({ ...prev, open: false }))}

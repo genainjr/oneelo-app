@@ -15,6 +15,7 @@ interface ContractAcceptanceDialogProps {
   open: boolean;
   plano: Plano | null;
   cycle: BillingCycle;
+  installmentCount?: number;
   contractVersion?: string;
   loading?: boolean;
   onClose: () => void;
@@ -25,6 +26,7 @@ export function ContractAcceptanceDialog({
   open,
   plano,
   cycle,
+  installmentCount = 1,
   contractVersion = SUBSCRIPTION_CONTRACT_VERSION,
   loading = false,
   onClose,
@@ -35,6 +37,7 @@ export function ContractAcceptanceDialog({
   if (!open || !plano) return null;
 
   const price = getCyclePriceFromCatalog(plano, cycle);
+  const isInstallmentAnnual = cycle === 'ANUAL' && installmentCount > 1;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
@@ -58,7 +61,12 @@ export function ContractAcceptanceDialog({
               </h3>
               <p className="text-xs text-gray-500">
                 Versão {contractVersion} • Plano {getPlanLabel(plano)} (
-                {cycle === 'ANUAL' ? 'Anual' : 'Mensal'} — {formatCurrencyBrl(price)})
+                {cycle === 'ANUAL'
+                  ? isInstallmentAnnual
+                    ? `Anual — ${installmentCount}x de ${formatCurrencyBrl(price / installmentCount)} sem juros no cartão, total ${formatCurrencyBrl(price)}`
+                    : `Anual — ${formatCurrencyBrl(price)}`
+                  : `Mensal — ${formatCurrencyBrl(price)}`}
+                )
               </p>
             </div>
           </div>
@@ -91,6 +99,11 @@ export function ContractAcceptanceDialog({
             <li>
               <strong className="text-gray-900">Cancelamento:</strong> sem fidelidade no ciclo mensal, mantendo acesso até o fim do período já pago.
             </li>
+            {isInstallmentAnnual && (
+              <li>
+                <strong className="text-gray-900">Sem renovação automática:</strong> o pagamento anual parcelado em {installmentCount}x no cartão não renova automaticamente ao término dos 12 meses.
+              </li>
+            )}
           </ul>
           <Link
             href="/contrato-assinatura"

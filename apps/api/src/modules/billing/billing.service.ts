@@ -222,6 +222,10 @@ export class BillingService {
             id: subscription.id,
             plano: subscription.plano,
             billingCycle: subscription.billingCycle,
+            installmentCount: subscription.installmentCount,
+            hasAutoRenewal:
+              Boolean(subscription.providerSubscriptionId) ||
+              subscription.installmentCount <= 1,
             status: subscription.status,
             currentPeriodEnd:
               subscription.currentPeriodEnd?.toISOString() ?? null,
@@ -240,6 +244,7 @@ export class BillingService {
             kind: pendingInvoice.kind,
             targetPlano: pendingInvoice.targetPlano,
             targetCycle: pendingInvoice.targetCycle,
+            installmentCount: pendingInvoice.installmentCount ?? null,
             value: Number(pendingInvoice.value),
             dueDate: pendingInvoice.dueDate.toISOString(),
             status: pendingInvoice.status,
@@ -277,6 +282,7 @@ export class BillingService {
         kind: inv.kind,
         targetPlano: inv.targetPlano,
         targetCycle: inv.targetCycle,
+        installmentCount: inv.installmentCount ?? null,
         value: Number(inv.value),
         dueDate: inv.dueDate.toISOString(),
         status: inv.status,
@@ -522,15 +528,20 @@ export class BillingService {
 
     const cycle = subscription?.billingCycle ?? null;
     const price = cycle ? getBillingPrice(effectivePlano, cycle) : 0;
+    const installmentCount = subscription?.installmentCount ?? 1;
     const billingCycleLabel =
       cycle === BillingCycle.ANUAL
-        ? 'Anual (à vista ou parcelado em até 12x no cartão)'
+        ? installmentCount > 1
+          ? `Anual (${installmentCount}x sem juros no cartão — sem renovação automática)`
+          : 'Anual (à vista ou parcelado em até 12x no cartão)'
         : cycle === BillingCycle.MENSAL
           ? 'Mensal (sem fidelidade)'
           : 'Gratuito';
     const priceLabel =
       cycle === BillingCycle.ANUAL
-        ? `${formatCurrencyBrlServer(price)}/ano`
+        ? installmentCount > 1
+          ? `${formatCurrencyBrlServer(price)}/ano (${installmentCount}x de ${formatCurrencyBrlServer(price / installmentCount)})`
+          : `${formatCurrencyBrlServer(price)}/ano`
         : cycle === BillingCycle.MENSAL
           ? `${formatCurrencyBrlServer(price)}/mês`
           : 'R$ 0,00';
@@ -643,6 +654,24 @@ export class BillingService {
     }
   }
 
+  private resolveInstallmentCount(
+    ciclo: BillingCycle,
+    installmentCount?: number,
+  ): number {
+    const count = installmentCount ?? 1;
+    if (!Number.isInteger(count) || count < 1 || count > 12) {
+      throw new BadRequestException(
+        'Número de parcelas inválido. Escolha entre 1x e 12x.',
+      );
+    }
+    if (count > 1 && ciclo !== BillingCycle.ANUAL) {
+      throw new BadRequestException(
+        'O parcelamento em até 12x está disponível apenas para o plano anual no cartão de crédito.',
+      );
+    }
+    return count;
+  }
+
   async startCheckout(
     tenantId: string,
     userId: string,
@@ -651,6 +680,7 @@ export class BillingService {
       ciclo: BillingCycle;
       acceptContract: boolean;
       contractVersion?: string;
+      installmentCount?: number;
     },
     ip?: string,
     userAgent?: string,
@@ -662,6 +692,11 @@ export class BillingService {
         'Selecione um plano pago (Essencial ou Profissional) para contratar.',
       );
     }
+
+    const installmentCount = this.resolveInstallmentCount(
+      dto.ciclo,
+      dto.installmentCount,
+    );
 
     const profile = await this.prisma.tenantBillingProfile.findUnique({
       where: { tenantId },
@@ -694,7 +729,7 @@ export class BillingService {
     });
     if (
       existingSub &&
-      existingSub.providerSubscriptionId &&
+      (existingSub.providerSubscriptionId || existingSub.providerPaymentId) &&
       existingSub.status !== SubscriptionStatus.ENDED &&
       existingSub.status !== SubscriptionStatus.CANCELED
     ) {
@@ -721,6 +756,77 @@ export class BillingService {
 
     const price = getBillingPrice(dto.plano, dto.ciclo);
     const todayStr = formatDateIsoDay(new Date());
+
+    if (installmentCount > 1) {
+      const charge = await this.provider.createInstallmentCharge({
+        customerId,
+        totalValue: price,
+        installmentCount,
+        dueDate: todayStr,
+        description: `One Elo - Plano ${dto.plano} (ANUAL ${installmentCount}x no cartão)`,
+        externalReference: tenantId,
+      });
+
+      const sub = await this.prisma.tenantSubscription.upsert({
+        where: { tenantId },
+        create: {
+          tenantId,
+          provider: BillingProviderType.ASAAS,
+          providerSubscriptionId: null,
+          providerPaymentId: charge.providerPaymentId,
+          installmentCount,
+          plano: dto.plano,
+          billingCycle: dto.ciclo,
+          status: SubscriptionStatus.PENDING_PAYMENT,
+          nextDueDate: charge.dueDate,
+        },
+        update: {
+          provider: BillingProviderType.ASAAS,
+          providerSubscriptionId: null,
+          providerPaymentId: charge.providerPaymentId,
+          installmentCount,
+          plano: dto.plano,
+          billingCycle: dto.ciclo,
+          status: SubscriptionStatus.PENDING_PAYMENT,
+          nextDueDate: charge.dueDate,
+          cancelAtPeriodEnd: false,
+          canceledAt: null,
+          overdueSince: null,
+          graceEndsAt: null,
+          scheduledPlano: null,
+          scheduledCycle: null,
+        },
+      });
+
+      await this.prisma.billingInvoice.upsert({
+        where: { providerPaymentId: charge.providerPaymentId },
+        create: {
+          tenantId,
+          subscriptionId: sub.id,
+          provider: BillingProviderType.ASAAS,
+          providerPaymentId: charge.providerPaymentId,
+          kind: BillingInvoiceKind.SUBSCRIPTION,
+          installmentCount,
+          value: charge.value,
+          dueDate: charge.dueDate,
+          status: BillingInvoiceStatus.PENDING,
+          billingType: charge.billingType ?? 'CREDIT_CARD',
+          invoiceUrl: charge.invoiceUrl ?? null,
+          bankSlipUrl: charge.bankSlipUrl ?? null,
+        },
+        update: {
+          installmentCount,
+          invoiceUrl: charge.invoiceUrl ?? undefined,
+          bankSlipUrl: charge.bankSlipUrl ?? undefined,
+        },
+      });
+
+      return {
+        subscriptionId: sub.id,
+        invoiceUrl: charge.invoiceUrl ?? null,
+      };
+    }
+
     const createdSub = await this.provider.createSubscription({
       customerId,
       value: price,
@@ -741,6 +847,8 @@ export class BillingService {
         tenantId,
         provider: BillingProviderType.ASAAS,
         providerSubscriptionId: createdSub.subscriptionId,
+        providerPaymentId: null,
+        installmentCount: 1,
         plano: dto.plano,
         billingCycle: dto.ciclo,
         status: SubscriptionStatus.PENDING_PAYMENT,
@@ -749,6 +857,8 @@ export class BillingService {
       update: {
         provider: BillingProviderType.ASAAS,
         providerSubscriptionId: createdSub.subscriptionId,
+        providerPaymentId: null,
+        installmentCount: 1,
         plano: dto.plano,
         billingCycle: dto.ciclo,
         status: SubscriptionStatus.PENDING_PAYMENT,
@@ -799,6 +909,7 @@ export class BillingService {
       ciclo: BillingCycle;
       acceptContract?: boolean;
       contractVersion?: string;
+      installmentCount?: number;
     },
     ip?: string,
     userAgent?: string,
@@ -811,16 +922,26 @@ export class BillingService {
       );
     }
 
+    const installmentCount = this.resolveInstallmentCount(
+      dto.ciclo,
+      dto.installmentCount,
+    );
+
     const sub = await this.prisma.tenantSubscription.findUnique({
       where: { tenantId },
     });
-    if (!sub || !sub.providerSubscriptionId) {
+    if (!sub || (!sub.providerSubscriptionId && !sub.providerPaymentId)) {
       throw new BadRequestException(
         'Nenhuma assinatura paga ativa encontrada para este tenant.',
       );
     }
 
-    if (sub.plano === dto.plano && sub.billingCycle === dto.ciclo) {
+    if (
+      sub.plano === dto.plano &&
+      sub.billingCycle === dto.ciclo &&
+      (sub.status !== SubscriptionStatus.PENDING_PAYMENT ||
+        sub.installmentCount === installmentCount)
+    ) {
       throw new BadRequestException(
         'Você já está neste mesmo plano e ciclo de cobrança.',
       );
@@ -851,6 +972,153 @@ export class BillingService {
         dto.ciclo === BillingCycle.ANUAL);
 
     if (sub.status === SubscriptionStatus.PENDING_PAYMENT) {
+      if (installmentCount > 1) {
+        const profile = await this.prisma.tenantBillingProfile.findUnique({
+          where: { tenantId },
+        });
+        if (!profile?.providerCustomerId) {
+          throw new BadRequestException(
+            'Perfil de cobrança não encontrado para atualizar a cobrança parcelada.',
+          );
+        }
+
+        if (sub.providerSubscriptionId) {
+          await this.provider
+            .cancelSubscription(sub.providerSubscriptionId)
+            .catch(() => undefined);
+        } else if (sub.providerPaymentId && this.provider.cancelPayment) {
+          await this.provider
+            .cancelPayment(sub.providerPaymentId)
+            .catch(() => undefined);
+        }
+
+        const charge = await this.provider.createInstallmentCharge({
+          customerId: profile.providerCustomerId,
+          totalValue: newPrice,
+          installmentCount,
+          dueDate: formatDateIsoDay(new Date()),
+          description: `One Elo - Plano ${dto.plano} (ANUAL ${installmentCount}x no cartão)`,
+          externalReference: tenantId,
+        });
+
+        await this.prisma.tenantSubscription.update({
+          where: { id: sub.id },
+          data: {
+            providerSubscriptionId: null,
+            providerPaymentId: charge.providerPaymentId,
+            installmentCount,
+            plano: dto.plano,
+            billingCycle: dto.ciclo,
+            nextDueDate: charge.dueDate,
+            scheduledPlano: null,
+            scheduledCycle: null,
+          },
+        });
+
+        await this.prisma.billingInvoice.upsert({
+          where: { providerPaymentId: charge.providerPaymentId },
+          create: {
+            tenantId,
+            subscriptionId: sub.id,
+            provider: BillingProviderType.ASAAS,
+            providerPaymentId: charge.providerPaymentId,
+            kind: BillingInvoiceKind.SUBSCRIPTION,
+            installmentCount,
+            value: charge.value,
+            dueDate: charge.dueDate,
+            status: BillingInvoiceStatus.PENDING,
+            billingType: charge.billingType ?? 'CREDIT_CARD',
+            invoiceUrl: charge.invoiceUrl ?? null,
+            bankSlipUrl: charge.bankSlipUrl ?? null,
+          },
+          update: {
+            installmentCount,
+            value: charge.value,
+            invoiceUrl: charge.invoiceUrl ?? undefined,
+            bankSlipUrl: charge.bankSlipUrl ?? undefined,
+          },
+        });
+
+        return {
+          mode: 'PENDING_UPDATED' as const,
+          invoiceUrl: charge.invoiceUrl ?? null,
+        };
+      }
+
+      if (!sub.providerSubscriptionId) {
+        const profile = await this.prisma.tenantBillingProfile.findUnique({
+          where: { tenantId },
+        });
+        if (!profile?.providerCustomerId) {
+          throw new BadRequestException(
+            'Perfil de cobrança não encontrado para atualizar a assinatura.',
+          );
+        }
+
+        if (sub.providerPaymentId && this.provider.cancelPayment) {
+          await this.provider
+            .cancelPayment(sub.providerPaymentId)
+            .catch(() => undefined);
+        }
+
+        const createdSub = await this.provider.createSubscription({
+          customerId: profile.providerCustomerId,
+          value: newPrice,
+          nextDueDate: formatDateIsoDay(new Date()),
+          cycle: toProviderCycle(dto.ciclo),
+          description: `One Elo - Plano ${dto.plano} (${dto.ciclo})`,
+          externalReference: tenantId,
+        });
+
+        const payments = await this.provider.listSubscriptionPayments(
+          createdSub.subscriptionId,
+        );
+        const firstPayment = payments[0];
+
+        await this.prisma.tenantSubscription.update({
+          where: { id: sub.id },
+          data: {
+            providerSubscriptionId: createdSub.subscriptionId,
+            providerPaymentId: null,
+            installmentCount: 1,
+            plano: dto.plano,
+            billingCycle: dto.ciclo,
+            nextDueDate: firstPayment?.dueDate ?? new Date(),
+            scheduledPlano: null,
+            scheduledCycle: null,
+          },
+        });
+
+        if (firstPayment) {
+          await this.prisma.billingInvoice.upsert({
+            where: { providerPaymentId: firstPayment.providerPaymentId },
+            create: {
+              tenantId,
+              subscriptionId: sub.id,
+              provider: BillingProviderType.ASAAS,
+              providerPaymentId: firstPayment.providerPaymentId,
+              kind: BillingInvoiceKind.SUBSCRIPTION,
+              value: firstPayment.value,
+              dueDate: firstPayment.dueDate,
+              status: BillingInvoiceStatus.PENDING,
+              billingType: firstPayment.billingType ?? null,
+              invoiceUrl: firstPayment.invoiceUrl ?? null,
+              bankSlipUrl: firstPayment.bankSlipUrl ?? null,
+            },
+            update: {
+              value: firstPayment.value,
+              invoiceUrl: firstPayment.invoiceUrl ?? undefined,
+              bankSlipUrl: firstPayment.bankSlipUrl ?? undefined,
+            },
+          });
+        }
+
+        return {
+          mode: 'PENDING_UPDATED' as const,
+          invoiceUrl: firstPayment?.invoiceUrl ?? null,
+        };
+      }
+
       await this.provider.updateSubscription(sub.providerSubscriptionId, {
         value: newPrice,
         cycle: toProviderCycle(dto.ciclo),
@@ -964,11 +1232,13 @@ export class BillingService {
       }
 
       // Diferença abaixo de R$ 5,00: aplica upgrade imediato sem cobrança avulsa
-      await this.provider.updateSubscription(sub.providerSubscriptionId, {
-        value: newPrice,
-        cycle: toProviderCycle(dto.ciclo),
-        updatePendingPayments: false,
-      });
+      if (sub.providerSubscriptionId) {
+        await this.provider.updateSubscription(sub.providerSubscriptionId, {
+          value: newPrice,
+          cycle: toProviderCycle(dto.ciclo),
+          updatePendingPayments: false,
+        });
+      }
 
       await this.prisma.$transaction(async (tx) => {
         await (tx as PrismaService).tenantSubscription.update({
@@ -992,11 +1262,13 @@ export class BillingService {
     }
 
     // Downgrade ou troca de ciclo: agenda para a próxima renovação
-    await this.provider.updateSubscription(sub.providerSubscriptionId, {
-      value: newPrice,
-      cycle: toProviderCycle(dto.ciclo),
-      updatePendingPayments: false,
-    });
+    if (sub.providerSubscriptionId) {
+      await this.provider.updateSubscription(sub.providerSubscriptionId, {
+        value: newPrice,
+        cycle: toProviderCycle(dto.ciclo),
+        updatePendingPayments: false,
+      });
+    }
 
     await this.prisma.tenantSubscription.update({
       where: { id: sub.id },
@@ -1074,30 +1346,41 @@ export class BillingService {
       throw new BadRequestException('Perfil de cobrança não encontrado.');
     }
 
-    const nextDate =
-      sub.currentPeriodEnd && sub.currentPeriodEnd.getTime() > Date.now()
-        ? sub.currentPeriodEnd
-        : new Date();
-    const price = getBillingPrice(sub.plano, sub.billingCycle);
+    if (sub.installmentCount > 1 && !sub.providerSubscriptionId) {
+      await this.prisma.tenantSubscription.update({
+        where: { id: sub.id },
+        data: {
+          status: SubscriptionStatus.ACTIVE,
+          cancelAtPeriodEnd: false,
+          canceledAt: null,
+        },
+      });
+    } else {
+      const nextDate =
+        sub.currentPeriodEnd && sub.currentPeriodEnd.getTime() > Date.now()
+          ? sub.currentPeriodEnd
+          : new Date();
+      const price = getBillingPrice(sub.plano, sub.billingCycle);
 
-    const recreated = await this.provider.createSubscription({
-      customerId: profile.providerCustomerId,
-      value: price,
-      nextDueDate: formatDateIsoDay(nextDate),
-      cycle: toProviderCycle(sub.billingCycle),
-      description: `One Elo - Plano ${sub.plano} (${sub.billingCycle})`,
-      externalReference: tenantId,
-    });
+      const recreated = await this.provider.createSubscription({
+        customerId: profile.providerCustomerId,
+        value: price,
+        nextDueDate: formatDateIsoDay(nextDate),
+        cycle: toProviderCycle(sub.billingCycle),
+        description: `One Elo - Plano ${sub.plano} (${sub.billingCycle})`,
+        externalReference: tenantId,
+      });
 
-    await this.prisma.tenantSubscription.update({
-      where: { id: sub.id },
-      data: {
-        providerSubscriptionId: recreated.subscriptionId,
-        status: SubscriptionStatus.ACTIVE,
-        cancelAtPeriodEnd: false,
-        canceledAt: null,
-      },
-    });
+      await this.prisma.tenantSubscription.update({
+        where: { id: sub.id },
+        data: {
+          providerSubscriptionId: recreated.subscriptionId,
+          status: SubscriptionStatus.ACTIVE,
+          cancelAtPeriodEnd: false,
+          canceledAt: null,
+        },
+      });
+    }
 
     await this.prisma.auditLog.create({
       data: {

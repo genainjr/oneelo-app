@@ -55,6 +55,7 @@ describe('BillingWebhookService', () => {
       cancelSubscription: jest.fn(),
       listSubscriptionPayments: jest.fn(),
       createOneOffCharge: jest.fn(),
+      createInstallmentCharge: jest.fn(),
       getPayment: jest.fn(),
       verifyWebhook: jest.fn().mockReturnValue(true),
       parseWebhookEvent: jest.fn(),
@@ -345,6 +346,101 @@ describe('BillingWebhookService', () => {
         data: expect.objectContaining({
           status: BillingWebhookEventStatus.FAILED,
           attempts: { increment: 1 },
+        }),
+      }),
+    );
+  });
+
+  it('ativa plano anual parcelado (+1 ano) no primeiro PAYMENT_CONFIRMED e preserva currentPeriodEnd nas parcelas seguintes', async () => {
+    const firstPaidAt = new Date('2026-12-23T12:00:00Z');
+    providerMock.parseWebhookEvent.mockReturnValue({
+      eventId: 'evt_inst_1',
+      eventType: 'PAYMENT_CONFIRMED',
+      payment: {
+        providerPaymentId: 'pay_inst_1',
+        value: 74,
+        dueDate: new Date('2026-12-23T00:00:00Z'),
+        status: 'CONFIRMED',
+        billingType: 'CREDIT_CARD',
+        paidAt: firstPaidAt,
+        externalReference: 't1',
+      },
+    });
+    prismaMock.billingWebhookEvent.findUnique.mockResolvedValue(null);
+    prismaMock.billingWebhookEvent.create.mockResolvedValue({ id: 'w_inst_1' });
+    prismaMock.billingInvoice.findUnique.mockResolvedValue({
+      id: 'inv_1',
+      tenantId: 't1',
+      subscriptionId: 'ts_inst',
+      kind: BillingInvoiceKind.SUBSCRIPTION,
+    });
+    prismaMock.tenantSubscription.findUnique.mockResolvedValue({
+      id: 'ts_inst',
+      tenantId: 't1',
+      providerSubscriptionId: null,
+      providerPaymentId: 'pay_inst_1',
+      installmentCount: 12,
+      plano: Plano.BASICO,
+      billingCycle: BillingCycle.ANUAL,
+      status: SubscriptionStatus.PENDING_PAYMENT,
+      currentPeriodEnd: null,
+      scheduledPlano: null,
+      scheduledCycle: null,
+    });
+
+    await service.handleAsaasWebhook({}, {});
+
+    expect(prismaMock.tenantSubscription.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'ts_inst' },
+        data: expect.objectContaining({
+          status: SubscriptionStatus.ACTIVE,
+          currentPeriodEnd: new Date('2027-12-23T12:00:00Z'),
+          nextDueDate: new Date('2027-12-23T12:00:00Z'),
+        }),
+      }),
+    );
+
+    // Segunda parcela no mês seguinte não deve estender +1 ano novamente
+    const existingEnd = new Date('2027-12-23T12:00:00Z');
+    const secondPaidAt = new Date('2027-01-23T12:00:00Z');
+    providerMock.parseWebhookEvent.mockReturnValue({
+      eventId: 'evt_inst_2',
+      eventType: 'PAYMENT_RECEIVED',
+      payment: {
+        providerPaymentId: 'pay_inst_2',
+        value: 74,
+        dueDate: new Date('2027-01-23T00:00:00Z'),
+        status: 'RECEIVED',
+        billingType: 'CREDIT_CARD',
+        paidAt: secondPaidAt,
+        externalReference: 't1',
+      },
+    });
+    prismaMock.billingWebhookEvent.create.mockResolvedValue({ id: 'w_inst_2' });
+    prismaMock.billingInvoice.findUnique.mockResolvedValue(null);
+    prismaMock.tenantSubscription.findUnique.mockResolvedValue({
+      id: 'ts_inst',
+      tenantId: 't1',
+      providerSubscriptionId: null,
+      providerPaymentId: 'pay_inst_1',
+      installmentCount: 12,
+      plano: Plano.BASICO,
+      billingCycle: BillingCycle.ANUAL,
+      status: SubscriptionStatus.ACTIVE,
+      currentPeriodEnd: existingEnd,
+      scheduledPlano: null,
+      scheduledCycle: null,
+    });
+
+    await service.handleAsaasWebhook({}, {});
+
+    expect(prismaMock.tenantSubscription.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: { id: 'ts_inst' },
+        data: expect.objectContaining({
+          currentPeriodEnd: existingEnd,
+          nextDueDate: existingEnd,
         }),
       }),
     );

@@ -25,7 +25,7 @@ export const CONTRACT_CLAUSES: ContractClause[] = [
     title: 'Planos, Modalidade Anual Parcelada e Pagamento',
     paragraphs: [
       'As assinaturas podem ser contratadas em ciclo Mensal (sem fidelidade obrigatória) ou em Plano Anual.',
-      'O Plano Anual possui vigência de 12 (doze) meses, podendo ser pago à vista (via PIX, Boleto ou Cartão de Crédito) ou parcelado em até 12 (doze) parcelas mensais via cartão de crédito, mantendo em qualquer hipótese a natureza de contratação anual.',
+      'O Plano Anual possui vigência de 12 (doze) meses, podendo ser pago à vista (via PIX, Boleto ou Cartão de Crédito, com renovação anual) ou parcelado em até 12 (doze) parcelas mensais sem juros via cartão de crédito (sem renovação automática ao término dos 12 meses), mantendo em qualquer hipótese a natureza de contratação anual.',
       'Os pagamentos são processados por gateway parceiro (Asaas), ocorrendo a liberação ou renovação dos recursos pagos após a confirmação da compensação bancária.',
     ],
   },

@@ -65,11 +65,22 @@ export interface BillingProvider {
 
   cancelSubscription(subscriptionId: string): Promise<void>;
 
+  cancelPayment?(paymentId: string): Promise<void>;
+
   listSubscriptionPayments(subscriptionId: string): Promise<ProviderPayment[]>;
 
   createOneOffCharge(input: {
     customerId: string;
     value: number;
+    dueDate: string;
+    description: string;
+    externalReference: string;
+  }): Promise<ProviderPayment>;
+
+  createInstallmentCharge(input: {
+    customerId: string;
+    totalValue: number;
+    installmentCount: number;
     dueDate: string;
     description: string;
     externalReference: string;

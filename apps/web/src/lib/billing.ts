@@ -80,6 +80,7 @@ export async function startBillingCheckout(input: {
   ciclo: BillingCycle;
   acceptContract: boolean;
   contractVersion: string;
+  installmentCount?: number;
 }): Promise<{ subscriptionId: string; invoiceUrl: string | null }> {
   return api.post('/api/billing/checkout', input);
 }
@@ -89,6 +90,7 @@ export async function changeBillingPlan(input: {
   ciclo: BillingCycle;
   acceptContract?: boolean;
   contractVersion?: string;
+  installmentCount?: number;
 }): Promise<{
   mode: 'PRORATION_CHARGE' | 'PENDING_UPDATED' | 'IMMEDIATE' | 'SCHEDULED';
   chargeAmount?: number;
