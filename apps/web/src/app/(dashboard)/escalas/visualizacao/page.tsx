@@ -215,14 +215,6 @@ export default function EscalasVisualizacaoPage() {
 
   useEffect(() => {
     if (!documentoId) return;
-    const nextParams = new URLSearchParams(searchParams.toString());
-    nextParams.delete('documentoId');
-    const qs = nextParams.toString();
-    const nextUrl = qs ? `/escalas/visualizacao?${qs}` : '/escalas/visualizacao';
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(null, '', nextUrl);
-    }
-
     let active = true;
     setLoadingDirectDocument(true);
     fetch(`/api/escalas/documento/${encodeURIComponent(documentoId)}`, {
@@ -236,6 +228,12 @@ export default function EscalasVisualizacaoPage() {
         const fileName = match?.[1] || (blob.type.includes('png') ? 'escala.png' : 'escala.pdf');
         if (active) {
           setDirectPreparedFiles([{ blob, fileName }]);
+          const nextParams = new URLSearchParams(searchParams.toString());
+          nextParams.delete('documentoId');
+          const qs = nextParams.toString();
+          router.replace(qs ? `/escalas/visualizacao?${qs}` : '/escalas/visualizacao', {
+            scroll: false,
+          });
         }
       })
       .catch(() => undefined)
