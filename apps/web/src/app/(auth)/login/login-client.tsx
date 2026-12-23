@@ -9,7 +9,8 @@ import { api, HttpError } from '@/lib/api';
 import { getPostLoginTarget, isSafeAppRedirect } from '@/lib/auth-redirect';
 import {
   type BeforeInstallPromptEvent,
-  isSafariOnIOS,
+  getIosInstallInstruction,
+  isIOSDevice,
 } from '@/lib/pwa-install';
 import {
   canUseCachedTenantOnLogin,
@@ -86,12 +87,12 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
   const [showIosInstallTip, setShowIosInstallTip] = useState(false);
 
   const isStandalonePwa = isHydrated && isStandalonePwaContext(sourceParam);
-  const isIosSafari = isHydrated && isSafariOnIOS();
+  const isIos = isHydrated && isIOSDevice();
   const canInstallApp =
     isHydrated &&
     !isStandalonePwa &&
     !isAppInstalled &&
-    (deferredInstallPrompt !== null || isIosSafari);
+    (deferredInstallPrompt !== null || isIos);
 
   const allowCachedFallback =
     isHydrated &&
@@ -160,7 +161,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
       return;
     }
 
-    if (isIosSafari) {
+    if (isIos) {
       setShowIosInstallTip((prev) => !prev);
     }
   }
@@ -600,7 +601,7 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
                   : 'flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-sm'
               }
             >
-              <span>Toque em Compartilhar → Adicionar à Tela de Início</span>
+              <span>{getIosInstallInstruction()}</span>
               <button
                 type="button"
                 onClick={() => setShowIosInstallTip(false)}
