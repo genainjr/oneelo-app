@@ -90,6 +90,13 @@ export class EscalasService implements OnModuleInit {
           role: Role.ADMIN,
           tenantId: job.tenantId,
         };
+        const spDateStr = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Sao_Paulo',
+          day: '2-digit',
+        }).format(new Date());
+        const currentDay = Number(spDateStr) || new Date().getDate();
+        const weeklyPage = Math.ceil(currentDay / 7);
+
         const doc = await this.exportar(
           job.tenantId,
           {
@@ -97,6 +104,7 @@ export class EscalasService implements OnModuleInit {
             ano: String(params.ano),
             ministerioId: params.ministerioId,
             formato,
+            ...(formato === 'png' ? { pagina: params.pagina ?? weeklyPage } : {}),
           },
           systemUser,
         );
@@ -108,6 +116,9 @@ export class EscalasService implements OnModuleInit {
           fileName: doc.fileName,
           mimeType: doc.mimeType,
         };
+      },
+      onCompleted: async (completedJob: any) => {
+        await this.notifyLeadersForScheduledExportJob(completedJob);
       },
     };
     this.documentWorkerService.registerHandler(TipoDocumento.ESCALA_PDF, handler);
