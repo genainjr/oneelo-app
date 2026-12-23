@@ -492,10 +492,10 @@ export function CarteirinhaModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-0 sm:p-4 overflow-y-auto animate-in fade-in duration-150">
-      <div className="relative w-full max-w-md sm:max-w-lg sm:rounded-3xl bg-slate-900 border-0 sm:border sm:border-slate-800 shadow-2xl min-h-screen sm:min-h-0 flex flex-col justify-between overflow-hidden text-white">
+      <div className="relative w-full max-w-md sm:max-w-lg sm:rounded-3xl bg-slate-900 border-0 sm:border sm:border-slate-800 shadow-2xl min-h-screen sm:min-h-0 flex flex-col justify-between overflow-hidden text-white pb-[env(safe-area-inset-bottom)]">
         
         {/* Top Header estilo CNH Digital / CDT */}
-        <div className="bg-[#0B192C] px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
+        <div className="bg-[#0B192C] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6 sm:py-4 border-b border-slate-800 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <button
               type="button"
