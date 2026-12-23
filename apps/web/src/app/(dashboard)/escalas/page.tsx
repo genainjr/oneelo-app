@@ -76,6 +76,8 @@ export default function EscalasPage() {
   });
 
   const { user: currentUser } = useAuthUser();
+  const canManageEscalaSettings =
+    currentUser?.role === 'ADMIN' || currentUser?.role === 'STAFF';
   const [activeTab, setActiveTab] = useState<'escalas' | 'regras' | 'agendamento'>('escalas');
   const [ministerios, setMinisterios] = useState<Ministerio[]>([]);
   const [selectedEscala, setSelectedEscala] = useState<Escala | null>(null);
@@ -541,34 +543,38 @@ export default function EscalasPage() {
           >
             Escalas
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('regras')}
-            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
-              activeTab === 'regras'
-                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
-                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
-            }`}
-          >
-            Regras de Compatibilidade
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('agendamento')}
-            className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
-              activeTab === 'agendamento'
-                ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
-                : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
-            }`}
-          >
-            Exportação Automática
-          </button>
+          {canManageEscalaSettings && (
+            <>
+              <button
+                type="button"
+                onClick={() => setActiveTab('regras')}
+                className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                  activeTab === 'regras'
+                    ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                    : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+                }`}
+              >
+                Regras de Compatibilidade
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('agendamento')}
+                className={`min-h-11 justify-center rounded-xl px-3 text-sm font-semibold transition-all flex items-center gap-2 sm:min-h-0 sm:rounded-none sm:border-b-2 sm:px-1 sm:py-3.5 ${
+                  activeTab === 'agendamento'
+                    ? 'bg-accent-soft text-accent-ink sm:bg-transparent sm:border-accent-ink sm:text-accent-ink'
+                    : 'text-gray-500 hover:text-gray-700 sm:border-transparent'
+                }`}
+              >
+                Exportação Automática
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {activeTab === 'regras' ? (
+      {canManageEscalaSettings && activeTab === 'regras' ? (
         <LiturgiaEscalasSettings mode="compatibilidade" />
-      ) : activeTab === 'agendamento' ? (
+      ) : canManageEscalaSettings && activeTab === 'agendamento' ? (
         <AgendamentoExportacaoTab />
       ) : (
         <>
