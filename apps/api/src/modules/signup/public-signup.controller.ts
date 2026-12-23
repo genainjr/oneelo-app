@@ -58,8 +58,15 @@ export class PublicSignupController {
     @Res({ passthrough: true }) res: Response,
     @Req() req: Request,
   ) {
-    const { message, accessToken, user, expiresIn, expiresAt } =
-      await this.publicSignupService.registerChurch(dto, getClientIp(req));
+    const userAgent =
+      typeof req.get === 'function' ? req.get('user-agent') : undefined;
+
+    const { message, accessToken, user, expiresIn, expiresAt, checkout } =
+      await this.publicSignupService.registerChurch(
+        dto,
+        getClientIp(req),
+        userAgent,
+      );
 
     setAccessTokenCookie(res, req, accessToken, expiresIn);
     syncTenantBrandCookie(res, req, user.tenant);
@@ -69,6 +76,7 @@ export class PublicSignupController {
       user,
       expiresIn,
       expiresAt,
+      ...(checkout ? { checkout } : {}),
     };
   }
 }

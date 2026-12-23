@@ -666,3 +666,27 @@ export function isPlanRestrictionError(error: unknown): error is {
     maybe.data?.code === 'PLAN_LIMIT_REACHED'
   );
 }
+
+export function normalizeSignupPlanParam(raw?: string | null): Plano {
+  const normalized = (raw ?? '').trim().toUpperCase();
+  if (normalized === 'PRO' || normalized === 'PROFISSIONAL') {
+    return 'PROFISSIONAL';
+  }
+  if (normalized === 'BASICO' || normalized === 'ESSENCIAL') {
+    return 'BASICO';
+  }
+  return 'GRATUITO';
+}
+
+export function normalizeSignupCycleParam(raw?: string | null): BillingCycle {
+  const normalized = (raw ?? '').trim().toUpperCase();
+  return normalized === 'ANUAL' ? 'ANUAL' : 'MENSAL';
+}
+
+export function buildSignupUrl(plano: Plano, ciclo: BillingCycle = 'ANUAL'): string {
+  if (plano === 'GRATUITO') {
+    return '/comecar';
+  }
+  const planParam = plano === 'PROFISSIONAL' ? 'PRO' : 'BASICO';
+  return `/comecar?plano=${planParam}&ciclo=${ciclo}`;
+}

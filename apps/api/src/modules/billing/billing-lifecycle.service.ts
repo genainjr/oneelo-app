@@ -51,10 +51,12 @@ export class BillingLifecycleService {
     let scheduledApplied = 0;
     let retriedWebhooks = 0;
 
-    // 1. Suspender assinaturas OVERDUE cuja carência de 7 dias expirou
+    // 1. Suspender assinaturas OVERDUE ou PENDING_PAYMENT (carência inicial) cuja carência de 7 dias expirou
     const expiredGrace = await this.prisma.tenantSubscription.findMany({
       where: {
-        status: SubscriptionStatus.OVERDUE,
+        status: {
+          in: [SubscriptionStatus.OVERDUE, SubscriptionStatus.PENDING_PAYMENT],
+        },
         graceEndsAt: { lt: now },
       },
       select: { id: true, tenantId: true },

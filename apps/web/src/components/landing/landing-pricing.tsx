@@ -16,6 +16,7 @@ import {
   PLAN_CATALOG,
   PLAN_COMPARISON_SECTIONS,
   buildCommercialWhatsappUrl,
+  buildSignupUrl,
 } from '@/lib/plans-catalog';
 import { cn } from '@/lib/utils';
 import type { BillingCycle, Plano, PlatformContact } from '@/types';
@@ -237,44 +238,50 @@ export function LandingPricing({ contact }: { contact: PlatformContact }) {
                 </div>
 
                 {/* CTA */}
-                <div className="mt-8">
-                  {plan.activationType === 'SELF_SERVICE' ? (
-                    <Link
-                      href="/signup"
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0f2f73] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700"
-                    >
-                      {plan.ctaLabel}
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  ) : whatsappUrl ? (
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={cn(
-                        'inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold shadow-sm transition',
-                        isHighlighted
-                          ? 'bg-white text-[#0f2f73] hover:bg-sky-50'
-                          : 'bg-emerald-600 text-white hover:bg-emerald-700',
-                      )}
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      {plan.ctaLabel} no WhatsApp
-                    </a>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectCommercialFallback(plan.id)}
-                      className={cn(
-                        'inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold shadow-sm transition',
-                        isHighlighted
-                          ? 'bg-white text-[#0f2f73] hover:bg-sky-50'
-                          : 'bg-[#0f2f73] text-white hover:bg-blue-700',
-                      )}
-                    >
-                      {plan.ctaLabel}
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
+                <div className="mt-8 space-y-2.5">
+                  <Link
+                    href={buildSignupUrl(plan.id, cycle)}
+                    className={cn(
+                      'inline-flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 text-sm font-bold shadow-sm transition',
+                      isHighlighted
+                        ? 'bg-white text-[#0f2f73] hover:bg-sky-50'
+                        : 'bg-[#0f2f73] text-white hover:bg-blue-700',
+                    )}
+                  >
+                    {plan.ctaLabel}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+
+                  {plan.activationType === 'COMMERCIAL' && (
+                    whatsappUrl ? (
+                      <a
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={cn(
+                          'inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-semibold transition',
+                          isHighlighted
+                            ? 'text-blue-100 hover:text-white'
+                            : 'text-slate-500 hover:text-[#0f2f73]',
+                        )}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        Falar com consultor no WhatsApp
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCommercialFallback(plan.id)}
+                        className={cn(
+                          'inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-1.5 text-xs font-semibold transition',
+                          isHighlighted
+                            ? 'text-blue-100 hover:text-white'
+                            : 'text-slate-500 hover:text-[#0f2f73]',
+                        )}
+                      >
+                        Falar com consultor
+                      </button>
+                    )
                   )}
                 </div>
               </div>

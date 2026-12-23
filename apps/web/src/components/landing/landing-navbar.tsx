@@ -54,7 +54,7 @@ export function LandingNavbar() {
             Entrar
           </Link>
           <Link
-            href="/signup"
+            href="/comecar"
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#0f2f73] px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-blue-900/15 transition hover:bg-blue-700"
           >
             Começar Grátis
@@ -96,7 +96,7 @@ export function LandingNavbar() {
               Entrar na minha conta
             </Link>
             <Link
-              href="/signup"
+              href="/comecar"
               onClick={() => setMobileOpen(false)}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0f2f73] py-2.5 text-sm font-bold text-white"
             >
