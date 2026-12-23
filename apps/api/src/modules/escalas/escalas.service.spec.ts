@@ -1092,7 +1092,7 @@ describe('EscalasService - visualizacao scope', () => {
   });
 
   describe('IMP-037: notifyLeadersForScheduledExportJob', () => {
-    it('cria notificação In-App + Push para líderes e vice-líderes com link /documentos?categoria=ESCALAS', async () => {
+    it('cria notificação In-App + Push para líderes e vice-líderes com link /escalas/visualizacao', async () => {
       prisma.client.ministerio.findFirst.mockResolvedValue({ nome: 'Louvor' });
       prisma.client.ministerioMembro.findMany.mockResolvedValue([
         { membro: { user: { id: 'leader-1' } } },
@@ -1119,7 +1119,7 @@ describe('EscalasService - visualizacao scope', () => {
         expect.objectContaining({
           tenantId,
           origem: 'SYSTEM_AUTOMATION',
-          urlDestino: '/documentos?categoria=ESCALAS',
+          urlDestino: '/escalas/visualizacao',
           tipoPublico: 'SPECIFIC_USERS',
           userIds: ['leader-1', 'co-leader-2'],
           ministerioId: 'min-1',
