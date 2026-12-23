@@ -1,5 +1,4 @@
 import {
-  BillingCycle,
   BillingWebhookEventStatus,
   Plano,
   StatusAssinatura,
@@ -79,6 +78,38 @@ describe('BillingLifecycleService', () => {
     expect(prismaMock.tenantSubscription.update).toHaveBeenCalledWith({
       where: { id: 'ts_over' },
       data: { status: SubscriptionStatus.SUSPENDED },
+    });
+  });
+
+  it('suspende assinatura PENDING_PAYMENT (checkout inicial) após expirar os 7 dias de carência', async () => {
+    const now = new Date('2026-12-20T09:00:00Z');
+    prismaMock.tenantSubscription.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'ts_pending',
+          tenantId: 't2',
+          plano: Plano.PROFISSIONAL,
+          status: SubscriptionStatus.PENDING_PAYMENT,
+        },
+      ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    prismaMock.tenant.findUnique.mockResolvedValue({
+      id: 't2',
+      plano: Plano.PROFISSIONAL,
+      limiteMembros: 999999,
+      statusAssinatura: StatusAssinatura.TRIAL,
+    });
+
+    const summary = await service.runDailyLifecycle(now);
+    expect(summary.suspended).toBe(1);
+    expect(prismaMock.tenant.update).toHaveBeenCalledWith({
+      where: { id: 't2' },
+      data: {
+        plano: Plano.GRATUITO,
+        limiteMembros: 50,
+        statusAssinatura: StatusAssinatura.SUSPENSA,
+      },
     });
   });
 

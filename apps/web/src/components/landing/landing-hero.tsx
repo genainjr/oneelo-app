@@ -55,7 +55,7 @@ export function LandingHero({ contact }: { contact: PlatformContact }) {
             {/* Duplo CTA */}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link
-                href="/signup"
+                href="/comecar"
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0f2f73] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-900/20 transition hover:bg-blue-700 sm:text-base"
               >
                 Começar Grátis (até 50 membros)

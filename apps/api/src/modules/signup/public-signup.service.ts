@@ -1,10 +1,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
+  Logger,
 } from '@nestjs/common';
 import {
   AcaoAuditoria,
+  BillingCycle,
   FinanceRole,
   Plano,
   Prisma,
@@ -21,6 +24,9 @@ import { getDefaultStoredMemberLimit } from '../../common/utils/tenant-plan';
 import { TurnstileService } from '../../common/security/turnstile.service';
 import { AuthService } from '../auth/auth.service';
 import { normalizeLoginPhone } from '../auth/login-phone';
+import { GRACE_PERIOD_DAYS } from '../billing/billing.constants';
+import { validateAndDetectDocument } from '../billing/billing-document.util';
+import { BillingService } from '../billing/billing.service';
 import { PublicSignupDto } from './dto/public-signup.dto';
 
 export const CURRENT_TERMS_VERSION = '2026-11-30';
@@ -47,10 +53,13 @@ export function normalizeChurchSlug(raw: string): string {
 
 @Injectable()
 export class PublicSignupService {
+  private readonly logger = new Logger(PublicSignupService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly authService: AuthService,
     private readonly turnstileService: TurnstileService,
+    private readonly billingService: BillingService,
   ) {}
 
   async checkSlugAvailability(rawSlug: string): Promise<CheckSlugResult> {
@@ -103,7 +112,9 @@ export class PublicSignupService {
       const target = error.meta?.target;
       const targetStr = Array.isArray(target)
         ? target.join(',').toLowerCase()
-        : String(target ?? '').toLowerCase();
+        : typeof target === 'string'
+          ? target.toLowerCase()
+          : '';
 
       if (targetStr.includes('slug')) {
         throw new ConflictException({
@@ -139,7 +150,7 @@ export class PublicSignupService {
     throw error;
   }
 
-  async registerChurch(dto: PublicSignupDto, ip?: string) {
+  async registerChurch(dto: PublicSignupDto, ip?: string, userAgent?: string) {
     // Honeypot preenchido: rejeita sem emitir sessão nem vazar detalhes
     if (dto.website && dto.website.trim().length > 0) {
       throw new BadRequestException('Não foi possível processar a solicitação de cadastro.');
@@ -153,6 +164,34 @@ export class PublicSignupService {
 
     if (dto.senha !== dto.confirmarSenha) {
       throw new BadRequestException('A confirmação de senha não confere com a senha informada.');
+    }
+
+    const targetPlano = dto.plano ?? Plano.GRATUITO;
+    const isPaidPlan = targetPlano !== Plano.GRATUITO;
+    const targetCiclo = dto.ciclo ?? BillingCycle.MENSAL;
+    let validatedLegalName = '';
+
+    if (isPaidPlan) {
+      if (!this.billingService.isOnlineBillingEnabled()) {
+        throw new ForbiddenException(
+          'A contratação online está temporariamente desabilitada. Utilize o atendimento comercial.',
+        );
+      }
+
+      validateAndDetectDocument(dto.document ?? '');
+
+      validatedLegalName = dto.legalName?.trim() || '';
+      if (validatedLegalName.length < 2) {
+        throw new BadRequestException(
+          'Informe a razão social ou nome completo para cobrança.',
+        );
+      }
+
+      if (!dto.acceptContract) {
+        throw new BadRequestException(
+          'É obrigatório aceitar o contrato de licenciamento antes de concluir a assinatura.',
+        );
+      }
     }
 
     // Verificação anti-bot Cloudflare Turnstile (fail-closed em produção)
@@ -264,9 +303,11 @@ export class PublicSignupService {
             slug: normalizedSlug,
             email,
             telefone: normalizedWhatsapp,
-            plano: Plano.GRATUITO,
-            statusAssinatura: StatusAssinatura.ATIVA,
-            limiteMembros: getDefaultStoredMemberLimit(Plano.GRATUITO),
+            plano: targetPlano,
+            statusAssinatura: isPaidPlan
+              ? StatusAssinatura.TRIAL
+              : StatusAssinatura.ATIVA,
+            limiteMembros: getDefaultStoredMemberLimit(targetPlano),
             ativo: true,
             origemCadastro: TenantOrigin.SELF_SERVICE,
             termsAcceptedAt: now,
@@ -361,6 +402,69 @@ export class PublicSignupService {
       this.mapUniqueConflict(error);
     }
 
+    let checkout: {
+      plano: Plano;
+      ciclo: BillingCycle;
+      subscriptionId: string | null;
+      invoiceUrl: string | null;
+      graceEndsAt: string;
+      error: string | null;
+    } | null = null;
+
+    if (isPaidPlan) {
+      const graceEndsAt = new Date(now.getTime() + GRACE_PERIOD_DAYS * 86_400_000);
+      try {
+        await this.billingService.upsertBillingProfile(
+          created.tenant.id,
+          created.adminUser.id,
+          {
+            document: dto.document!,
+            legalName: validatedLegalName,
+            billingEmail: email,
+            phone: normalizedWhatsapp,
+          },
+          ip,
+        );
+
+        const result = await this.billingService.startCheckout(
+          created.tenant.id,
+          created.adminUser.id,
+          {
+            plano: targetPlano,
+            ciclo: targetCiclo,
+            acceptContract: true,
+            contractVersion: dto.contractVersion,
+          },
+          ip,
+          userAgent,
+          { graceEndsAt },
+        );
+
+        checkout = {
+          plano: targetPlano,
+          ciclo: targetCiclo,
+          subscriptionId: result.subscriptionId,
+          invoiceUrl: result.invoiceUrl,
+          graceEndsAt: graceEndsAt.toISOString(),
+          error: null,
+        };
+      } catch (err) {
+        this.logger.warn(
+          `Falha ao iniciar checkout Asaas no signup do tenant ${created.tenant.id}: ${(err as Error).message}`,
+        );
+        checkout = {
+          plano: targetPlano,
+          ciclo: targetCiclo,
+          subscriptionId: null,
+          invoiceUrl: null,
+          graceEndsAt: graceEndsAt.toISOString(),
+          error:
+            (err as Error).message ||
+            'Não foi possível gerar a cobrança no Asaas agora. Acesse Configurações > Assinatura para concluir o pagamento.',
+        };
+      }
+    }
+
     const session = await this.authService.createSessionForUser(
       {
         ...created.adminUser,
@@ -382,8 +486,11 @@ export class PublicSignupService {
       .catch(() => undefined);
 
     return {
-      message: 'Igreja criada com sucesso! Bem-vindo à One Elo.',
+      message: isPaidPlan
+        ? 'Igreja criada com sucesso! Conclua o pagamento para manter seu plano ativo.'
+        : 'Igreja criada com sucesso! Bem-vindo à One Elo.',
       ...session,
+      checkout,
     };
   }
 }

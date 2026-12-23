@@ -1,6 +1,8 @@
+import { BillingCycle, Plano } from '@prisma/client';
 import {
   IsBoolean,
   IsEmail,
+  IsEnum,
   IsOptional,
   IsString,
   MaxLength,
@@ -8,6 +10,32 @@ import {
 } from 'class-validator';
 
 export class PublicSignupDto {
+  @IsOptional()
+  @IsEnum(Plano, { message: 'Plano inválido.' })
+  plano?: Plano;
+
+  @IsOptional()
+  @IsEnum(BillingCycle, { message: 'Ciclo de cobrança inválido.' })
+  ciclo?: BillingCycle;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  document?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(160)
+  legalName?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  acceptContract?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  contractVersion?: string;
   @IsString()
   @MinLength(2, { message: 'Informe o nome da igreja (mínimo 2 caracteres).' })
   @MaxLength(120)

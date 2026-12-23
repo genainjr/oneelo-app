@@ -1,6 +1,11 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import {
   AcaoAuditoria,
+  BillingCycle,
   FinanceRole,
   Plano,
   Prisma,
@@ -13,6 +18,7 @@ import {
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TurnstileService } from '../../common/security/turnstile.service';
 import { AuthService } from '../auth/auth.service';
+import { BillingService } from '../billing/billing.service';
 import { PublicSignupController } from './public-signup.controller';
 import { PublicSignupService } from './public-signup.service';
 
@@ -21,6 +27,7 @@ describe('PublicSignupService & PublicSignupController', () => {
   let prisma: any;
   let authService: any;
   let turnstileService: any;
+  let billingService: any;
 
   const validDto = {
     nomeIgreja: 'Igreja Esperança Viva',
@@ -74,16 +81,27 @@ describe('PublicSignupService & PublicSignupController', () => {
           },
         },
       }),
+      sendWelcomeEmail: jest.fn().mockResolvedValue(undefined),
     };
 
     turnstileService = {
       verifyToken: jest.fn().mockResolvedValue({ verified: true, bypassed: false }),
     };
 
+    billingService = {
+      isOnlineBillingEnabled: jest.fn().mockReturnValue(true),
+      upsertBillingProfile: jest.fn().mockResolvedValue({ id: 'bp_1' }),
+      startCheckout: jest.fn().mockResolvedValue({
+        subscriptionId: 'sub_1',
+        invoiceUrl: 'https://sandbox.asaas.com/i/123',
+      }),
+    };
+
     service = new PublicSignupService(
       prisma as unknown as PrismaService,
       authService as unknown as AuthService,
       turnstileService as unknown as TurnstileService,
+      billingService as unknown as BillingService,
     );
   });
 
@@ -280,6 +298,139 @@ describe('PublicSignupService & PublicSignupController', () => {
         expect.stringContaining('igreja-esperanca-viva'),
         expect.objectContaining({ httpOnly: false, path: '/' }),
       );
+    });
+
+    it('provisiona plano pago (BASICO) com TRIAL, 7 dias de carência e checkout Asaas (invoiceUrl)', async () => {
+      prisma.tenant.create.mockResolvedValue({
+        id: 'tenant-paid',
+        nome: 'Igreja Esperança Viva',
+        slug: 'igreja-esperanca-viva',
+        plano: Plano.BASICO,
+        limiteMembros: 200,
+        logoUrl: null,
+        logoKey: null,
+        pwaShortName: null,
+        pwaIconUrl: null,
+        pwaIconKey: null,
+        pwaUpdatedAt: null,
+        themePalette: null,
+        primaryColor: null,
+      });
+      prisma.membro.create.mockResolvedValue({ id: 'membro-paid' });
+      prisma.user.create.mockResolvedValue({
+        id: 'user-paid',
+        nome: 'Pastor Lucas Silva',
+        email: 'lucas@esperanca.org',
+        role: Role.ADMIN,
+        memberId: 'membro-paid',
+        onboardingCompletedAt: new Date(),
+        tenantId: 'tenant-paid',
+      });
+
+      const res = await service.registerChurch(
+        {
+          ...validDto,
+          plano: Plano.BASICO,
+          ciclo: BillingCycle.ANUAL,
+          document: '11222333000181',
+          legalName: 'Igreja Esperança Viva',
+          acceptContract: true,
+        },
+        '203.0.113.10',
+        'Mozilla/5.0',
+      );
+
+      expect(prisma.tenant.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            plano: Plano.BASICO,
+            statusAssinatura: StatusAssinatura.TRIAL,
+            limiteMembros: 200,
+          }),
+        }),
+      );
+      expect(billingService.upsertBillingProfile).toHaveBeenCalledWith(
+        'tenant-paid',
+        'user-paid',
+        expect.objectContaining({
+          document: '11222333000181',
+          legalName: 'Igreja Esperança Viva',
+          billingEmail: 'lucas@esperanca.org',
+        }),
+        '203.0.113.10',
+      );
+      expect(billingService.startCheckout).toHaveBeenCalledWith(
+        'tenant-paid',
+        'user-paid',
+        expect.objectContaining({
+          plano: Plano.BASICO,
+          ciclo: BillingCycle.ANUAL,
+          acceptContract: true,
+        }),
+        '203.0.113.10',
+        'Mozilla/5.0',
+        expect.objectContaining({
+          graceEndsAt: expect.any(Date),
+        }),
+      );
+      expect(res.checkout).toEqual(
+        expect.objectContaining({
+          plano: Plano.BASICO,
+          ciclo: BillingCycle.ANUAL,
+          subscriptionId: 'sub_1',
+          invoiceUrl: 'https://sandbox.asaas.com/i/123',
+          error: null,
+        }),
+      );
+    });
+
+    it('rejeita plano pago sem CPF/CNPJ válido, sem razão social ou sem aceite de contrato antes da transação', async () => {
+      await expect(
+        service.registerChurch({
+          ...validDto,
+          plano: Plano.PROFISSIONAL,
+          ciclo: BillingCycle.MENSAL,
+          document: '00000000000',
+          legalName: 'Igreja Teste',
+          acceptContract: true,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      await expect(
+        service.registerChurch({
+          ...validDto,
+          plano: Plano.BASICO,
+          ciclo: BillingCycle.MENSAL,
+          document: '11222333000181',
+          legalName: '',
+          acceptContract: true,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      await expect(
+        service.registerChurch({
+          ...validDto,
+          plano: Plano.BASICO,
+          ciclo: BillingCycle.MENSAL,
+          document: '11222333000181',
+          legalName: 'Igreja Teste',
+          acceptContract: false,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      billingService.isOnlineBillingEnabled.mockReturnValueOnce(false);
+      await expect(
+        service.registerChurch({
+          ...validDto,
+          plano: Plano.BASICO,
+          ciclo: BillingCycle.MENSAL,
+          document: '11222333000181',
+          legalName: 'Igreja Teste',
+          acceptContract: true,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(prisma.$transaction).not.toHaveBeenCalled();
     });
   });
 });

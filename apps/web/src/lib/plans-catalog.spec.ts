@@ -5,8 +5,11 @@ import {
   PLAN_COMPARISON_SECTIONS,
   PLAN_LABELS,
   buildCommercialWhatsappUrl,
+  buildSignupUrl,
   getDefaultPlanCapabilities,
   getPlanLabel,
+  normalizeSignupCycleParam,
+  normalizeSignupPlanParam,
 } from './plans-catalog';
 
 describe('plans-catalog (FT-025 + FT-027)', () => {
@@ -103,5 +106,28 @@ describe('plans-catalog (FT-025 + FT-027)', () => {
 
     assert.equal(buildCommercialWhatsappUrl({ whatsapp: null }), null);
     assert.equal(buildCommercialWhatsappUrl({ whatsapp: '123' }), null);
+  });
+
+  it('normaliza query params e monta URLs de /comecar para cada plano e ciclo (IMP-024)', () => {
+    assert.equal(normalizeSignupPlanParam('PRO'), 'PROFISSIONAL');
+    assert.equal(normalizeSignupPlanParam('PROFISSIONAL'), 'PROFISSIONAL');
+    assert.equal(normalizeSignupPlanParam('basico'), 'BASICO');
+    assert.equal(normalizeSignupPlanParam('essencial'), 'BASICO');
+    assert.equal(normalizeSignupPlanParam('desconhecido'), 'GRATUITO');
+    assert.equal(normalizeSignupPlanParam(undefined), 'GRATUITO');
+
+    assert.equal(normalizeSignupCycleParam('anual'), 'ANUAL');
+    assert.equal(normalizeSignupCycleParam('MENSAL'), 'MENSAL');
+    assert.equal(normalizeSignupCycleParam(undefined), 'MENSAL');
+
+    assert.equal(buildSignupUrl('GRATUITO', 'ANUAL'), '/comecar');
+    assert.equal(
+      buildSignupUrl('BASICO', 'MENSAL'),
+      '/comecar?plano=BASICO&ciclo=MENSAL',
+    );
+    assert.equal(
+      buildSignupUrl('PROFISSIONAL', 'ANUAL'),
+      '/comecar?plano=PRO&ciclo=ANUAL',
+    );
   });
 });

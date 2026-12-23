@@ -6,17 +6,32 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  CreditCard,
+  ExternalLink,
   Eye,
   EyeOff,
+  FileCheck2,
   Info,
   Loader2,
+  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import { api, HttpError } from '@/lib/api';
+import {
+  SUBSCRIPTION_CONTRACT_VERSION,
+  formatBillingDate,
+  formatCurrencyBrl,
+  formatDocumentMask,
+  getCyclePriceFromCatalog,
+  isValidCpfOrCnpj,
+  normalizeDocument,
+} from '@/lib/billing-utils';
+import { PLAN_CATALOG, getPlanLabel } from '@/lib/plans-catalog';
 import { saveCachedTenantPwa } from '@/lib/pwa-branding';
 import { InternationalPhoneInput } from '@/components/app/international-phone-input';
+import { cn } from '@/lib/utils';
 import { TurnstileWidget } from './turnstile-widget';
-import type { AuthUser } from '@/types';
+import type { AuthUser, BillingCycle, Plano } from '@/types';
 
 const TERMS_VERSION = '2026-11-30';
 
@@ -31,13 +46,25 @@ interface SignupConfigResponse {
   turnstileSiteKey: string | null;
 }
 
+interface SignupCheckoutInfo {
+  plano: Plano;
+  ciclo: BillingCycle;
+  subscriptionId: string | null;
+  invoiceUrl: string | null;
+  graceEndsAt: string;
+  error: string | null;
+}
+
 interface SignupResponse {
   message: string;
   user: AuthUser;
+  checkout?: SignupCheckoutInfo | null;
 }
 
 export interface ChurchSignupFormProps {
   initialTurnstileSiteKey?: string;
+  initialPlan?: Plano;
+  initialCycle?: BillingCycle;
 }
 
 function slugifyChurchName(raw: string): string {
@@ -54,7 +81,13 @@ function slugifyChurchName(raw: string): string {
 
 export function ChurchSignupForm({
   initialTurnstileSiteKey,
+  initialPlan = 'GRATUITO',
+  initialCycle = 'MENSAL',
 }: ChurchSignupFormProps = {}) {
+  const [selectedPlan, setSelectedPlan] = useState<Plano>(initialPlan);
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(initialCycle);
+  const isPaidPlan = selectedPlan !== 'GRATUITO';
+
   const [resolvedSiteKey, setResolvedSiteKey] = useState(
     () =>
       initialTurnstileSiteKey?.trim() ||
@@ -84,12 +117,19 @@ export function ChurchSignupForm({
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [acceptTerms, setAcceptTerms] = useState(false);
+  const [document, setDocument] = useState('');
+  const [legalName, setLegalName] = useState('');
+  const [legalNameEditedManually, setLegalNameEditedManually] = useState(false);
+  const [acceptContract, setAcceptContract] = useState(false);
   const [website, setWebsite] = useState(''); // Honeypot
 
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   const [submitting, setSubmitting] = useState(false);
+  const [checkoutResult, setCheckoutResult] = useState<
+    (SignupCheckoutInfo & { churchName: string }) | null
+  >(null);
   const [error, setError] = useState<{
     message: string;
     isConflict?: boolean;
@@ -178,6 +218,9 @@ export function ChurchSignupForm({
         setSlugReason(null);
       }
     }
+    if (!legalNameEditedManually) {
+      setLegalName(value);
+    }
   }
 
   function handleSlugChange(value: string) {
@@ -196,6 +239,12 @@ export function ChurchSignupForm({
   const normalizedSlugPreview = slugifyChurchName(slug);
   const passwordsMismatch =
     confirmarSenha.length > 0 && senha !== confirmarSenha;
+  const documentDigits = normalizeDocument(document);
+  const documentInvalid =
+    isPaidPlan && documentDigits.length > 0 && !isValidCpfOrCnpj(documentDigits);
+  const selectedCyclePrice = isPaidPlan
+    ? getCyclePriceFromCatalog(selectedPlan, selectedCycle)
+    : 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -208,6 +257,27 @@ export function ChurchSignupForm({
     if (senha !== confirmarSenha) {
       setError({ message: 'As senhas informadas não coincidem.' });
       return;
+    }
+    if (isPaidPlan) {
+      if (!isValidCpfOrCnpj(documentDigits)) {
+        setError({
+          message: 'Informe um CPF ou CNPJ válido para faturamento no Asaas.',
+        });
+        return;
+      }
+      if (legalName.trim().length < 2) {
+        setError({
+          message: 'Informe a Razão Social ou Nome Completo para cobrança.',
+        });
+        return;
+      }
+      if (!acceptContract) {
+        setError({
+          message:
+            'Aceite o contrato eletrônico de licenciamento para contratar o plano pago.',
+        });
+        return;
+      }
     }
     if (!acceptTerms) {
       setError({
@@ -233,6 +303,16 @@ export function ChurchSignupForm({
     setSubmitting(true);
     try {
       const res = await api.post<SignupResponse>('/api/public/signup', {
+        plano: selectedPlan,
+        ...(isPaidPlan
+          ? {
+              ciclo: selectedCycle,
+              document: documentDigits,
+              legalName: legalName.trim(),
+              acceptContract: true,
+              contractVersion: SUBSCRIPTION_CONTRACT_VERSION,
+            }
+          : {}),
         nomeIgreja: nomeIgreja.trim(),
         slug: normalizedSlugPreview,
         nome: nome.trim(),
@@ -249,6 +329,15 @@ export function ChurchSignupForm({
       if (res.user?.tenant) {
         saveCachedTenantPwa(res.user.tenant);
       }
+
+      if (res.checkout) {
+        setCheckoutResult({
+          ...res.checkout,
+          churchName: res.user?.tenant?.nome || nomeIgreja.trim(),
+        });
+        return;
+      }
+
       window.location.href = '/dashboard';
     } catch (err) {
       if (turnstileEnabled) {
@@ -284,8 +373,157 @@ export function ChurchSignupForm({
     }
   }
 
+  if (checkoutResult) {
+    const planName = getPlanLabel(checkoutResult.plano);
+    const cycleLabel = checkoutResult.ciclo === 'ANUAL' ? 'Anual' : 'Mensal';
+    const graceDateLabel = formatBillingDate(checkoutResult.graceEndsAt);
+
+    return (
+      <div className="space-y-5">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+                Ambiente criado e autenticado
+              </p>
+              <h2 className="text-lg font-extrabold text-slate-950">
+                {checkoutResult.churchName} já está no plano {planName} ({cycleLabel})
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-700">
+                Liberamos acesso imediato com <strong>7 dias de carência</strong> (até{' '}
+                <strong>{graceDateLabel}</strong>). Conclua o pagamento da primeira fatura
+                via PIX, Boleto ou Cartão para confirmar sua assinatura.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {checkoutResult.invoiceUrl ? (
+          <a
+            href={checkoutResult.invoiceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f2f73] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-900/15 transition hover:bg-blue-700"
+          >
+            <CreditCard className="h-4 w-4" />
+            Pagar agora no Asaas (PIX, Boleto ou Cartão)
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            <p className="font-semibold">
+              Sua igreja já foi criada e está liberada na carência inicial.
+            </p>
+            <p className="mt-1 leading-relaxed">
+              {checkoutResult.error ||
+                'Não foi possível abrir o link de cobrança agora. Acesse Configurações > Assinatura no painel para gerar a fatura.'}
+            </p>
+          </div>
+        )}
+
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <Link
+            href="/configuracoes/assinatura"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-blue-300 hover:text-[#0f2f73]"
+          >
+            Ver Assinatura e Faturas
+          </Link>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
+          >
+            Acessar Painel da Igreja
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {/* Seletor de Plano e Ciclo */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Plano escolhido
+          </span>
+          {isPaidPlan && (
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setSelectedCycle('MENSAL')}
+                className={cn(
+                  'rounded-lg px-2.5 py-1 transition',
+                  selectedCycle === 'MENSAL'
+                    ? 'bg-[#0f2f73] text-white'
+                    : 'text-slate-600 hover:text-slate-900',
+                )}
+              >
+                Mensal
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedCycle('ANUAL')}
+                className={cn(
+                  'rounded-lg px-2.5 py-1 transition',
+                  selectedCycle === 'ANUAL'
+                    ? 'bg-[#0f2f73] text-white'
+                    : 'text-slate-600 hover:text-slate-900',
+                )}
+              >
+                Anual (~17% off)
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2">
+          {PLAN_CATALOG.map((plan) => {
+            const active = selectedPlan === plan.id;
+            const unitPrice =
+              plan.id === 'GRATUITO'
+                ? 0
+                : selectedCycle === 'ANUAL'
+                  ? plan.annualMonthlyPrice
+                  : plan.monthlyPrice;
+
+            return (
+              <button
+                key={plan.id}
+                type="button"
+                onClick={() => setSelectedPlan(plan.id)}
+                className={cn(
+                  'rounded-xl border px-2.5 py-2 text-left transition',
+                  active
+                    ? 'border-[#0f2f73] bg-white ring-2 ring-[#0f2f73]/15'
+                    : 'border-slate-200 bg-white/70 hover:border-blue-200',
+                )}
+              >
+                <span className="block text-xs font-extrabold text-slate-900">
+                  {plan.name}
+                </span>
+                <span className="mt-0.5 block text-[11px] font-semibold text-[#0f2f73]">
+                  {unitPrice === 0 ? 'R$ 0/mês' : `R$ ${unitPrice}/mês`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {isPaidPlan && (
+          <p className="text-[11px] text-slate-600">
+            Total na fatura:{' '}
+            <strong className="text-slate-900">
+              {formatCurrencyBrl(selectedCyclePrice)}
+              {selectedCycle === 'ANUAL' ? '/ano' : '/mês'}
+            </strong>{' '}
+            · Liberação imediata com 7 dias de carência para pagamento no Asaas.
+          </p>
+        )}
+      </div>
+
       {hasActiveSession && (
         <div className="flex items-start gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-xs text-blue-900">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
@@ -504,6 +742,92 @@ export function ChurchSignupForm({
         </div>
       </div>
 
+      {/* Dados de Cobrança e Contrato (apenas planos pagos) */}
+      {isPaidPlan && (
+        <div className="space-y-4 rounded-2xl border border-blue-200 bg-blue-50/40 p-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#0f2f73]" />
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0f2f73]">
+              Dados de Cobrança e Contrato ({getPlanLabel(selectedPlan)})
+            </p>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="signup-billing-document"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                CPF ou CNPJ *
+              </label>
+              <input
+                id="signup-billing-document"
+                type="text"
+                inputMode="numeric"
+                required={isPaidPlan}
+                value={document}
+                onChange={(e) => setDocument(formatDocumentMask(e.target.value))}
+                placeholder="000.000.000-00 ou 00.000.000/0001-00"
+                className={cn(
+                  'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2',
+                  documentInvalid
+                    ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20'
+                    : 'border-slate-300 focus:border-blue-600 focus:ring-blue-600/20',
+                )}
+              />
+              {documentInvalid && (
+                <p className="mt-1 text-xs font-medium text-rose-600">
+                  Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="signup-billing-legal-name"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              >
+                Razão Social / Nome Completo *
+              </label>
+              <input
+                id="signup-billing-legal-name"
+                type="text"
+                required={isPaidPlan}
+                value={legalName}
+                onChange={(e) => {
+                  setLegalNameEditedManually(true);
+                  setLegalName(e.target.value);
+                }}
+                placeholder="Nome jurídico da igreja ou responsável"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2.5 rounded-xl border border-blue-200/80 bg-white p-3 text-xs text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={acceptContract}
+              onChange={(e) => setAcceptContract(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+            />
+            <span className="leading-relaxed">
+              <FileCheck2 className="mr-1 inline h-3.5 w-3.5 text-[#0f2f73]" />
+              Li e aceito o{' '}
+              <Link
+                href="/terms"
+                target="_blank"
+                className="font-semibold text-blue-700 underline"
+              >
+                Contrato de Licenciamento SaaS One Elo
+              </Link>{' '}
+              (versão {SUBSCRIPTION_CONTRACT_VERSION}), ciente da cobrança via Asaas e da
+              carência inicial de 7 dias.
+            </span>
+          </label>
+        </div>
+      )}
+
       {/* Aceite LGPD */}
       <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-600 cursor-pointer">
         <input
@@ -592,18 +916,24 @@ export function ChurchSignupForm({
           submitting ||
           slugStatus === 'unavailable' ||
           passwordsMismatch ||
-          !acceptTerms
+          documentInvalid ||
+          !acceptTerms ||
+          (isPaidPlan && !acceptContract)
         }
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#0f2f73] px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-blue-900/15 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {submitting ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
-            Criando ambiente da sua igreja...
+            {isPaidPlan
+              ? 'Criando igreja e gerando cobrança...'
+              : 'Criando ambiente da sua igreja...'}
           </>
         ) : (
           <>
-            Criar Igreja Grátis Agora
+            {isPaidPlan
+              ? `Criar Igreja e Ir para Pagamento (${getPlanLabel(selectedPlan)})`
+              : 'Criar Igreja Grátis Agora'}
             <ArrowRight className="h-4 w-4" />
           </>
         )}

@@ -654,6 +654,9 @@ export class BillingService {
     },
     ip?: string,
     userAgent?: string,
+    options?: {
+      graceEndsAt?: Date;
+    },
   ) {
     this.assertOnlineEnabled();
 
@@ -745,6 +748,7 @@ export class BillingService {
         billingCycle: dto.ciclo,
         status: SubscriptionStatus.PENDING_PAYMENT,
         nextDueDate: firstPayment?.dueDate ?? new Date(),
+        graceEndsAt: options?.graceEndsAt ?? null,
       },
       update: {
         provider: BillingProviderType.ASAAS,
@@ -756,7 +760,7 @@ export class BillingService {
         cancelAtPeriodEnd: false,
         canceledAt: null,
         overdueSince: null,
-        graceEndsAt: null,
+        graceEndsAt: options?.graceEndsAt ?? null,
         scheduledPlano: null,
         scheduledCycle: null,
       },
