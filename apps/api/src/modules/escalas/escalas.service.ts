@@ -2331,4 +2331,99 @@ export class EscalasService {
 
     return true;
   }
+
+  async executarAgendamentoExportacaoAgora(tenantId: string) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        id: true,
+        autoExportSemanalAtivo: true,
+        autoExportMensalAtivo: true,
+      },
+    });
+
+    if (!tenant) {
+      throw new NotFoundException('Igreja não encontrada.');
+    }
+
+    if (!tenant.autoExportSemanalAtivo && !tenant.autoExportMensalAtivo) {
+      throw new BadRequestException(
+        'Ative ao menos um modo de exportação (Semanal PNG ou Mensal PDF) antes de executar.',
+      );
+    }
+
+    const now = new Date();
+    const spFormatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Sao_Paulo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const [yearStr, monthStr] = spFormatter.format(now).split('-');
+    const ano = Number(yearStr);
+    const mes = Number(monthStr);
+
+    const escalas = await this.prisma.client.escala.findMany({
+      where: {
+        tenantId,
+        mes,
+        ano,
+        dias: { some: {} },
+        ministerio: { usaEscalas: true },
+      },
+      select: { ministerioId: true },
+      distinct: ['ministerioId'],
+    });
+
+    let enqueuedJobs = 0;
+
+    for (const escala of escalas) {
+      if (tenant.autoExportSemanalAtivo) {
+        await this.prisma.client.documentJob.create({
+          data: {
+            tenantId,
+            tipoDocumento: TipoDocumento.ESCALA_PNG,
+            formato: FormatoDocumento.PNG,
+            status: StatusDocumentJob.PENDING,
+            parametros: {
+              mes,
+              ano,
+              ministerioId: escala.ministerioId,
+              autoExport: true,
+              modo: 'SEMANAL',
+              notificacaoImediata: true,
+              notificadoEm: null,
+            },
+          },
+        });
+        enqueuedJobs += 1;
+      }
+
+      if (tenant.autoExportMensalAtivo) {
+        await this.prisma.client.documentJob.create({
+          data: {
+            tenantId,
+            tipoDocumento: TipoDocumento.ESCALA_PDF,
+            formato: FormatoDocumento.PDF,
+            status: StatusDocumentJob.PENDING,
+            parametros: {
+              mes,
+              ano,
+              ministerioId: escala.ministerioId,
+              autoExport: true,
+              modo: 'MENSAL',
+              notificacaoImediata: true,
+              notificadoEm: null,
+            },
+          },
+        });
+        enqueuedJobs += 1;
+      }
+    }
+
+    return {
+      enqueuedJobs,
+      ministeriosCount: escalas.length,
+    };
+  }
 }

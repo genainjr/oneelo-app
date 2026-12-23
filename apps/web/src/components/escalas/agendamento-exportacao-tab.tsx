@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CalendarClock, CheckCircle2, FileImage, FileText, Loader2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2, FileImage, FileText, Loader2, Play } from 'lucide-react';
 import { api } from '@/lib/api';
 
 type AgendamentoConfig = {
@@ -32,6 +32,9 @@ export function AgendamentoExportacaoTab() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [runningNow, setRunningNow] = useState(false);
+  const [runFeedback, setRunFeedback] = useState<string | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -83,6 +86,24 @@ export function AgendamentoExportacaoTab() {
       setSaved(true);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleRunNow() {
+    setRunningNow(true);
+    setRunFeedback(null);
+    setRunError(null);
+    try {
+      const res = await api.post<{ enqueuedJobs: number; ministeriosCount: number }>(
+        '/api/escalas/agendamento-exportacao/executar-agora',
+      );
+      setRunFeedback(
+        `${res.enqueuedJobs} arquivo(s) enfileirado(s) para ${res.ministeriosCount} ministério(s). Os líderes serão notificados assim que concluídos.`,
+      );
+    } catch (err: any) {
+      setRunError(err?.message || 'Não foi possível disparar a geração agora.');
+    } finally {
+      setRunningNow(false);
     }
   }
 
@@ -245,6 +266,24 @@ export function AgendamentoExportacaoTab() {
               Agendamento salvo
             </span>
           )}
+          {runFeedback && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+              <CheckCircle2 className="h-4 w-4" />
+              {runFeedback}
+            </span>
+          )}
+          {runError && (
+            <span className="text-xs font-medium text-red-600">{runError}</span>
+          )}
+          <button
+            type="button"
+            disabled={runningNow || saving || (!semanalAtivo && !mensalAtivo)}
+            onClick={handleRunNow}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {runningNow ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+            Gerar e notificar agora
+          </button>
           <button
             type="button"
             disabled={!hasChanges || saving}
