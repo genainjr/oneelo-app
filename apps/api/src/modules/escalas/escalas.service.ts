@@ -2203,7 +2203,6 @@ export class EscalasService implements OnModuleInit {
     const tenants = await this.prisma.tenant.findMany({
       where: {
         ativo: true,
-        usaEscalas: true,
         OR: [
           { autoExportSemanalAtivo: true },
           { autoExportMensalAtivo: true },
