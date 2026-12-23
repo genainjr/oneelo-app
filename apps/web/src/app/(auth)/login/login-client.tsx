@@ -11,6 +11,7 @@ import {
   type BeforeInstallPromptEvent,
   getIosInstallInstruction,
   isIOSDevice,
+  isStandaloneMode,
 } from '@/lib/pwa-install';
 import {
   canUseCachedTenantOnLogin,
@@ -87,10 +88,11 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
   const [showIosInstallTip, setShowIosInstallTip] = useState(false);
 
   const isStandalonePwa = isHydrated && isStandalonePwaContext(sourceParam);
+  const isRealStandalone = isHydrated && isStandaloneMode();
   const isIos = isHydrated && isIOSDevice();
   const canInstallApp =
     isHydrated &&
-    !isStandalonePwa &&
+    !isRealStandalone &&
     !isAppInstalled &&
     (deferredInstallPrompt !== null || isIos);
 
