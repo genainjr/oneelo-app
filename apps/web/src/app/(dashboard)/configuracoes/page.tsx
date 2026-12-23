@@ -113,6 +113,16 @@ export default function ConfiguracoesPage() {
   const [churchSaving, setChurchSaving] = useState(false);
   const [churchError, setChurchError] = useState("");
   const [churchSuccess, setChurchSuccess] = useState("");
+  const [churchInitialSnapshot, setChurchInitialSnapshot] = useState({
+    nome: "",
+    presidenteNome: "",
+    email: "",
+    phone: "",
+    document: "",
+    address: "",
+    legalRepName: "",
+    legalRepCpf: "",
+  });
   const auditLogsTopRef = useRef<HTMLElement | null>(null);
 
   const [userPage, setUserPage] = useState(1);
@@ -241,6 +251,16 @@ export default function ConfiguracoesPage() {
         setShellUser(nextUser);
         saveCachedTenantPwa(nextUser.tenant);
       }
+      setChurchInitialSnapshot({
+        nome: churchNome.trim(),
+        presidenteNome: churchPresidenteNome.trim(),
+        email: churchEmail.trim(),
+        phone: churchPhone.trim(),
+        document: churchDocument.trim(),
+        address: churchAddress.trim(),
+        legalRepName: churchLegalRepName.trim(),
+        legalRepCpf: churchLegalRepCpf.trim(),
+      });
       setChurchSuccess("Dados da igreja atualizados com sucesso.");
     } catch (err: unknown) {
       setChurchError(
@@ -253,10 +273,21 @@ export default function ConfiguracoesPage() {
 
   useEffect(() => {
     if (!currentUser?.tenant) return;
-    setChurchNome(currentUser.tenant.nome || "");
-    setChurchPresidenteNome(currentUser.tenant.presidenteNome || "");
-    setChurchEmail((prev) => prev || currentUser.tenant?.email || "");
-    setChurchPhone((prev) => prev || currentUser.tenant?.telefone || "");
+    const nome = currentUser.tenant.nome || "";
+    const presidenteNome = currentUser.tenant.presidenteNome || "";
+    const email = currentUser.tenant.email || "";
+    const phone = currentUser.tenant.telefone || "";
+    setChurchNome(nome);
+    setChurchPresidenteNome(presidenteNome);
+    setChurchEmail((prev) => prev || email);
+    setChurchPhone((prev) => prev || phone);
+    setChurchInitialSnapshot((prev) => ({
+      ...prev,
+      nome: nome.trim(),
+      presidenteNome: presidenteNome.trim(),
+      email: (prev.email || email).trim(),
+      phone: (prev.phone || phone).trim(),
+    }));
   }, [currentUser?.tenant]);
 
   useEffect(() => {
@@ -289,6 +320,17 @@ export default function ConfiguracoesPage() {
         if (profile.phone) {
           setChurchPhone((prev) => prev || profile.phone || "");
         }
+        setChurchInitialSnapshot((prev) => ({
+          ...prev,
+          document: profile.document ? formatDocumentMask(profile.document).trim() : prev.document,
+          address: (profile.address || prev.address).trim(),
+          legalRepName: (profile.legalRepresentativeName || prev.legalRepName).trim(),
+          legalRepCpf: profile.legalRepresentativeCpf
+            ? formatDocumentMask(profile.legalRepresentativeCpf).trim()
+            : prev.legalRepCpf,
+          email: (prev.email || profile.billingEmail || "").trim(),
+          phone: (prev.phone || profile.phone || "").trim(),
+        }));
       })
       .catch(() => {
         // Perfil de faturamento opcional
@@ -1322,8 +1364,18 @@ export default function ConfiguracoesPage() {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={churchSaving}
-                  className="inline-flex items-center justify-center rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-brand-foreground shadow-xs transition hover:opacity-95 disabled:opacity-60"
+                  disabled={
+                    churchSaving ||
+                    (churchNome.trim() === churchInitialSnapshot.nome &&
+                      churchPresidenteNome.trim() === churchInitialSnapshot.presidenteNome &&
+                      churchEmail.trim() === churchInitialSnapshot.email &&
+                      churchPhone.trim() === churchInitialSnapshot.phone &&
+                      churchDocument.trim() === churchInitialSnapshot.document &&
+                      churchAddress.trim() === churchInitialSnapshot.address &&
+                      churchLegalRepName.trim() === churchInitialSnapshot.legalRepName &&
+                      churchLegalRepCpf.trim() === churchInitialSnapshot.legalRepCpf)
+                  }
+                  className="inline-flex items-center justify-center rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-brand-foreground shadow-xs transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {churchSaving ? "Salvando..." : "Salvar dados da igreja"}
                 </button>
