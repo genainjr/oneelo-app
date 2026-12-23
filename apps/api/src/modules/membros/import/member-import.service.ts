@@ -20,6 +20,9 @@ import {
   CampoAlteradoDto,
   ConfirmImportDto,
   ConfirmImportResultDto,
+  EstrategiaDuplicidade,
+  ImportHistoryItemDto,
+  ImportHistoryResponseDto,
   ImportMemberRowData,
   ImportPreviewResponseDto,
 } from '../dto/import-membros.dto';
@@ -894,7 +897,7 @@ export class MemberImportService {
     userId: string,
     dto: ConfirmImportDto,
   ): Promise<ConfirmImportResultDto> {
-    const { estrategiaDuplicados, membros } = dto;
+    const { estrategiaDuplicados, fileName, membros } = dto;
 
     if (!Array.isArray(membros) || membros.length === 0) {
       throw new BadRequestException('Nenhum membro fornecido para confirmação.');
@@ -929,6 +932,8 @@ export class MemberImportService {
       estrategiaDuplicados === 'SKIP'
         ? membros.filter((m) => m.statusLinha === 'DUPLICADO')
         : [];
+    const errorCount = membros.filter((m) => m.statusLinha === 'ERRO').length;
+    const normalizedFileName = fileName?.trim() || null;
 
     if (!canAddMembersCount(tenant, totalAtivos, toCreate.length)) {
       const effectiveLimit = getEffectiveMemberLimit(tenant)!;
@@ -939,6 +944,13 @@ export class MemberImportService {
         currentPlan: tenant.plano,
       });
     }
+
+    const actor = userId
+      ? await this.prisma.user?.findUnique({
+          where: { id: userId },
+          select: { nome: true, email: true },
+        })
+      : null;
 
     let inseridos = 0;
     let atualizados = 0;
@@ -1001,6 +1013,16 @@ export class MemberImportService {
       }
 
       // 3. Registra auditoria
+      const summaryMetadata = {
+        fileName: normalizedFileName,
+        estrategia: estrategiaDuplicados,
+        totalRows: membros.length,
+        importedCount: inseridos,
+        updatedCount: atualizados,
+        skippedCount: toSkip.length,
+        errorCount,
+      };
+
       await tx.auditLog.create({
         data: {
           tenantId,
@@ -1008,13 +1030,22 @@ export class MemberImportService {
           entidade: 'MEMBRO',
           entidadeId: 'import-batch',
           acao: AcaoAuditoria.CRIAR,
+          category: 'MEMBERS',
+          description: normalizedFileName
+            ? `Importação de planilha (${normalizedFileName}): ${inseridos} inseridos, ${atualizados} atualizados`
+            : `Importação de planilha: ${inseridos} inseridos, ${atualizados} atualizados`,
+          actorName: actor?.nome ?? null,
+          actorEmail: actor?.email ?? null,
+          metadata: summaryMetadata,
           payloadAfter: {
             tipo: 'IMPORTACAO_PLANILHA',
+            fileName: normalizedFileName,
             estrategia: estrategiaDuplicados,
             totalProcessados: membros.length,
             inseridos,
             atualizados,
             pulados: toSkip.length,
+            errorCount,
           },
         },
       });
@@ -1029,6 +1060,90 @@ export class MemberImportService {
       inseridos,
       atualizados,
       pulados: toSkip.length,
+    };
+  }
+
+  /**
+   * Lista o histórico paginado de importações de planilha do tenant
+   */
+  async listImportHistory(
+    tenantId: string,
+    page = 1,
+    limit = 10,
+  ): Promise<ImportHistoryResponseDto> {
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(50, Math.max(1, limit));
+    const where = {
+      tenantId,
+      entidade: 'MEMBRO',
+      entidadeId: 'import-batch',
+    };
+
+    const [rows, total] = await Promise.all([
+      this.prisma.client.auditLog.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip: (safePage - 1) * safeLimit,
+        take: safeLimit,
+        include: {
+          user: {
+            select: {
+              id: true,
+              nome: true,
+              email: true,
+            },
+          },
+        },
+      }),
+      this.prisma.client.auditLog.count({ where }),
+    ]);
+
+    const toNumber = (value: unknown): number =>
+      typeof value === 'number' && Number.isFinite(value) ? value : 0;
+
+    const items: ImportHistoryItemDto[] = rows.map((row) => {
+      const meta =
+        row.metadata && typeof row.metadata === 'object' && !Array.isArray(row.metadata)
+          ? (row.metadata as Record<string, unknown>)
+          : {};
+      const payload =
+        row.payloadAfter &&
+        typeof row.payloadAfter === 'object' &&
+        !Array.isArray(row.payloadAfter)
+          ? (row.payloadAfter as Record<string, unknown>)
+          : {};
+
+      const rawStrategy = meta.estrategia ?? payload.estrategia;
+      const strategy: EstrategiaDuplicidade | null =
+        rawStrategy === 'SKIP' || rawStrategy === 'UPDATE' ? rawStrategy : null;
+
+      const rawFileName = meta.fileName ?? payload.fileName;
+      const fileName =
+        typeof rawFileName === 'string' && rawFileName.trim().length > 0
+          ? rawFileName.trim()
+          : null;
+
+      return {
+        id: row.id,
+        fileName,
+        strategy,
+        totalRows: toNumber(meta.totalRows ?? payload.totalProcessados),
+        importedCount: toNumber(meta.importedCount ?? payload.inseridos),
+        updatedCount: toNumber(meta.updatedCount ?? payload.atualizados),
+        skippedCount: toNumber(meta.skippedCount ?? payload.pulados),
+        errorCount: toNumber(meta.errorCount ?? payload.errorCount),
+        createdByUserName:
+          row.actorName || row.user?.nome || row.actorEmail || row.user?.email || null,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+
+    return {
+      items,
+      total,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
     };
   }
 }
