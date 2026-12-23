@@ -4,9 +4,13 @@ import { useState, useEffect, useSyncExternalStore, FormEvent, Suspense } from '
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, LogIn, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Loader2, LogIn, Smartphone, UserPlus, X } from 'lucide-react';
 import { api, HttpError } from '@/lib/api';
 import { getPostLoginTarget, isSafeAppRedirect } from '@/lib/auth-redirect';
+import {
+  type BeforeInstallPromptEvent,
+  isSafariOnIOS,
+} from '@/lib/pwa-install';
 import {
   canUseCachedTenantOnLogin,
   clearCachedTenantPwa,
@@ -75,8 +79,54 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
     slug: string;
     church: PublicTenantInfo;
   } | null>(null);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(false);
+  const [showIosInstallTip, setShowIosInstallTip] = useState(false);
 
   const isStandalonePwa = isHydrated && isStandalonePwaContext(sourceParam);
+  const isIosSafari = isHydrated && isSafariOnIOS();
+  const canInstallApp =
+    isHydrated &&
+    !isStandalonePwa &&
+    !isAppInstalled &&
+    (deferredInstallPrompt !== null || isIosSafari);
+
+  useEffect(() => {
+    function handleBeforeInstallPrompt(event: Event) {
+      event.preventDefault();
+      setDeferredInstallPrompt(event as BeforeInstallPromptEvent);
+    }
+
+    function handleAppInstalled() {
+      setDeferredInstallPrompt(null);
+      setIsAppInstalled(true);
+      setShowIosInstallTip(false);
+    }
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  async function handleInstallAppClick() {
+    if (deferredInstallPrompt) {
+      await deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsAppInstalled(true);
+      }
+      setDeferredInstallPrompt(null);
+      return;
+    }
+
+    if (isIosSafari) {
+      setShowIosInstallTip((prev) => !prev);
+    }
+  }
   const allowCachedFallback =
     isHydrated &&
     canUseCachedTenantOnLogin({
@@ -515,6 +565,48 @@ function LoginForm({ initialChurch = null, churchSlug = null }: LoginClientProps
           )
         )}
       </div>
+
+      {canInstallApp && (
+        <div className="mt-4 flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={handleInstallAppClick}
+            className={
+              isChurchBranded
+                ? 'inline-flex items-center gap-1.5 rounded-full border border-zinc-800 bg-zinc-900/70 px-3.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-accent-ring)]'
+                : 'inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-2xs transition hover:border-slate-300 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600'
+            }
+          >
+            <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Instalar aplicativo</span>
+          </button>
+
+          {showIosInstallTip && (
+            <div
+              role="status"
+              className={
+                isChurchBranded
+                  ? 'flex w-full items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/95 px-3.5 py-2.5 text-xs text-zinc-200 shadow-lg'
+                  : 'flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-700 shadow-sm'
+              }
+            >
+              <span>Toque em Compartilhar → Adicionar à Tela de Início</span>
+              <button
+                type="button"
+                onClick={() => setShowIosInstallTip(false)}
+                aria-label="Fechar dica de instalação"
+                className={
+                  isChurchBranded
+                    ? 'rounded-md p-1 text-zinc-400 transition hover:text-white'
+                    : 'rounded-md p-1 text-slate-400 transition hover:text-slate-700'
+                }
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {isChurchBranded ? (
         <p className="mt-6 text-center text-xs text-zinc-500">
