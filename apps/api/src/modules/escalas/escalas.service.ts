@@ -2318,7 +2318,7 @@ export class EscalasService implements OnModuleInit {
     }
 
     if (enqueuedJobs > 0) {
-      this.documentWorkerService?.processNextJob().catch(() => undefined);
+      this.documentWorkerService?.pollAndProcess().catch(() => undefined);
     }
 
     return {
@@ -2466,7 +2466,7 @@ export class EscalasService implements OnModuleInit {
     }
 
     if (enqueuedJobs > 0) {
-      this.documentWorkerService?.processNextJob().catch(() => undefined);
+      this.documentWorkerService?.pollAndProcess().catch(() => undefined);
     }
 
     return {
