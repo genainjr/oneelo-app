@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { downloadFile } from "@/hooks/use-document-share";
 
 export interface PixTelaoExportData {
   churchName: string;
@@ -93,8 +94,53 @@ export function wrapCanvasText(
   return lines;
 }
 
+interface RgbColor {
+  r: number;
+  g: number;
+  b: number;
+}
+
+function parseColorToRgb(color: string, fallback: RgbColor = { r: 29, g: 78, b: 216 }): RgbColor {
+  const trimmed = color.trim();
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trimmed);
+  if (hexMatch) {
+    const hex = hexMatch[1];
+    if (hex.length === 3) {
+      return {
+        r: parseInt(hex[0] + hex[0], 16),
+        g: parseInt(hex[1] + hex[1], 16),
+        b: parseInt(hex[2] + hex[2], 16),
+      };
+    }
+    return {
+      r: parseInt(hex.slice(0, 2), 16),
+      g: parseInt(hex.slice(2, 4), 16),
+      b: parseInt(hex.slice(4, 6), 16),
+    };
+  }
+
+  const rgbMatch = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(trimmed);
+  if (rgbMatch) {
+    return {
+      r: Math.min(255, Math.max(0, Number(rgbMatch[1]))),
+      g: Math.min(255, Math.max(0, Number(rgbMatch[2]))),
+      b: Math.min(255, Math.max(0, Number(rgbMatch[3]))),
+    };
+  }
+
+  return fallback;
+}
+
+function mixRgb(a: RgbColor, b: RgbColor, weightA: number, alpha = 1): string {
+  const r = Math.round(a.r * weightA + b.r * (1 - weightA));
+  const g = Math.round(a.g * weightA + b.g * (1 - weightA));
+  const bl = Math.round(a.b * weightA + b.b * (1 - weightA));
+  return alpha < 1 ? `rgba(${r}, ${g}, ${bl}, ${alpha})` : `rgb(${r}, ${g}, ${bl})`;
+}
+
 function resolveTelaoThemeColors(): {
   brandColor: string;
+  brandRgb: RgbColor;
   brandForeground: string;
   fontFamily: string;
 } {
@@ -106,7 +152,12 @@ function resolveTelaoThemeColors(): {
   const fontFamily =
     bodyStyles.fontFamily || "system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif";
 
-  return { brandColor, brandForeground, fontFamily };
+  return {
+    brandColor,
+    brandRgb: parseColorToRgb(brandColor),
+    brandForeground,
+    fontFamily,
+  };
 }
 
 function drawCoverRoundedImage(
@@ -143,9 +194,9 @@ function drawCoverRoundedImage(
   ctx.stroke();
 }
 
-export async function renderPixTelaoPngDataUrl(
+export async function renderPixTelaoPngCanvas(
   data: PixTelaoExportData,
-): Promise<string | null> {
+): Promise<HTMLCanvasElement | null> {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return null;
   }
@@ -154,8 +205,14 @@ export async function renderPixTelaoPngDataUrl(
     await document.fonts.ready.catch(() => undefined);
   }
 
-  const { brandColor, brandForeground, fontFamily } = resolveTelaoThemeColors();
+  const { brandColor, brandRgb, brandForeground, fontFamily } = resolveTelaoThemeColors();
   const monoFont = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace";
+
+  const darkBase: RgbColor = { r: 9, g: 9, b: 11 };
+  const whiteBase: RgbColor = { r: 255, g: 255, b: 255 };
+  const telaoBg = mixRgb(brandRgb, darkBase, 0.22);
+  const cardBg = mixRgb(brandRgb, darkBase, 0.14, 0.9);
+  const cardBorder = mixRgb(brandRgb, { r: 42, g: 42, b: 48 }, 0.36);
 
   const width = 1920;
   const minHeight = 1080;
@@ -174,13 +231,13 @@ export async function renderPixTelaoPngDataUrl(
     }
   }
 
-  const qrSize = 640;
-  const qrCardPad = 44;
-  const qrCardSize = qrSize + qrCardPad * 2; // 728
-  const columnGap = 88;
-  const rightColW = 780;
-  const contentW = qrCardSize + columnGap + rightColW; // 1596
-  const startX = (width - contentW) / 2; // 162
+  const qrSize = 660;
+  const qrCardPad = 14;
+  const qrCardSize = qrSize + qrCardPad * 2; // 688
+  const columnGap = 96;
+  const rightColW = 796;
+  const contentW = qrCardSize + columnGap + rightColW; // 1580
+  const startX = (width - contentW) / 2; // 170
   const rightX = startX + qrCardSize + columnGap;
 
   // Pre-measure right column blocks
@@ -273,21 +330,52 @@ export async function renderPixTelaoPngDataUrl(
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  // High-contrast dark Telão background (matches bg-zinc-950)
-  ctx.fillStyle = "#09090b";
+  // Tenant-themed high-contrast Telão background (matches pix-telao-modal.tsx)
+  ctx.fillStyle = telaoBg;
   ctx.fillRect(0, 0, width, height);
 
-  // Left column: White QR Code card centered vertically
+  const glowLeft = ctx.createRadialGradient(
+    width * 0.24,
+    height * 0.45,
+    0,
+    width * 0.24,
+    height * 0.45,
+    width * 0.52,
+  );
+  glowLeft.addColorStop(0, mixRgb(brandRgb, whiteBase, 0.92, 0.34));
+  glowLeft.addColorStop(1, `rgba(${brandRgb.r}, ${brandRgb.g}, ${brandRgb.b}, 0)`);
+  ctx.fillStyle = glowLeft;
+  ctx.fillRect(0, 0, width, height);
+
+  const glowRight = ctx.createRadialGradient(
+    width * 0.84,
+    height * 0.85,
+    0,
+    width * 0.84,
+    height * 0.85,
+    width * 0.45,
+  );
+  glowRight.addColorStop(0, `rgba(${brandRgb.r}, ${brandRgb.g}, ${brandRgb.b}, 0.22)`);
+  glowRight.addColorStop(1, `rgba(${brandRgb.r}, ${brandRgb.g}, ${brandRgb.b}, 0)`);
+  ctx.fillStyle = glowRight;
+  ctx.fillRect(0, 0, width, height);
+
+  // Left column: White QR Code card with minimal quiet-zone border centered vertically
   const qrCardY = (height - qrCardSize) / 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = 48;
+  ctx.shadowOffsetY = 20;
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.roundRect(startX, qrCardY, qrCardSize, qrCardSize, 40);
+  ctx.roundRect(startX, qrCardY, qrCardSize, qrCardSize, 24);
   ctx.fill();
+  ctx.restore();
 
   const qrCanvas = document.createElement("canvas");
   await QRCode.toCanvas(qrCanvas, data.brCode, {
     width: qrSize,
-    margin: 2,
+    margin: 1,
     errorCorrectionLevel: "M",
     color: { dark: "#09090b", light: "#ffffff" },
   });
@@ -336,12 +424,12 @@ export async function renderPixTelaoPngDataUrl(
   }
   cursorY += subtitleGap;
 
-  // PIX Key card (matches rounded-2xl border border-zinc-800 bg-zinc-900/90)
-  ctx.fillStyle = "#18181b";
+  // PIX Key card (matches tenant-themed card in pix-telao-modal.tsx)
+  ctx.fillStyle = cardBg;
   ctx.beginPath();
   ctx.roundRect(rightX, cursorY, rightColW, keyBoxH, 24);
   ctx.fill();
-  ctx.strokeStyle = "#27272a";
+  ctx.strokeStyle = cardBorder;
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -375,7 +463,7 @@ export async function renderPixTelaoPngDataUrl(
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(rightX, cursorY, rightColW, additionalBoxH, 24);
-    ctx.fillStyle = "#18181b";
+    ctx.fillStyle = cardBg;
     ctx.fill();
     ctx.clip();
 
@@ -384,7 +472,7 @@ export async function renderPixTelaoPngDataUrl(
     ctx.fillRect(rightX, cursorY, 8, additionalBoxH);
     ctx.restore();
 
-    ctx.strokeStyle = "#27272a";
+    ctx.strokeStyle = cardBorder;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(rightX, cursorY, rightColW, additionalBoxH, 24);
@@ -401,18 +489,24 @@ export async function renderPixTelaoPngDataUrl(
     }
   }
 
-  return canvas.toDataURL("image/png");
+  return canvas;
+}
+
+export async function renderPixTelaoPngBlob(
+  data: PixTelaoExportData,
+): Promise<Blob | null> {
+  const canvas = await renderPixTelaoPngCanvas(data);
+  if (!canvas) return null;
+
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob), "image/png");
+  });
 }
 
 export async function downloadPixTelaoPng(data: PixTelaoExportData): Promise<boolean> {
-  const pngUrl = await renderPixTelaoPngDataUrl(data);
-  if (!pngUrl) return false;
+  const blob = await renderPixTelaoPngBlob(data);
+  if (!blob) return false;
 
-  const link = document.createElement("a");
-  link.href = pngUrl;
-  link.download = `pix-qrcode-${data.churchSlug || "igreja"}.png`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
+  downloadFile(blob, `pix-qrcode-${data.churchSlug || "igreja"}.png`);
   return true;
 }
