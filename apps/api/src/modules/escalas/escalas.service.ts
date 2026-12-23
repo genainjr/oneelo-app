@@ -2331,3 +2331,4 @@ export class EscalasService {
 
     return true;
   }
+}
