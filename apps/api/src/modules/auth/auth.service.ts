@@ -209,6 +209,7 @@ export class AuthService {
         plano?: Plano | null;
         statusAssinatura?: StatusAssinatura | null;
         limiteMembros?: number | null;
+        presidenteNome?: string | null;
         logoUrl?: string | null;
         logoKey?: string | null;
         pwaShortName?: string | null;
@@ -322,6 +323,7 @@ export class AuthService {
                 user.tenant.statusAssinatura ?? StatusAssinatura.ATIVA,
               limiteMembros: user.tenant.limiteMembros ?? undefined,
               planCapabilities,
+              presidenteNome: user.tenant.presidenteNome ?? null,
               logoUrl: user.tenant.logoUrl ?? null,
               logoKey: user.tenant.logoKey ?? null,
               pwaShortName: user.tenant.pwaShortName ?? null,
@@ -663,6 +665,7 @@ export class AuthService {
               plano: true,
               email: true,
               telefone: true,
+              presidenteNome: true,
               statusAssinatura: true,
               limiteMembros: true,
               logoUrl: true,
