@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Check, Copy, Download, LoaderCircle, QrCode, X } from "lucide-react";
+import { Download, LoaderCircle, QrCode, X } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   PIX_KEY_TYPE_LABELS,
@@ -16,16 +16,16 @@ interface PixTelaoModalProps {
   churchName: string;
   churchLogoUrl?: string | null;
   churchSlug?: string | null;
+  additionalInfo?: string;
   onClose: () => void;
 }
-
-const MAX_ADDITIONAL_INFO_LENGTH = 240;
 
 export function PixTelaoModal({
   isOpen,
   churchName,
   churchLogoUrl,
   churchSlug,
+  additionalInfo,
   onClose,
 }: PixTelaoModalProps) {
   const [loading, setLoading] = useState(false);
@@ -33,8 +33,6 @@ export function PixTelaoModal({
   const [data, setData] = useState<TenantPixConfigResponse | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [downloadingPng, setDownloadingPng] = useState(false);
-  const [copiedKey, setCopiedKey] = useState(false);
-  const [additionalInfo, setAdditionalInfo] = useState("");
 
   useEffect(() => {
     if (!isOpen) return;
@@ -43,7 +41,6 @@ export function PixTelaoModal({
     setError("");
     setData(null);
     setQrDataUrl(null);
-    setAdditionalInfo("");
 
     api
       .get<TenantPixConfigResponse>("/api/financeiro/pix-config")
@@ -88,18 +85,7 @@ export function PixTelaoModal({
   const config = data?.config ?? null;
   const brCode = data?.brCode ?? null;
   const formattedKey = config ? formatPixKeyForDisplay(config.pixKeyType, config.pixKey) : "";
-  const trimmedAdditionalInfo = additionalInfo.trim();
-
-  async function handleCopyKey() {
-    if (!config?.pixKey) return;
-    try {
-      await navigator.clipboard.writeText(config.pixKey);
-      setCopiedKey(true);
-      setTimeout(() => setCopiedKey(false), 2000);
-    } catch {
-      // ignore
-    }
-  }
+  const trimmedAdditionalInfo = (additionalInfo || "").trim();
 
   async function handleDownloadPng() {
     if (!config || !brCode) return;
@@ -168,45 +154,6 @@ export function PixTelaoModal({
           </button>
         </div>
       </div>
-
-      {/* Campo opcional de texto livre exclusivo do modo Telão */}
-      {config && brCode && qrDataUrl && (
-        <div className="border-b border-zinc-800/60 bg-zinc-900/50 px-5 py-3 sm:px-8">
-          <div className="mx-auto flex max-w-4xl flex-col gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="pix-telao-additional-info"
-                className="text-xs font-semibold text-zinc-300"
-              >
-                Informações adicionais no Telão (opcional)
-              </label>
-              <div className="flex items-center gap-3 text-[11px] text-zinc-400">
-                {additionalInfo.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setAdditionalInfo("")}
-                    className="font-semibold text-zinc-300 transition hover:text-white"
-                  >
-                    Limpar
-                  </button>
-                )}
-                <span>
-                  {additionalInfo.length}/{MAX_ADDITIONAL_INFO_LENGTH}
-                </span>
-              </div>
-            </div>
-            <textarea
-              id="pix-telao-additional-info"
-              rows={2}
-              maxLength={MAX_ADDITIONAL_INFO_LENGTH}
-              value={additionalInfo}
-              onChange={(event) => setAdditionalInfo(event.target.value)}
-              placeholder="Ex.: Campanha de Missões, coloque na descrição..."
-              className="w-full resize-none rounded-xl border border-zinc-700/80 bg-zinc-950/90 px-3.5 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
-            />
-          </div>
-        </div>
-      )}
 
       {/* Área principal de projeção */}
       <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8">
@@ -283,23 +230,6 @@ export function PixTelaoModal({
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => void handleCopyKey()}
-                className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-zinc-100 transition hover:bg-zinc-800"
-              >
-                {copiedKey ? (
-                  <>
-                    <Check className="h-4 w-4 text-emerald-400" />
-                    Chave copiada!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4" />
-                    Copiar chave PIX
-                  </>
-                )}
-              </button>
             </div>
           </div>
         )}
