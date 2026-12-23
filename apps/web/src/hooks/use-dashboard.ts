@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { DashboardStats } from '@/types';
+import { DashboardOnboardingFlags, DashboardStats } from '@/types';
 
 interface IndicadoresApiResponse {
   totalMembrosAtivos: number;
@@ -15,6 +15,7 @@ interface IndicadoresApiResponse {
   pendenciasConfirmacao: number;
   aniversariantesMes?: number;
   aniversariantesDoMes?: number;
+  onboarding?: DashboardOnboardingFlags;
 }
 
 export function useDashboard() {
@@ -44,6 +45,7 @@ export function useDashboard() {
           ministeriosAtivos: data.ministeriosAtivos ?? 0,
           pendenciasConfirmacao: data.pendenciasConfirmacao ?? 0,
           gruposAtivos: data.gruposAtivos,
+          onboarding: data.onboarding,
         });
       } catch {
         setError('Não foi possível carregar os dados do dashboard.');

@@ -5,6 +5,7 @@ import { useMinisterios } from '@/hooks/use-ministerios';
 import { useTranslations } from 'next-intl';
 
 import { PageHeader } from '@/components/app/page-header';
+import { NovoParamTrigger } from '@/components/app/novo-param-trigger';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { SkeletonList } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
@@ -626,6 +627,13 @@ export default function MinisteriosPage() {
 
   return (
     <div className="p-6 space-y-6">
+      <NovoParamTrigger
+        enabled={canManage}
+        onTrigger={() => {
+          setSelectedMinisterio(null);
+          setIsModalOpen(true);
+        }}
+      />
       <PageHeader
         title={t('title')}
         description={t('description')}

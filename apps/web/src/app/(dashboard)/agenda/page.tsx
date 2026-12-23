@@ -9,6 +9,7 @@ import { EventoInscricoesModal } from '@/components/app/evento-inscricoes-modal'
 import { EventoQrScannerModal } from '@/components/app/evento-qr-scanner-modal';
 import { PlanUpgradeGate } from '@/components/app/plan-upgrade-gate';
 import { PageHeader } from '@/components/app/page-header';
+import { NovoParamTrigger } from '@/components/app/novo-param-trigger';
 import { EmptyState } from '@/components/app/empty-state';
 import { EntityCard } from '@/components/app/entity-card';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
@@ -534,6 +535,7 @@ export default function AgendaPage() {
 
   return (
     <div className="p-6 space-y-6">
+      <NovoParamTrigger enabled={canManage} onTrigger={openCreate} />
       <PageHeader
         title={t('pageTitle')}
         description={t('pageDescription')}
