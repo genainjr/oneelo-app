@@ -19,6 +19,18 @@ import {
 } from '@/lib/pwa-branding';
 
 const DISMISSED_KEY = 'oneelo:pwa-install-dismissed';
+const DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isPromptDismissed(key: string): boolean {
+  const stored = localStorage.getItem(key);
+  if (!stored) return false;
+  const expiresAt = Number(stored);
+  return Number.isFinite(expiresAt) && expiresAt > Date.now();
+}
+
+function savePromptDismissed(key: string): void {
+  localStorage.setItem(key, String(Date.now() + DISMISS_TTL_MS));
+}
 
 function PhoneIcon() {
   return (
@@ -60,7 +72,7 @@ export function InstallAppPrompt() {
     const frame = window.requestAnimationFrame(() => {
       if (!user) return;
       const standalone = isStandaloneMode();
-      setIsDismissed(localStorage.getItem(dismissedKey) === 'true');
+      setIsDismissed(isPromptDismissed(dismissedKey));
       setIsStandalone(standalone);
 
       if (hasCustomBranding && brandingVersion) {
@@ -90,14 +102,14 @@ export function InstallAppPrompt() {
     function handleBeforeInstallPrompt(event: Event) {
       event.preventDefault();
       setDeferredPrompt(event as BeforeInstallPromptEvent);
-      setIsDismissed(localStorage.getItem(dismissedKey) === 'true');
+      setIsDismissed(isPromptDismissed(dismissedKey));
       setIsStandalone(isStandaloneMode());
     }
 
     function handleAppInstalled() {
       setDeferredPrompt(null);
       setIsStandalone(true);
-      localStorage.setItem(dismissedKey, 'true');
+      savePromptDismissed(dismissedKey);
       markInstalledPwaBranding({
         tenantId: user?.tenantId,
         slug: user?.tenant?.slug,
@@ -168,7 +180,7 @@ export function InstallAppPrompt() {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === 'accepted') {
-        localStorage.setItem(dismissedKey, 'true');
+        savePromptDismissed(dismissedKey);
         markInstalledPwaBranding({
           tenantId: user?.tenantId,
           slug: user?.tenant?.slug,
@@ -184,7 +196,7 @@ export function InstallAppPrompt() {
   }
 
   function handleDismiss() {
-    localStorage.setItem(dismissedKey, 'true');
+    savePromptDismissed(dismissedKey);
     setIsDismissed(true);
   }
 
