@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { PageHeader } from '@/components/app/page-header';
 import { SkeletonList } from '@/components/app/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
@@ -205,6 +205,7 @@ export default function EscalasVisualizacaoPage() {
     resetDependencies: [escalas],
   });
 
+  const router = useRouter();
   const searchParams = useSearchParams();
   const documentoId = searchParams.get('documentoId');
   const [directPreparedFiles, setDirectPreparedFiles] = useState<
@@ -353,6 +354,14 @@ export default function EscalasVisualizacaoPage() {
         onClose={() => {
           setDirectPreparedFiles([]);
           clearPreparedFiles();
+          if (documentoId) {
+            const nextParams = new URLSearchParams(searchParams.toString());
+            nextParams.delete('documentoId');
+            const qs = nextParams.toString();
+            router.replace(qs ? `/escalas/visualizacao?${qs}` : '/escalas/visualizacao', {
+              scroll: false,
+            });
+          }
         }}
       />
 
