@@ -2531,7 +2531,16 @@ export class EscalasService implements OnModuleInit {
       }
     }
 
-    const buffer = await this.storageService.downloadObject('tenant-documents', job.storageKey);
+    const signedUrl = await this.storageService.createSignedUrl(
+      'tenant-documents',
+      job.storageKey,
+      60,
+    );
+    const resp = await fetch(signedUrl);
+    if (!resp.ok) {
+      throw new InternalServerErrorException('Não foi possível baixar o arquivo da escala.');
+    }
+    const buffer = Buffer.from(await resp.arrayBuffer());
     const isPng = job.formato === FormatoDocumento.PNG;
     return {
       buffer,
