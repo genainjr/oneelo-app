@@ -1,6 +1,7 @@
 'use client';
 
-import { Check, Loader2, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { Check, CreditCard, Info, Loader2, Sparkles } from 'lucide-react';
 import { PLAN_CATALOG, getPlanLabel } from '@/lib/plans-catalog';
 import { formatBillingDate, formatCurrencyBrl } from '@/lib/billing';
 import type { BillingCycle, Plano, SubscriptionSummary } from '@/types';
@@ -9,9 +10,12 @@ interface PlanSelectorProps {
   summary: SubscriptionSummary;
   selectedCycle: BillingCycle;
   onCycleChange: (cycle: BillingCycle) => void;
-  onSelectPlan: (plano: Plano, cycle: BillingCycle) => void;
+  onSelectPlan: (plano: Plano, cycle: BillingCycle, installmentCount: number) => void;
   loadingPlan?: Plano | null;
 }
+
+type AnnualPaymentMethod = 'PIX_BOLETO' | 'CREDIT_CARD';
+const INSTALLMENT_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
 const PLAN_ORDER: Record<Plano, number> = {
   GRATUITO: 0,
@@ -26,12 +30,21 @@ export function PlanSelector({
   onSelectPlan,
   loadingPlan = null,
 }: PlanSelectorProps) {
+  const [annualMethod, setAnnualMethod] =
+    useState<AnnualPaymentMethod>('PIX_BOLETO');
+  const [cardInstallments, setCardInstallments] = useState<number>(12);
+
   const paidPlans = PLAN_CATALOG.filter((p) => p.id !== 'GRATUITO');
   const currentSub = summary.subscription;
   const hasActivePaidSub =
     currentSub &&
     currentSub.status !== 'ENDED' &&
     currentSub.status !== 'CANCELED';
+
+  const effectiveInstallmentCount =
+    selectedCycle === 'ANUAL' && annualMethod === 'CREDIT_CARD'
+      ? cardInstallments
+      : 1;
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -71,12 +84,85 @@ export function PlanSelector({
         </div>
       </div>
 
+      {selectedCycle === 'ANUAL' && (
+        <div className="mb-5 rounded-xl border border-gray-200 bg-gray-50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
+              <CreditCard className="h-4 w-4 text-brand" />
+              <span>Forma de pagamento no plano anual:</span>
+            </div>
+            <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
+              <button
+                type="button"
+                onClick={() => setAnnualMethod('PIX_BOLETO')}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                  annualMethod === 'PIX_BOLETO'
+                    ? 'bg-brand text-brand-foreground shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                PIX / Boleto (à vista)
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnnualMethod('CREDIT_CARD')}
+                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                  annualMethod === 'CREDIT_CARD'
+                    ? 'bg-brand text-brand-foreground shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Cartão de Crédito (até 12x)
+              </button>
+            </div>
+          </div>
+
+          {annualMethod === 'CREDIT_CARD' && (
+            <div className="mt-3 space-y-2 border-t border-gray-200 pt-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <label
+                  htmlFor="annual-installments-select"
+                  className="font-medium text-gray-700"
+                >
+                  Parcelamento no cartão:
+                </label>
+                <select
+                  id="annual-installments-select"
+                  value={cardInstallments}
+                  onChange={(e) => setCardInstallments(Number(e.target.value))}
+                  className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-900 focus:border-brand focus:outline-none"
+                >
+                  {INSTALLMENT_OPTIONS.map((count) => (
+                    <option key={count} value={count}>
+                      {count === 1
+                        ? '1x (à vista — renovação anual)'
+                        : `${count}x sem juros`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {cardInstallments > 1 && (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                  <span>
+                    <strong>Sem renovação automática:</strong> a cobrança parcelada no cartão em {cardInstallments}x não renova automaticamente ao final dos 12 meses.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {paidPlans.map((plan) => {
           const isCurrent =
             hasActivePaidSub &&
             currentSub?.plano === plan.id &&
-            currentSub?.billingCycle === selectedCycle;
+            currentSub?.billingCycle === selectedCycle &&
+            (currentSub?.status !== 'PENDING_PAYMENT' ||
+              (currentSub?.installmentCount ?? 1) === effectiveInstallmentCount);
           const isAlreadyScheduled =
             hasActivePaidSub &&
             currentSub?.scheduledPlano === plan.id &&
@@ -152,7 +238,9 @@ export function PlanSelector({
                   </div>
                   {selectedCycle === 'ANUAL' && (
                     <p className="mt-0.5 text-[11px] font-medium text-emerald-700">
-                      Cobrança anual de {formatCurrencyBrl(totalCycle)} ({plan.annualDiscountLabel})
+                      {effectiveInstallmentCount > 1
+                        ? `${effectiveInstallmentCount}x de ${formatCurrencyBrl(totalCycle / effectiveInstallmentCount)} sem juros no cartão (total ${formatCurrencyBrl(totalCycle)})`
+                        : `Cobrança anual de ${formatCurrencyBrl(totalCycle)} (${plan.annualDiscountLabel})`}
                     </p>
                   )}
                 </div>
@@ -177,7 +265,9 @@ export function PlanSelector({
                   isLoading ||
                   !summary.onlineEnabled
                 }
-                onClick={() => onSelectPlan(plan.id, selectedCycle)}
+                onClick={() =>
+                  onSelectPlan(plan.id, selectedCycle, effectiveInstallmentCount)
+                }
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-xs font-semibold transition ${
                   isCurrent || isAlreadyScheduled
                     ? 'cursor-default border border-gray-200 bg-gray-100 text-gray-500'

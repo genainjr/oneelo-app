@@ -113,10 +113,14 @@ export function SubscriptionOverviewCard({
   const planName = getPlanLabel(summary.effectivePlano);
   const cycleLabel =
     sub?.billingCycle === 'ANUAL'
-      ? 'Anual'
+      ? (sub.installmentCount ?? 1) > 1
+        ? `Anual (${sub.installmentCount}x no cartão)`
+        : 'Anual'
       : sub?.billingCycle === 'MENSAL'
         ? 'Mensal'
         : '—';
+  const hasNoAutoRenewal =
+    sub?.hasAutoRenewal === false || (sub?.installmentCount ?? 1) > 1;
 
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -207,7 +211,11 @@ export function SubscriptionOverviewCard({
           <CalendarClock className="h-4 w-4 text-brand" />
           <div>
             <span className="text-gray-500">
-              {sub?.cancelAtPeriodEnd ? 'Acesso pago até: ' : 'Próxima renovação: '}
+              {sub?.cancelAtPeriodEnd
+                ? 'Acesso pago até: '
+                : hasNoAutoRenewal
+                  ? 'Vigência até (sem renovação automática): '
+                  : 'Próxima renovação: '}
             </span>
             <strong className="text-gray-900">
               {formatBillingDate(sub?.currentPeriodEnd ?? sub?.nextDueDate)}

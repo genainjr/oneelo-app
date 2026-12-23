@@ -1,5 +1,13 @@
 import { BillingCycle, Plano } from '@prisma/client';
-import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CheckoutDto {
   @IsEnum(Plano)
@@ -14,4 +22,10 @@ export class CheckoutDto {
   @IsOptional()
   @IsString()
   contractVersion?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  installmentCount?: number;
 }

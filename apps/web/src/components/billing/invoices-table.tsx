@@ -21,14 +21,19 @@ const STATUS_MAP: Record<
   CANCELED: { label: 'Cancelado', classes: 'bg-gray-100 text-gray-600' },
 };
 
-function formatBillingMethod(billingType?: string | null): string {
+function formatBillingMethod(
+  billingType?: string | null,
+  installmentCount?: number | null,
+): string {
   switch (billingType) {
     case 'PIX':
       return 'PIX';
     case 'BOLETO':
       return 'Boleto';
     case 'CREDIT_CARD':
-      return 'Cartão de Crédito';
+      return installmentCount && installmentCount > 1
+        ? `Cartão de Crédito (${installmentCount}x)`
+        : 'Cartão de Crédito';
     case 'UNDEFINED':
     case null:
     case undefined:
@@ -114,7 +119,7 @@ export function InvoicesTable({
                         Forma de pagamento
                       </span>
                       <span className="text-gray-700">
-                        {formatBillingMethod(inv.billingType)}
+                        {formatBillingMethod(inv.billingType, inv.installmentCount)}
                       </span>
                     </div>
                   </div>
@@ -172,7 +177,7 @@ export function InvoicesTable({
                         {formatCurrencyBrl(inv.value)}
                       </td>
                       <td className="whitespace-nowrap py-2.5 pr-3 text-gray-600">
-                        {formatBillingMethod(inv.billingType)}
+                        {formatBillingMethod(inv.billingType, inv.installmentCount)}
                       </td>
                       <td className="whitespace-nowrap py-2.5 pr-3">
                         <span

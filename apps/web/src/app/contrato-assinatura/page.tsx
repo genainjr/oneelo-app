@@ -57,7 +57,7 @@ export default function ContratoAssinaturaPage() {
               2. Planos, Modalidade Anual Parcelada e Pagamento
             </h2>
             <p>
-              As assinaturas podem ser contratadas em ciclo mensal (sem fidelidade obrigatória) ou em Plano Anual. O <strong>Plano Anual</strong> possui vigência de 12 (doze) meses, podendo ser pago à vista (via PIX, Boleto ou Cartão de Crédito) ou <strong>parcelado em até 12 parcelas mensais via cartão de crédito</strong>, mantendo a natureza de contratação anual.
+              As assinaturas podem ser contratadas em ciclo mensal (sem fidelidade obrigatória) ou em Plano Anual. O <strong>Plano Anual</strong> possui vigência de 12 (doze) meses, podendo ser pago à vista (via PIX, Boleto ou Cartão de Crédito, com renovação anual) ou <strong>parcelado em até 12 parcelas mensais sem juros via cartão de crédito</strong> (modalidade sem renovação automática ao término dos 12 meses), mantendo a natureza de contratação anual.
             </p>
           </section>
 

@@ -1118,6 +1118,7 @@ export interface BillingInvoice {
   kind: BillingInvoiceKind;
   targetPlano?: Plano | null;
   targetCycle?: BillingCycle | null;
+  installmentCount?: number | null;
   value: number;
   dueDate: string;
   status: BillingInvoiceStatus;
@@ -1150,6 +1151,8 @@ export interface SubscriptionSummary {
     email?: string | null;
     telefone?: string | null;
     billingCycle: BillingCycle;
+    installmentCount?: number;
+    hasAutoRenewal?: boolean;
     status: SubscriptionLifecycleStatus;
     currentPeriodEnd?: string | null;
     nextDueDate?: string | null;

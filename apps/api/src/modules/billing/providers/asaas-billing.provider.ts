@@ -269,6 +269,30 @@ export class AsaasBillingProvider implements BillingProvider {
     return this.mapPayment(created);
   }
 
+  async createInstallmentCharge(input: {
+    customerId: string;
+    totalValue: number;
+    installmentCount: number;
+    dueDate: string;
+    description: string;
+    externalReference: string;
+  }): Promise<ProviderPayment> {
+    const created = await this.request<AsaasPaymentPayload>(
+      'POST',
+      '/payments',
+      {
+        customer: input.customerId,
+        billingType: 'CREDIT_CARD',
+        installmentCount: input.installmentCount,
+        totalValue: input.totalValue,
+        dueDate: input.dueDate,
+        description: input.description,
+        externalReference: input.externalReference,
+      },
+    );
+    return this.mapPayment(created);
+  }
+
   async getPayment(paymentId: string): Promise<ProviderPayment> {
     const payment = await this.request<AsaasPaymentPayload>(
       'GET',
