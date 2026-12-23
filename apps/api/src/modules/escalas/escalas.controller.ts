@@ -78,6 +78,13 @@ export class EscalasController {
     return this.escalasService.updateAgendamentoExportacao(tenantId, dto);
   }
 
+  @Post('agendamento-exportacao/executar-agora')
+  @Roles(Role.ADMIN, Role.STAFF)
+  executarAgendamentoExportacaoAgora(@Req() req: Request) {
+    const tenantId = req['tenantId'] as string;
+    return this.escalasService.executarAgendamentoExportacaoAgora(tenantId);
+  }
+
   @Get('exportacao')
   @Roles(Role.ADMIN, Role.STAFF, Role.BASIC)
   async exportar(
