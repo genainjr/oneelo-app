@@ -1090,4 +1090,41 @@ describe('EscalasService - visualizacao scope', () => {
       );
     });
   });
+
+  describe('IMP-037: notifyLeadersForScheduledExportJob', () => {
+    it('cria notificação In-App + Push para líderes e vice-líderes com link /escalas/visualizacao', async () => {
+      prisma.client.ministerio.findFirst.mockResolvedValue({ nome: 'Louvor' });
+      prisma.client.ministerioMembro.findMany.mockResolvedValue([
+        { membro: { user: { id: 'leader-1' } } },
+        { membro: { user: { id: 'co-leader-2' } } },
+      ]);
+      prisma.client.documentJob = {
+        update: jest.fn().mockResolvedValue({}),
+      };
+
+      const result = await service.notifyLeadersForScheduledExportJob({
+        id: 'job-123',
+        tenantId,
+        parametros: {
+          autoExport: true,
+          notificadoEm: null,
+          ministerioId: 'min-1',
+          mes: 12,
+          ano: 2026,
+        },
+      });
+
+      expect(result).toBe(true);
+      expect(notificationDispatch.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId,
+          origem: 'SYSTEM_AUTOMATION',
+          urlDestino: '/escalas/visualizacao',
+          tipoPublico: 'SPECIFIC_USERS',
+          userIds: ['leader-1', 'co-leader-2'],
+          ministerioId: 'min-1',
+        }),
+      );
+    });
+  });
 });

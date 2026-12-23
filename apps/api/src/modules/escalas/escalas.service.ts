@@ -2359,7 +2359,12 @@ export class EscalasService implements OnModuleInit {
       job.tenantId,
       params.ministerioId,
     );
-    if (leaderUserIds.length === 0) return false;
+    if (leaderUserIds.length === 0) {
+      this.logger.warn(
+        `Nenhum líder/vice-líder ativo com usuário vinculado encontrado para ministério=${params.ministerioId} (job=${job.id}).`,
+      );
+      return false;
+    }
 
     const mesFormatado = String(params.mes).padStart(2, '0');
     await this.notificationDispatch.createNotification({
@@ -2367,12 +2372,16 @@ export class EscalasService implements OnModuleInit {
       origem: NotificationOrigin.SYSTEM_AUTOMATION,
       titulo: '📄 Escala pronta para compartilhar',
       mensagem: `A escala de ${ministerio.nome} (${mesFormatado}/${params.ano}) foi gerada automaticamente. Baixe e compartilhe com os membros.`,
-      urlDestino: '/documentos?categoria=ESCALAS',
+      urlDestino: '/escalas/visualizacao',
       tipoPublico: NotificationAudienceType.SPECIFIC_USERS,
       userIds: leaderUserIds,
       ministerioId: params.ministerioId,
       idempotencyKey: `tenant:${job.tenantId}:auto-export-job:${job.id}`,
     });
+
+    this.logger.log(
+      `Notificação de exportação agendada enviada para ${leaderUserIds.length} líder(es) do ministério=${params.ministerioId} (job=${job.id}).`,
+    );
 
     await this.prisma.client.documentJob.update({
       where: { id: job.id },
