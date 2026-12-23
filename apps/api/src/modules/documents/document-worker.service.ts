@@ -27,6 +27,7 @@ export interface DocumentRenderResult {
 
 export interface DocumentProcessorDelegate {
   process(job: any): Promise<DocumentRenderResult>;
+  onCompleted?: (job: any) => Promise<void>;
 }
 
 @Injectable()
@@ -294,6 +295,14 @@ export class DocumentWorkerService implements OnModuleInit, OnModuleDestroy {
       this.logger.log(
         `DocumentJob id=${job.id} concluído com sucesso. StorageKey=${storagePath}`,
       );
+
+      if (handler.onCompleted) {
+        await handler.onCompleted(job).catch((err) => {
+          this.logger.warn(
+            `Falha no callback onCompleted do DocumentJob id=${job.id}: ${err?.message}`,
+          );
+        });
+      }
 
       // Notificação in-app e web push para o usuário solicitante
       if (job.requestedByUserId && this.notificationDispatch) {
