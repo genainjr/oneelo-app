@@ -215,6 +215,13 @@ export default function EscalasVisualizacaoPage() {
 
   useEffect(() => {
     if (!documentoId) return;
+    const nextParams = new URLSearchParams(searchParams.toString());
+    nextParams.delete('documentoId');
+    const qs = nextParams.toString();
+    router.replace(qs ? `/escalas/visualizacao?${qs}` : '/escalas/visualizacao', {
+      scroll: false,
+    });
+
     let active = true;
     setLoadingDirectDocument(true);
     fetch(`/api/escalas/documento/${encodeURIComponent(documentoId)}`, {
@@ -264,8 +271,11 @@ export default function EscalasVisualizacaoPage() {
       try {
         await navigator.share({ files, title: 'Escala' });
         return;
-      } catch {
-        // Fallback para download se usuário cancelar ou falhar
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
+        // Fallback para download em outros erros
       }
     }
     await handleDirectDownload();
